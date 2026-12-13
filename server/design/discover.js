@@ -87,7 +87,7 @@ This is a SECOND pass: the first pass found too few pages with real app screensh
 Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<where you found it>","kind":"help|docs|changelog|demo|gallery|tour|marketing","image":"https://…/screenshot.png or empty","why":"<one short sentence in Indonesian: which real screen it shows and why it is relevant>"}]}`;
 }
 
-export function rankPrompt(cls, brief, list) {
+export function rankPrompt(cls, brief, list, taste = '') {
   const app = isAppBrief(cls);
   return `Kamu art director senior. Nilai kandidat referensi UI nyata ini untuk brief di bawah, dari screenshot (bagian atas halaman) dan angka terukurnya.
 Brief: """${String(brief).slice(0, 1200)}"""
@@ -106,7 +106,7 @@ ${app ? `Brief ini layar APLIKASI (${cls.screenType}), jadi bedakan UI aplikasi 
 - notes (1 kalimat): pola aplikasi yang layak ditiru (navigasi, grid, kepadatan, tabel/daftar/kartu, filter, keadaan kosong/memuat, chip status).
 Untuk brief aplikasi, "fit" dan "layout" halaman pemasaran tanpa layar aplikasi maksimal 4.
 ` : ''}Balas HANYA JSON: {"scores":[{"i":<nomor kandidat>,"fit":n,"quality":n,"distinct":n,"generic":n,"layout":n,"typography":n,"details":n,"reason":"…","take":"…"${app ? ',"ui":"app|marketing","uiWhere":"page|image|none","structure":{…},"notes":"…"' : ''}}]}
-Kandidat:
+${taste ? `\n${taste}\nPakai selera pemilik ini saat menilai: naikkan kandidat yang punya kualitas yang disukai, turunkan yang mirip hal yang tidak disukai.\n` : ''}Kandidat:
 ${list.map((c, i) => `${i + 1}. ${c.name} (${c.url})${c.kind ? ` [sumber: ${KIND_LABEL_ID[c.kind] || c.kind}]` : ''} — ${c.metricsLine}${c.imageNote ? ` — ${c.imageNote}` : ''}`).join('\n')}`;
 }
 
@@ -269,4 +269,63 @@ export function guessKind(u) {
   if (/^(demo|sandbox|app|try)\./.test(h) || /\/(demo|sandbox|live-demo)\b/.test(p)) return 'demo';
   if (/\/(tour|product-tour|how-it-works)\b/.test(p)) return 'tour';
   return 'marketing';
+}
+
+
+// ---------- signature moves ----------
+export const IMAGERY = ['product-screens', 'photos', 'illustration', '3d', 'video-stills', 'none'];
+
+/** Vision prompt: what makes each chosen reference good, beyond its numbers. Images: page slices per reference. */
+export function signaturePrompt(cls, brief, refs, taste = '') {
+  return `Kamu art director senior. Untuk tiap referensi di bawah (gambar dilampirkan berurutan sesuai catatan), tangkap CIRI KHAS visualnya: apa yang membuat halaman itu bagus, bukan angkanya (angka padding/skala tipe sudah diukur terpisah).
+Brief yang akan didesain: """${String(brief).slice(0, 800)}"""
+Kategori: ${cls?.productType || '-'} · layar ${cls?.screenType || '-'}.
+Per referensi isi:
+- hero: gaya visual layar pertama (apa yang paling besar, bagaimana judul dan visual disusun)
+- color: di mana dan bagaimana warna dipakai (bidang warna, gradien, aksen per peran, latar per section); sebut warnanya (hex perkiraan) dan tugas tiap warna
+- imagery: jenis gambar utama, satu dari ${IMAGERY.join(', ')}; plus catatan singkat (ukuran, crop, cahaya)
+- depth: kedalaman (bayangan, kaca/blur, lapisan, garis rambut, tekstur/noise)
+- showcase: seberapa padat dan besar produk/hasil ditampilkan (rendah|sedang|tinggi) dan bentuknya
+- rhythm: bagaimana bentuk section berganti sepanjang halaman (sebut 4-8 bentuk berurutan)
+- motion: petunjuk gerak yang terlihat (bila ada), atau "-"
+- moves: 3-5 "jurus khas" konkret yang bisa ditiru DENGAN CARA SENDIRI di brief ini (kalimat perintah bahasa Indonesia, spesifik, bukan "pakai desain modern"); contoh: "Layar pertama: jendela produk selebar penuh berisi hasil yang hampir jadi, judul pendek di atasnya", "Satu bidang warna penuh untuk ajakan penutup"
+- palette: 2-5 warna [{"hex":"#…","job":"tugasnya"}]
+- colorful: true bila halaman memakai warna lebih dari sekadar satu aksen kecil; gradients: true bila gradien/mesh dipakai dengan sengaja
+${taste ? `\n${taste}\n` : ''}Balas HANYA JSON: {"refs":[{"i":<nomor>,"hero":"…","color":"…","imagery":"…","imageryNote":"…","depth":"…","showcase":"rendah|sedang|tinggi","showcaseNote":"…","rhythm":["…"],"motion":"…","moves":["…"],"palette":[{"hex":"#…","job":"…"}],"colorful":bool,"gradients":bool}]}
+Referensi:
+${refs.map((r, i) => `${i + 1}. ${r.name} (${r.url})${r.roles?.length ? ` — peran: ${r.roles.join(', ')}` : ''} — ${r.imageNote || ''}`).join('\n')}`;
+}
+
+export function normalizeSignature(x) {
+  if (!x || typeof x !== 'object') return null;
+  const str = (v, n = 300) => String(v ?? '').trim().slice(0, n);
+  const hex = (h) => (/^#[0-9a-f]{6}$/i.test(String(h || '').trim()) ? String(h).trim().toLowerCase() : null);
+  return {
+    hero: str(x.hero),
+    color: str(x.color),
+    imagery: IMAGERY.includes(x.imagery) ? x.imagery : 'none',
+    imageryNote: str(x.imageryNote, 200),
+    depth: str(x.depth, 200),
+    showcase: ['rendah', 'sedang', 'tinggi'].includes(x.showcase) ? x.showcase : 'sedang',
+    showcaseNote: str(x.showcaseNote, 200),
+    rhythm: (Array.isArray(x.rhythm) ? x.rhythm : []).map((r) => str(r, 60)).filter(Boolean).slice(0, 10),
+    motion: str(x.motion, 160),
+    moves: (Array.isArray(x.moves) ? x.moves : []).map((m) => str(m, 220)).filter(Boolean).slice(0, 5),
+    palette: (Array.isArray(x.palette) ? x.palette : []).map((p) => ({ hex: hex(p?.hex), job: str(p?.job, 80) })).filter((p) => p.hex).slice(0, 5),
+    colorful: !!x.colorful,
+    gradients: !!x.gradients,
+  };
+}
+
+/** Required signature moves for the spec: the layout reference leads, the others add their best move. */
+export function signatureMoves(refs) {
+  const out = [];
+  const L = refs[0];
+  for (const r of refs) {
+    const sig = r.signature;
+    if (!sig) continue;
+    const n = r === L ? 3 : 1;
+    for (const m of sig.moves.slice(0, n)) out.push({ from: r.name, move: m });
+  }
+  return out.slice(0, 6);
 }

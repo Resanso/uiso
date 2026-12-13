@@ -77,8 +77,8 @@ export function progressReducer(s, evt) {
     }
     case 'critique': {
       // one score per critique pass (server passes and Claude's own Critique calls)
-      const scores = [...s.scores, { round: evt.round || s.round || 1, score: evt.score, pass: !!evt.pass, name: evt.name || '' }];
-      const lastCritique = { score: evt.score, pass: !!evt.pass, round: evt.round || 1, name: evt.name || '', checks: evt.checks || [], failNodes: evt.failNodes || [] };
+      const scores = [...s.scores, { round: evt.round || s.round || 1, score: evt.score, taste: evt.taste?.score ?? null, pass: !!evt.pass, name: evt.name || '' }];
+      const lastCritique = { score: evt.score, pass: !!evt.pass, round: evt.round || 1, name: evt.name || '', checks: evt.checks || [], failNodes: evt.failNodes || [], taste: evt.taste || null };
       return { ...s, scores, lastCritique };
     }
     case 'done':

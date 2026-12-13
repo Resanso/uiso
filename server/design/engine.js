@@ -9,12 +9,16 @@ import { critique, critiqueText } from './critique.js';
 import { probeDoc, measure, sliceImage } from '../layout.js';
 import { topLevelOf } from '../../shared/doc.js';
 import { RULES_TEXT } from './rules.js';
-import { classifyPrompt, discoverPrompt, discoverAppPrompt, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES, isAppBrief, uiClass, appAdjust, KIND_LABEL_ID } from './discover.js';
+import { signaturePrompt, normalizeSignature, classifyPrompt, discoverPrompt, discoverAppPrompt, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES, isAppBrief, uiClass, appAdjust, KIND_LABEL_ID } from './discover.js';
 import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
+import { TasteLibrary } from './taste.js';
+import { screenshot } from '../layout.js';
+import { judgePrompt, parseJudge, heuristicJudge, judgeText } from './judge.js';
+import { photosInDoc } from './assets.js';
 
 // research made by an older pipeline (no app-UI classification / structure) is redone, never reused
-export const CACHE_VERSION = 2;
+export const CACHE_VERSION = 3;
 const CACHE_DAYS = 14;
 // brief → screen type without a model (mock mode, or when the classifier fails)
 export function heuristicClassify(brief) {
@@ -39,6 +43,8 @@ export class DesignEngine {
     this.log = log;
     this.busy = null;
     this.cacheDir = path.join(dir, 'research-cache');
+    this.taste = new TasteLibrary(dir);
+    this.assetsDir = path.join(dir, '..', 'assets');
     this.llm = null; // set by the server: one-shot model calls (classify / web search / rank), null in mock mode
     this.mockCandidates = null; // mock/test: (cls) => [{url,name,source,why}]
     this.s = { refs: [], selected: [], spec: null, settings: { surface: 'landing', theme: 'auto', mode: 'inspire', research: 'auto', brand: {}, maxRounds: 3 }, critiques: {}, runs: [], research: null, pinned: [] };
@@ -55,13 +61,50 @@ export class DesignEngine {
   }
   publicState() {
     const { refs, selected, spec, settings, critiques, runs, research, pinned } = this.s;
-    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [] };
+    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list() };
   }
   emit(extra = {}) {
     this.broadcast({ type: 'design', state: this.publicState(), ...extra });
   }
   status(text) {
     this.broadcast({ type: 'design-status', text });
+  }
+
+  // ---------- taste library ----------
+  /** Mark a design (frame of `doc`), a reference, or an image in projects/assets as liked/disliked. */
+  async addTaste({ kind, verdict, note, title = '', frameId = null, refId = null, asset = null, doc = null, tags = [] }) {
+    let src = null;
+    let source = null;
+    if (frameId && doc) {
+      const top = topLevelOf(doc, frameId);
+      if (!top) throw new Error('Layar tidak ditemukan');
+      const [shot] = await screenshot(doc, [frameId], { theme: top.theme || 'light', maxPx: 9000 });
+      src = `data:image/png;base64,${shot.png.toString('base64')}`;
+      source = { frame: top.id, name: top.name };
+      title ||= top.name;
+      kind ||= frameId === top.id ? 'design' : 'section';
+    } else if (refId) {
+      const ref = this.s.refs.find((r) => r.id === refId);
+      if (!ref) throw new Error('Referensi tidak ditemukan');
+      const f = ['full.png', 'view.jpg'].map((x) => path.join(this.refsDir, ref.id, x)).find((x) => fs.existsSync(x));
+      if (f) src = `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}`;
+      source = { ref: ref.id, url: ref.url, name: ref.name };
+      title ||= ref.name;
+      kind ||= 'reference';
+    } else if (asset) {
+      const f = path.join(this.assetsDir, path.basename(String(asset)));
+      if (!fs.existsSync(f)) throw new Error(`Aset ${asset} tidak ada di projects/assets`);
+      src = `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}`;
+      source = { asset: path.basename(f) };
+    }
+    const images = src ? (await sliceImage(src, { targetWidth: 720, sliceHeight: 2600, maxSlices: 3 })).slices : [];
+    const item = this.taste.add({ kind, verdict, note, title, tags, brief: this.s.research?.brief || '', source, images });
+    this.emit();
+    return item;
+  }
+  removeTaste(id) {
+    this.taste.remove(id);
+    this.emit();
   }
 
   // ---------- research ----------
@@ -214,7 +257,7 @@ export class DesignEngine {
               }
             }
             try {
-              const r = await call({ prompt: rankPrompt(cls, brief, ok) + '\nGambar dilampirkan berurutan sesuai catatan "gambar N" tiap kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
+              const r = await call({ prompt: rankPrompt(cls, brief, ok, this.taste.text(brief)) + '\nGambar dilampirkan berurutan sesuai catatan "gambar N" tiap kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
               const scores = parseJson(r.text)?.scores || [];
               ok.forEach((c, i) => {
                 c.llm = scores.find((x) => Number(x.i) === i + 1) || null;
@@ -295,6 +338,16 @@ export class DesignEngine {
         this.writeCache(R.category, { v: CACHE_VERSION, at: R.at, cls, candidates: R.candidates });
       }
       this.chooseFromResearch();
+      // what makes each chosen reference good beyond its numbers (hero, colour moments, imagery, depth…)
+      if (this.llm && !signal?.aborted) {
+        step('Menangkap ciri khas visual referensi terpilih (hero, momen warna, jenis gambar, kedalaman, ritme section)…');
+        try {
+          await this.ensureSignatures({ call, brief, cls });
+          this.buildSpec();
+        } catch (e) {
+          step('Ciri khas referensi gagal dibaca: ' + e.message);
+        }
+      }
       R.status = 'selesai';
       step(`Referensi terpilih: ${R.chosen.text}.`);
       return R;
@@ -348,6 +401,35 @@ export class DesignEngine {
   }
 
   // ---------- spec ----------
+  /** Vision read of the chosen references' signature moves (one call for the ones that lack it). */
+  async ensureSignatures({ call = null, brief = this.s.research?.brief || '', cls = this.s.research?.cls } = {}) {
+    if (!this.llm) return;
+    const run = call || ((opts) => this.llm(opts));
+    const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter((r) => r && !r.signature);
+    if (!refs.length) return;
+    const images = [];
+    const list = [];
+    for (const r of refs) {
+      const f = ['full.png', 'view.jpg'].map((x) => path.join(this.refsDir, r.id, x)).find((x) => fs.existsSync(x));
+      if (!f) continue;
+      const sl = await sliceImage(`data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 560, sliceHeight: 1300, maxSlices: 3 });
+      const from = images.length + 1;
+      images.push(...sl.slices);
+      const roles = ROLES.filter((k) => this.s.research?.chosen?.roles?.[k] === r.id);
+      list.push({ ref: r, name: r.name, url: r.url, roles, imageNote: `gambar ${from}–${images.length} = halaman dari atas ke bawah` });
+    }
+    if (!list.length) return;
+    const res = await run({ prompt: signaturePrompt(cls, brief, list, this.taste.text(brief)), images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
+    const out = parseJson(res.text)?.refs || [];
+    list.forEach((x, i) => {
+      const sig = normalizeSignature(out.find((o) => Number(o.i) === i + 1));
+      if (!sig) return;
+      x.ref.signature = sig;
+      const c = this.s.research?.candidates?.find((c) => c.refId === x.ref.id);
+      if (c) c.signature = sig;
+    });
+    this.save();
+  }
   buildSpec() {
     const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
     const { surface, theme, brand } = this.s.settings;
@@ -362,20 +444,60 @@ export class DesignEngine {
 
   // ---------- critique ----------
   /** Critique a top-level frame of `doc`. Stores the report and broadcasts it. */
-  async critique(doc, topId, { round = 1, source = 'server' } = {}) {
+  async critique(doc, topId, { round = 1, source = 'server', judge = false } = {}) {
     const top = topLevelOf(doc, topId);
     if (!top) throw new Error(`Layar "${topId}" tidak ditemukan`);
     const [probe, m] = await Promise.all([probeDoc(doc, top.id), measure(doc, [top.id], top.theme || 'light')]);
     const problems = Object.fromEntries(Object.entries(m.bounds).map(([id, b]) => [id, b.problems || []]));
-    const report = critique({ doc, top, probe, problems, spec: this.s.spec, round });
+    let credits = [];
+    try {
+      credits = this.assetsDir ? photosInDoc(doc, this.assetsDir) : [];
+    } catch {}
+    const report = critique({ doc, top, probe, problems, spec: this.s.spec, round, bounds: m.bounds, credits });
+    report.rulePass = report.pass;
+    if (judge) {
+      report.taste = await this.judge(doc, top, report).catch((e) => ({ ...heuristicJudge(report), error: e.message }));
+      report.pass = report.rulePass && report.taste.pass;
+    }
     const prev = this.s.critiques[top.id];
     report.source = source;
-    report.history = [...(prev?.history || []), { round, source, score: report.score, pass: report.pass, at: report.at }].slice(-40);
+    report.history = [...(prev?.history || []), { round, source, score: report.score, taste: report.taste?.score, pass: report.pass, at: report.at }].slice(-40);
     this.s.critiques[top.id] = report;
     this.save();
     this.emit({ critique: top.id });
     this.onCritique?.(report, top);
     return report;
+  }
+
+  /** Visual judge: the rendered screen (slices) next to the references and the owner's taste anchors. */
+  async judge(doc, top, report) {
+    if (!this.llm) return heuristicJudge(report);
+    const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: 9000 });
+    const res = await sliceImage(`data:image/png;base64,${shot.png.toString('base64')}`, { targetWidth: 800, sliceHeight: 1500, maxSlices: 5 });
+    const images = [...res.slices];
+    const resultNote = `images 1–${images.length} = the design being judged, top to bottom${res.truncated ? ' (cut off)' : ''}.`;
+    const spec = this.s.spec;
+    const refs = [];
+    const layoutId = spec?.roles?.layout?.id;
+    for (const id of (spec?.sources || []).map((x) => x.id).slice(0, 3)) {
+      const ref = this.s.refs.find((r) => r.id === id);
+      const f = ref && ['full.png', 'view.jpg'].map((x) => path.join(this.refsDir, ref.id, x)).find((x) => fs.existsSync(x));
+      if (!f) continue;
+      const sl = await sliceImage(`data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 560, sliceHeight: 1300, maxSlices: id === layoutId ? 2 : 1 });
+      const from = images.length + 1;
+      images.push(...sl.slices);
+      refs.push({ name: ref.name, imageNote: `image${sl.slices.length > 1 ? 's' : ''} ${from}${sl.slices.length > 1 ? '–' + images.length : ''}` });
+    }
+    const brief = this.s.research?.brief || '';
+    const anchors = [];
+    for (const a of this.taste.anchors(brief, 2)) {
+      images.push(fs.readFileSync(a.file).toString('base64'));
+      anchors.push({ verdict: a.item.verdict, title: a.item.title, note: a.item.note, imageNote: `image ${images.length}` });
+    }
+    const r = await this.llm({ prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors }), images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
+    const j = parseJudge(r.text);
+    if (!j) throw new Error('jawaban juri tidak terbaca');
+    return j;
   }
 
   // ---------- generation briefing ----------

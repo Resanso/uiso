@@ -1,10 +1,12 @@
 // Automatic critique: lint one rendered screen against the spec (tokens) and the anti-slop rules.
 // Inputs are measured (the shared probe on the real render) plus the document JSON, so every finding
 // points at node ids that the canvas can select.
+import { judgeText } from './judge.js';
 import { resolveValue } from '../../shared/doc.js';
 import { summarize, median } from './metrics.js';
 import { contrast, chroma, toHex, deltaE } from './color.js';
 import { structureCompare, structureText } from './structure.js';
+import { visualChecks } from './variety.js';
 
 const BUZZ = ['elevate', 'seamless', 'unleash', 'leverage', 'delve', 'crucial', 'pivotal', 'revolutioni', 'next-gen', 'cutting-edge', 'game-changer', 'game changer', 'supercharge', 'unlock', 'empower', 'effortless', 'world-class', 'state-of-the-art', 'tingkatkan produktivitas', 'revolusioner', 'tanpa batas', 'solusi terbaik', 'terdepan', 'canggih', 'mulus', 'transformasi digital', 'all-in-one', 'satu platform untuk semua'];
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
@@ -28,7 +30,7 @@ const isLiteralColor = (v) => typeof v === 'string' && !v.startsWith('$') && /^(
  * @param problems measure() problems { id: [text] }
  * @param spec design spec or null (then only generic rules apply)
  */
-export function critique({ doc, top, probe, problems = {}, spec = null, round = 1 }) {
+export function critique({ doc, top, probe, problems = {}, spec = null, round = 1, bounds = null, credits = [] }) {
   const theme = top.theme || 'light';
   const R = (v) => resolveValue(doc, v, theme);
   const m = summarize(probe);
@@ -166,7 +168,9 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
 
   // ---------- anti-slop ----------
   add({ id: 'gradient-text', group: 'Anti-slop', label: 'Tanpa teks gradien', severity: 'error', pass: probe.gradientText === 0, detail: probe.gradientText ? `${probe.gradientText} teks bergradien` : 'Tidak ada' });
-  add({ id: 'gradients', group: 'Anti-slop', label: 'Gradien dekoratif minimal (≤ 1)', pass: probe.gradients <= 1, detail: `${probe.gradients} gradien`, fix: 'Hapus gradien yang tidak membawa informasi.' });
+  // gradients follow the references: allowed (with purpose) when they use them, otherwise at most one
+  const gradMax = spec?.allow?.gradients ?? 1;
+  add({ id: 'gradients', group: 'Anti-slop', label: `Gradien hanya yang disengaja (≤ ${gradMax}${gradMax > 1 ? ', referensi memakainya' : ''})`, pass: probe.gradients <= gradMax, detail: `${probe.gradients} gradien`, fix: gradMax > 1 ? 'Kurangi gradien ke yang punya tugas (latar hero, bidang warna).' : 'Hapus gradien yang tidak membawa informasi; referensi tidak memakainya.' });
   const emo = textNodes.filter(({ n }) => EMOJI.test(String(n.content || '')));
   add({ id: 'emoji', group: 'Anti-slop', label: 'Tanpa emoji sebagai ikon/hiasan', severity: 'error', nodes: emo.map(({ n }) => n.id), detail: emo.length ? `Emoji di: ${emo.slice(0, 3).map(({ n }) => `"${String(n.content).slice(0, 30)}"`).join(', ')}` : 'Tidak ada', fix: 'Pakai ikon Lucide atau hapus.' });
   const buzzHits = [];
@@ -211,6 +215,9 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
   add({ id: 'feature-cards', group: 'Anti-slop', label: 'Bukan template "3 kartu fitur ber-ikon"', pass: !triple.length, nodes: triple, detail: triple.length ? `${triple.length} baris kartu identik dengan ikon` : 'Tidak ada', fix: 'Ubah bentuk section: daftar bergaris, split dengan visual produk, atau tabel.' });
   const centered = texts.filter((t) => t.align === 'center' && t.lines >= 3 && t.size <= 20);
   add({ id: 'centered-body', group: 'Anti-slop', label: 'Paragraf panjang tidak rata tengah', nodes: uniq(centered.map((t) => t.id)), detail: centered.length ? `${centered.length} paragraf ≥3 baris rata tengah` : 'Tidak ada', fix: 'Rata kiri untuk teks lebih dari 2 baris.' });
+
+  // ---------- section variety, visual peaks, imagery, complete page ----------
+  if (bounds) for (const c of visualChecks({ doc, top, bounds, probe, spec, credits, allCopy })) checks.push(c);
 
   // ---------- hierarchy & rhythm ----------
   const sizes = [...new Set(texts.map((t) => Math.round(t.size)))];
@@ -289,8 +296,9 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
 /** Compact text for the model (only what failed, with node ids and fixes). */
 export function critiqueText(r) {
   const failed = r.checks.filter((c) => !c.pass);
-  const lines = [`KRITIK OTOMATIS "${r.name}" (putaran ${r.round}): skor ${r.score}/100 — ${r.pass ? 'LULUS' : 'BELUM LULUS (butuh ≥ 85 dan 0 error)'}`];
+  const lines = [`KRITIK OTOMATIS "${r.name}" (putaran ${r.round}): skor ${r.score}/100 — ${r.pass ? 'LULUS' : `BELUM LULUS (butuh skor aturan ≥ 85 dan 0 error${r.taste ? ', plus skor selera juri ≥ 80' : ''})`}`];
   for (const c of failed) lines.push(`- [${c.severity === 'error' ? 'ERROR' : 'warn'}] ${c.label}: ${c.detail}${c.nodes.length ? ` · node: ${c.nodes.slice(0, 12).join(', ')}` : ''}${c.fix ? ` · perbaikan: ${c.fix}` : ''}`);
+  if (r.taste) lines.push(judgeText(r.taste));
   if (r.compare?.length) lines.push('Dibanding spesifikasi: ' + r.compare.filter((c) => c.ours != null).map((c) => `${c.metric} ${c.ours}${c.unit || ''} (spek ${c.ref}${c.unit || ''})`).join(' · '));
   return lines.join('\n');
 }

@@ -4,7 +4,7 @@ import { Icon, api, useEditor, Segmented } from './ui.jsx';
 import { runSummary } from '@shared/runSummary.js';
 
 const QUICK = ['https://linear.app', 'https://vercel.com', 'https://stripe.com'];
-const GROUPS = ['Kesetiaan referensi', 'Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
+const GROUPS = ['Selera visual', 'Kesetiaan referensi', 'Variasi & visual', 'Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
 
 function host(u) {
   try {
@@ -280,6 +280,30 @@ function Critique({ report, editor }) {
           </div>
         )}
       </div>
+      {report.taste && (
+        <div className={`de-judge ${report.taste.pass ? 'ok' : 'bad'}`} data-testid="judge">
+          <div className="de-sub">
+            Juri visual <span className="de-meta">selera {report.taste.score}/100{report.taste.heuristic ? ' (perkiraan tanpa model)' : ''} · aturan {report.score}/100</span>
+          </div>
+          {report.taste.verdict && <div>{report.taste.verdict}</div>}
+          {report.taste.attractive && <div className="de-meta">Yang sudah bagus: {report.taste.attractive}</div>}
+          {report.taste.missing?.length > 0 && <div className="de-meta">Yang kurang: {report.taste.missing.join('; ')}</div>}
+          {report.taste.moves?.length > 0 && (
+            <ul className="de-moves">
+              {report.taste.moves.map((m, i) => (
+                <li key={i} className={m.done ? 'ok' : 'bad'}>
+                  <Icon name={m.done ? 'check' : 'x'} size={11} /> {m.move}
+                </li>
+              ))}
+            </ul>
+          )}
+          {report.taste.sections?.map((x, i) => (
+            <div key={i} className="de-meta">
+              <b>{x.section}</b>: {x.problem} {x.fix && `→ ${x.fix}`}
+            </div>
+          ))}
+        </div>
+      )}
       {report.compare?.length > 0 && (
         <table className="de-compare">
           <thead>
@@ -341,6 +365,47 @@ function Critique({ report, editor }) {
         );
       })}
     </div>
+  );
+}
+
+function Taste({ items, screenId, screens, work, run }) {
+  const [note, setNote] = useState('');
+  const name = screens.find((s) => s.id === screenId)?.name || '';
+  const add = (verdict) =>
+    run('Menyimpan selera…', async () => {
+      await api('/api/design/taste', { body: { verdict, note, frameId: screenId } });
+      setNote('');
+    });
+  return (
+    <section className="de-section" data-testid="taste">
+      <div className="de-title">
+        <Icon name="heart" size={14} /> Selera pemilik
+      </div>
+      <p className="de-help">Suka/tidak suka dengan catatan. Dipakai saat memilih referensi, menyusun spesifikasi, dan oleh juri visual.</p>
+      <textarea className="de-input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Catatan untuk ${name || 'layar terpilih'}: apa yang disukai/tidak`} aria-label="Catatan selera" data-testid="taste-note" />
+      <div className="row gap">
+        <button className="ghost sm" disabled={!!work || !screenId || !note.trim()} onClick={() => add('like')} data-testid="taste-like">
+          <Icon name="thumbs-up" size={13} /> Suka
+        </button>
+        <button className="ghost sm" disabled={!!work || !screenId || !note.trim()} onClick={() => add('dislike')} data-testid="taste-dislike">
+          <Icon name="thumbs-down" size={13} /> Tidak suka
+        </button>
+      </div>
+      {items.map((t) => (
+        <div key={t.id} className={`de-taste ${t.verdict}`} data-testid="taste-item">
+          {t.images?.[0] && <img src={`/api/design/taste-file/${t.images[0]}`} alt="" loading="lazy" />}
+          <div className="grow">
+            <div>
+              <b>{t.verdict === 'like' ? 'Suka' : 'Tidak suka'}</b> · {t.title || t.kind}
+            </div>
+            <div className="de-meta">{t.note}</div>
+          </div>
+          <button className="linkbtn" onClick={() => run('Menghapus…', () => api(`/api/design/taste/${t.id}`, { method: 'DELETE' }))} aria-label="Hapus selera" data-testid="taste-remove">
+            <Icon name="x" size={12} />
+          </button>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -570,6 +635,8 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
         )}
       </section>
 
+      <Taste items={ds.taste || []} screenId={screenId} screens={screens} work={work} run={run} />
+
       <section className="de-section">
         <div className="de-title">
           <span className="de-step">4</span> Hasil kritik
@@ -584,6 +651,9 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           </select>
           <button className="ghost sm" disabled={!!work || !screenId} onClick={() => run('Mengkritik…', () => api('/api/design/critique', { body: { topId: screenId } }))} data-testid="critique-run">
             Kritik
+          </button>
+          <button className="ghost sm" disabled={!!work || !screenId} onClick={() => run('Juri visual menilai…', () => api('/api/design/critique', { body: { topId: screenId, judge: true } }))} data-testid="critique-judge" title="Kritik aturan + juri visual (Claude vision menilai selera dibanding referensi)">
+            + Juri
           </button>
         </div>
         {report ? <Critique report={report} editor={editor} /> : <div className="de-empty">Belum ada hasil kritik untuk layar ini.</div>}

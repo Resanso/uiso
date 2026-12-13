@@ -40,7 +40,8 @@ test('referensi → spesifikasi → token → generate → kritik otomatis', asy
   const ds = await server.api('/api/design');
   expect(ds.runs.length).toBe(1);
   const top = Object.values(ds.critiques)[0];
-  expect(top.score).toBeGreaterThan(0);
+  expect(top.score).toBeGreaterThanOrEqual(0); // the crude mock design also fails the visual checks (placeholders, variety)
+  expect(top.checks.some((c) => c.group === "Variasi & visual")).toBe(true);
   expect(top.checks.length).toBeGreaterThan(20);
   // the mock uses its own preset fonts, so the spec check must catch it
   expect(top.checks.find((c) => c.id === 'fonts').pass).toBe(false);

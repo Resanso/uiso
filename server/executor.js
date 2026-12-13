@@ -2,9 +2,12 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import * as D from '../shared/doc.js';
 import { standaloneHtml } from '../shared/render.js';
 import { measure, screenshot } from './layout.js';
+import { STYLES, styleText, styleList, GOODIES, goodieFill } from './design/styles.js';
+import { findPhotos, meshFill, noiseFill, browserFrameNode, phoneFrameNode, photosInDoc, creditLine } from './design/assets.js';
 
 const MAX_RESULT = 6000;
 
@@ -181,14 +184,14 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
       return Object.values(D.components(doc)).map((c) => ({ id: c.id, name: c.name }));
     },
     // design engine: automatic critique of one screen (spec tokens + anti-slop + contrast + alignment)
-    async Critique(id) {
+    async Critique(id, opts = {}) {
       const de = state.designEngine;
       if (!de) throw new Error('Critique: design engine tidak tersedia');
       const top = D.topLevelOf(doc, String(idArg(id)).split('/')[0]);
       if (!top) throw new Error(`Critique: node "${idArg(id)}" tidak ditemukan`);
       yieldPoint();
       const prev = de.s.critiques[top.id];
-      const r = await de.critique(doc, top.id, { round: (prev?.round || 0) + 1, source: 'ai' });
+      const r = await de.critique(doc, top.id, { round: (prev?.round || 0) + 1, source: 'ai', judge: opts.judge !== false });
       const { critiqueText } = await import('./design/critique.js');
       return critiqueText(r);
     },
@@ -201,9 +204,49 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
       const list = (Array.isArray(ids) ? ids : [ids]).map(idArg);
       if (list.length > 4) throw new Error('TakeScreenshot: maksimal 4 node per panggilan');
       yieldPoint();
-      const shots = await screenshot(doc, list, { scale: opts.scale || 1, theme: themeOf(list[0]) });
+      // "overview": whole node small (composition, balance); default/"detail": readable size
+      const mode = typeof opts === 'string' ? opts : opts.mode;
+      const shots = await screenshot(doc, list, { scale: mode === 'overview' ? 0.35 : opts.scale || 1, theme: themeOf(list[0]) });
       for (const s of shots) images.push(s);
       return shots.map((s) => `${s.id}: ${s.width}x${s.height}${s.truncated ? ' (dipotong)' : ''} — gambar dilampirkan`);
+    },
+    // ---- visual assets (no image generator: open-licensed photos, real designs as showcase, backgrounds, device chrome) ----
+    async Photos(query, opts = {}) {
+      if (!state.assetsDir) throw new Error('Photos: folder aset tidak tersedia');
+      yieldPoint();
+      return findPhotos(query, { ...opts, dir: state.assetsDir });
+    },
+    async Showcase(src = {}) {
+      if (!state.assetsDir) throw new Error('Showcase: folder aset tidak tersedia');
+      yieldPoint();
+      return showcase(src);
+    },
+    Styles() {
+      return styleList();
+    },
+    Style(name) {
+      return styleText(name);
+    },
+    Goodie(name, opts) {
+      if (!name) return GOODIES;
+      return goodieFill(name, opts);
+    },
+    Mesh(colors, opts) {
+      return meshFill(colors, opts);
+    },
+    Noise(opts) {
+      return noiseFill(opts);
+    },
+    BrowserFrame(parent, opts = {}) {
+      const id = api.Insert(parent, browserFrameNode(opts));
+      return { id, content: childNamed(id, 'Isi browser') };
+    },
+    PhoneFrame(parent, opts = {}) {
+      const id = api.Insert(parent, phoneFrameNode(opts));
+      return { id, screen: childNamed(id, 'Layar ponsel') };
+    },
+    Credits() {
+      return state.assetsDir ? photosInDoc(doc, state.assetsDir).map(creditLine) : [];
     },
     async Export(ids, format = 'html-tailwind') {
       const list = (Array.isArray(ids) ? ids : [ids]).map(idArg);
@@ -215,6 +258,53 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
     },
   };
 
+  function childNamed(rootId, name) {
+    let hit = null;
+    const n = D.findNode(doc, rootId);
+    if (n) D.walk([n], (m) => {
+      if (!hit && m.name === name) hit = m.id;
+    });
+    return hit;
+  }
+  /** A real design rendered to /assets: a frame here, a frame of a saved project, or a reference screenshot. */
+  async function showcase(src) {
+    const projDir = state.projectsDir;
+    const refsDir = state.designEngine?.refsDir;
+    if (!src || (!src.frame && !src.ref)) {
+      const projects = projDir ? fs.readdirSync(projDir).filter((f) => f.endsWith('.json')).slice(0, 40) : [];
+      const list = [];
+      for (const f of projects) {
+        try {
+          const d = JSON.parse(fs.readFileSync(path.join(projDir, f), 'utf8'));
+          list.push({ project: f, frames: (d.children || []).filter((t) => t.type === 'frame' && !t.reusable && (t.children || []).length).map((t) => t.name).slice(0, 8) });
+        } catch {}
+      }
+      const refs = (state.designEngine?.s.refs || []).map((r) => ({ ref: r.id, name: r.name }));
+      return { here: doc.children.filter((t) => t.type === 'frame' && !t.reusable).map((t) => t.name), projects: list, refs, usage: 'Showcase({frame:"Nama layar"}) · Showcase({project:"file.json", frame:"Nama layar", height:900}) · Showcase({ref:"<id>"}) → {url,width,height}; pakai sebagai {type:"image", url, mode:"fill"} di dalam BrowserFrame/PhoneFrame.' };
+    }
+    const save = (buf, ext, key) => {
+      const file = 'sc-' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 12) + '.' + ext;
+      fs.writeFileSync(path.join(state.assetsDir, file), buf);
+      return `/assets/${file}`;
+    };
+    if (src.ref) {
+      const ref = (state.designEngine?.s.refs || []).find((r) => r.id === src.ref || r.name === src.ref);
+      if (!ref || !refsDir) throw new Error(`Showcase: referensi "${src.ref}" tidak ditemukan`);
+      const f = ['ui.jpg', 'view.jpg'].map((x) => path.join(refsDir, ref.id, x)).find((x) => fs.existsSync(x) && (src.full ? false : true)) || path.join(refsDir, ref.id, 'full.png');
+      const buf = fs.readFileSync(f);
+      return { url: save(buf, f.endsWith('.png') ? 'png' : 'jpg', ref.id + f), name: ref.name, note: 'screenshot produk orang lain: pakai hanya sebagai contoh hasil riset, beri label sumbernya' };
+    }
+    let srcDoc = doc;
+    if (src.project) {
+      const file = path.join(projDir || '', path.basename(String(src.project)));
+      if (!fs.existsSync(file)) throw new Error(`Showcase: proyek "${src.project}" tidak ada`);
+      srcDoc = JSON.parse(fs.readFileSync(file, 'utf8'));
+    }
+    const top = srcDoc.children.find((t) => t.id === src.frame || t.name === src.frame);
+    if (!top) throw new Error(`Showcase: layar "${src.frame}" tidak ditemukan${src.project ? ' di ' + src.project : ''}`);
+    const [shot] = await screenshot(srcDoc, [top.id], { scale: src.scale || 1, theme: top.theme || 'light', maxPx: Math.max(200, Math.min(8000, Number(src.height) || 8000)) });
+    return { url: save(shot.png, 'png', (src.project || 'here') + top.id + JSON.stringify(src) + Date.now()), width: shot.width, height: Math.min(shot.height, Number(src.height) || shot.height), name: top.name };
+  }
   function findAny(id) {
     const n = D.findNode(doc, id);
     if (n) return n;

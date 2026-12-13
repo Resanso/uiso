@@ -79,6 +79,8 @@ export const session = {
   // rough per-phase durations (ms) for the progress estimate; learned from finished runs (in memory)
   phaseStats: { riset: 100000, spec: 3000, desain: 300000, kritik: 60000 },
   exportsDir: EXPORTS,
+  assetsDir: ASSETS,
+  projectsDir: PROJECTS,
   baseUrl: BASE,
   busy: false,
   abort: null,
@@ -299,6 +301,7 @@ app.post('/api/chat', async (req, res) => {
         id: top.id,
         name: top.name || r.name,
         score: r.score,
+        taste: r.taste ? { score: r.taste.score, pass: r.taste.pass, verdict: r.taste.verdict, heuristic: !!r.taste.heuristic, sections: (r.taste.sections || []).slice(0, 4) } : null,
         pass: r.pass,
         round: r.round || 1,
         source: r.source,
@@ -342,10 +345,10 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
     if (session.abort?.signal.aborted) break;
     const reports = [];
     phase('kritik', { round, label: `Kritik otomatis putaran ${round}` });
-    for (const id of touched().length ? touched() : ids) reports.push(await de.critique(store.doc, id, { round }));
-    run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
+    for (const id of touched().length ? touched() : ids) reports.push(await de.critique(store.doc, id, { round, judge: true }));
+    run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, taste: r.taste?.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
     const failing = reports.filter((r) => !r.pass);
-    emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.pass ? ' ✓' : ''}`).join(' · ')}` });
+    emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.taste ? ` · selera ${r.taste.score}` : ''}${r.pass ? ' ✓' : ''}`).join(' · ')}` });
     if (!failing.length) break;
     if (round === rounds) {
       emit({ type: 'status', text: `Batas ${rounds} putaran tercapai; sisa masalah tercatat di tab Design engine.` });
@@ -357,7 +360,7 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
     }
     const text = failing.map(critiqueText).join('\n\n') + '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.';
     phase('revisi', { round, label: `Memperbaiki ${failing.reduce((n, r) => n + r.errors + r.warnings, 0)} temuan putaran ${round}` });
-    emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
+    emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100${r.taste ? `, selera ${r.taste.score}` : ''}, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
     await runProvider([{ type: 'text', text }], text);
   }
   // every score of this run in order: Claude's own Critique() calls and the server passes

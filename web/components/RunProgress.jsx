@@ -256,6 +256,12 @@ function Critique({ p, now }) {
           {last ? <CountUp value={last.score} testid="rp-score" /> : <span className="rp-skel-num" data-testid="rp-skeleton" />}
           <small>/100</small>
         </div>
+        {last?.taste && (
+          <div className={`rp-bigscore rp-taste ${last.taste.pass ? 'pass' : ''}`} data-testid="rp-taste" title={last.taste.verdict}>
+            <CountUp value={last.taste.score} />
+            <small>selera{last.taste.heuristic ? '*' : ''}</small>
+          </div>
+        )}
         <div className="rp-history" data-testid="rp-history">
           {scores.slice(-6).map((s, i) => (
             <span key={i} className={`rp-hchip rp-in ${s.pass ? 'pass' : ''}`}>
@@ -280,6 +286,7 @@ function Critique({ p, now }) {
       ) : (
         <div className="rp-hint">Mengukur layar: tipografi, spasi, kontras, kesetiaan pada referensi…</div>
       )}
+      {last?.taste?.verdict && <div className="rp-hint rp-judge" data-testid="rp-judge">{last.taste.verdict}</div>}
       {p.revising && <Steps steps={revSteps} now={now} hint="Claude memperbaiki temuan di tempat…" />}
     </div>
   );

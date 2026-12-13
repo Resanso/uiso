@@ -61,9 +61,17 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
   }));
   app.post('/api/design/critique', wrap(async (req) => {
     const topId = req.body?.topId;
-    const report = await engine.critique(store.doc, topId, { round: req.body?.round || (engine.s.critiques[topId]?.round || 0) + 1 });
+    const report = await engine.critique(store.doc, topId, { round: req.body?.round || (engine.s.critiques[topId]?.round || 0) + 1, judge: !!req.body?.judge });
     return { report };
   }));
+  // owner's taste library: { kind, verdict: like|dislike, note, title, frameId | refId | asset }
+  app.post('/api/design/taste', wrap(async (req) => ({ item: await engine.addTaste({ ...(req.body || {}), doc: store.doc }) })));
+  app.delete('/api/design/taste/:id', wrap(async (req) => engine.removeTaste(req.params.id) || {}));
+  app.get('/api/design/taste-file/:file', (req, res) => {
+    const f = engine.taste.imagePath(req.params.file);
+    if (!f) return res.status(404).end();
+    res.sendFile(f);
+  });
   app.get('/api/design/ref-file/:id/:file', (req, res) => {
     const f = path.join(engine.refsDir, path.basename(req.params.id), path.basename(req.params.file));
     if (!fs.existsSync(f)) return res.status(404).end();

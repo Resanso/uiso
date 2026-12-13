@@ -3,6 +3,7 @@
 // is the primary one (its palette is used; palettes of different sites are never averaged).
 import { median } from './metrics.js';
 import { normalizeStructure, structureText } from './structure.js';
+import { signatureMoves } from './discover.js';
 import { hexToOklch, oklchStr, darkFor, chroma, lightness, contrast, toHex } from './color.js';
 
 const FONT_MAP = [
@@ -46,6 +47,13 @@ function lightFor(hex, role) {
   if (role === 'accent-text') return oklchStr({ l: 0.99, c: 0, h: 0 });
   if (role === 'accent-soft') return oklchStr({ l: 0.96, c: Math.min(o.c, 0.03), h: o.h });
   return hex;
+}
+function deltaHex(a, b) {
+  const A = hexToOklch(a);
+  const B = hexToOklch(b);
+  if (!A || !B) return 1;
+  const dh = Math.min(Math.abs(A.h - B.h), 360 - Math.abs(A.h - B.h)) / 360;
+  return Math.abs(A.l - B.l) + Math.abs(A.c - B.c) + dh;
 }
 const okl = (hex) => {
   const o = hexToOklch(hex);
@@ -219,6 +227,31 @@ export function buildSpec(refs, opts = {}) {
     const st = L.structureSource === 'none' ? null : normalizeStructure(L.structure || L.metrics.structure);
     if (st) spec.fidelity.structure = { name: L.name, source: L.structureSource || 'dom', ...st };
   }
+  // ---- signature: what makes the references good beyond their numbers (vision read) ----
+  const sigRefs = list.filter((r) => r.signature);
+  if (sigRefs.length) {
+    const any = (k) => sigRefs.some((r) => r.signature[k]);
+    spec.signature = {
+      moves: signatureMoves(list),
+      refs: sigRefs.map((r) => ({ name: r.name, ...r.signature })),
+      colorful: any('colorful'),
+      gradients: any('gradients'),
+      imagery: (sigRefs[0].signature.imagery !== 'none' ? sigRefs[0].signature.imagery : sigRefs.map((r) => r.signature.imagery).find((x) => x !== 'none')) || 'none',
+    };
+    // colour roles: every chromatic colour the references use for a job becomes its own token
+    const roles = [];
+    for (const r of sigRefs) {
+      for (const p of r.signature.palette || []) {
+        if (chroma(p.hex) < 0.04 || roles.some((x) => deltaHex(x.hex, p.hex) < 0.08) || roles.length >= 4) continue;
+        roles.push({ token: `color.role-${roles.length + 1}`, hex: p.hex, job: p.job, from: r.name });
+      }
+    }
+    spec.color.roles = roles;
+    for (const r of roles) spec.color.tokens[r.token.slice(6)] = { light: okl(r.hex), dark: okl(r.hex) };
+    if (spec.signature.colorful) spec.color.accentShareMax = Math.max(spec.color.accentShareMax, 25);
+  }
+  // rules follow the references: expressive colour and gradients are allowed when they use them
+  spec.allow = { gradients: spec.signature?.gradients ? 6 : 1, colorful: !!spec.signature?.colorful };
   spec.variables = specVariables(spec);
   spec.markdown = specMarkdown(spec, list);
   return spec;
@@ -251,6 +284,14 @@ function specMarkdown(spec, refs) {
     `- Skala tipe (HANYA ukuran ini): ${t}. Variabel $size.<role>.`,
     `- Spasi: grid ${spec.spacing.base}px; skala ${spec.spacing.scale.join('/')}; padding section ${spec.spacing.sectionPad}. Variabel $space.1..${spec.spacing.scale.length}, $space.section.`,
     `- Warna (variabel $color.*): ${c}. Aksen maksimal ${spec.color.accentShareMax}% area layar.`,
+    ...(spec.color.roles?.length ? [`- Peran warna (tiap warna SATU tugas, ambil dari referensi): ${spec.color.roles.map((r) => `$${r.token} ${r.hex} = ${r.job} (${r.from})`).join(' · ')}.`] : []),
+    ...(spec.signature
+      ? [
+          `- CIRI KHAS WAJIB (tiru dengan caramu sendiri, dinilai juri visual): ${spec.signature.moves.map((m, i) => `${i + 1}) ${m.move} [${m.from}]`).join(' ')}`,
+          `- Visual referensi: ${spec.signature.refs.map((r) => `${r.name}: hero ${r.hero}; warna ${r.color}; gambar ${r.imagery}${r.imageryNote ? ` (${r.imageryNote})` : ''}; kedalaman ${r.depth}; showcase ${r.showcase}; ritme ${r.rhythm.join(' → ')}`).join(' | ')}.`,
+          `- Diizinkan karena referensi memakainya: ${[spec.allow.colorful ? 'warna ekspresif (bidang warna, beberapa peran warna)' : null, spec.allow.gradients ? 'gradien/mesh yang disengaja (maks ' + spec.allow.gradients + ')' : null].filter(Boolean).join(', ') || 'warna terbatas (referensi sendiri hemat warna)'}.`,
+        ]
+      : []),
     `- Radius: sm ${spec.radius.sm}, md ${spec.radius.md}, lg ${spec.radius.lg}${spec.radius.pill ? ', tombol pill' : ''} ($radius.*).`,
     `- Layout: lebar konten ${spec.layout.contentWidth}, 12 kolom${spec.layout.gridColumns.length ? `, grid yang umum di referensi: ${spec.layout.gridColumns.join('/')} kolom` : ''}.`,
     `- Tombol: tinggi ${b.height}, radius ${b.radius >= 999 ? 'pill' : b.radius}, padding-x ${b.padX}, teks ${b.size}/${b.weight}, primer ${b.style === 'accent' ? 'warna aksen' : 'gelap netral'}. Kartu: radius ${spec.components.card.radius}, garis tipis $color.border, bayangan ${spec.components.card.shadow}. Input: tinggi ${spec.components.input.height}.`,
