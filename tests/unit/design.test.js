@@ -110,3 +110,36 @@ describe('design engine: critique', () => {
     expect(r.score).toBeGreaterThanOrEqual(85);
   });
 });
+
+describe('design engine: coba-design fixes', () => {
+  it('nested-cards names the inner card and its innermost outer card (counted once)', () => {
+    const box = (id, x, y, w, h) => ({ id, x, y, w, h, radius: 8, bg: '#111', border: [1, 1, 1, 1], shadow: false, pad: [16, 16, 16, 16] });
+    // panel > card > tile: tile is inside both, but is reported once, against "card"
+    const pr = probe({ boxes: [box('panel', 0, 0, 900, 600), box('card', 20, 20, 400, 300), box('tile', 40, 40, 200, 100)] });
+    const m = summarize(pr);
+    expect(m.layout.nestedCards).toBe(2);
+    expect(m.layout.nestedPairs).toEqual([{ inner: 'card', outer: 'panel' }, { inner: 'tile', outer: 'card' }]);
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const r = critique({ doc: { variables: {}, children: [] }, top: { id: 'S', type: 'frame', name: 'L', children: [] }, probe: pr, problems: {}, spec: buildSpec(refs, {}) });
+    const c = r.checks.find((x) => x.id === 'nested-cards');
+    expect(c.pass).toBe(false);
+    expect(c.nodes).toEqual(['card', 'tile']);
+    expect(c.detail).toContain('tile di dalam card');
+    expect(critiqueText(r)).toMatch(/kartu bersarang[^\n]*node: card, tile/);
+  });
+  it('run summary shows Claude critique progression and the server pass', async () => {
+    const { runSummary } = await import('../../shared/runSummary.js');
+    const r = { at: '', screens: ['S'], rounds: [[{ id: 'S', score: 100 }]], history: { S: [51, 76, 88, 88, 100].map((score, i) => ({ source: 'ai', round: i + 1, score })).concat([{ source: 'server', round: 1, score: 100 }]) } };
+    expect(runSummary(r)).toBe('Claude 51 → 76 → 88 → 100 · server 100');
+    expect(runSummary({ rounds: [[{ score: 63 }], [{ score: 95 }]] })).toBe('P1: 63 → P2: 95');
+  });
+  it('dashboard spec uses a content padding, not the landing section padding of the references', () => {
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const landing = buildSpec(refs, { surface: 'landing' });
+    const dash = buildSpec(refs, { surface: 'dashboard' });
+    expect(landing.spacing.sectionPad).toBeGreaterThanOrEqual(64);
+    expect(dash.spacing.sectionPad).toBeGreaterThanOrEqual(24);
+    expect(dash.spacing.sectionPad).toBeLessThanOrEqual(40);
+    expect(dash.variables['space.section'].value).toBe(dash.spacing.sectionPad);
+  });
+});

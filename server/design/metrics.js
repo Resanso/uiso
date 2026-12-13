@@ -102,8 +102,16 @@ export function summarize(p) {
   const sectionPads = p.sections.flatMap((s) => [s.padTop, s.padBottom]).filter((v) => v != null && v >= 8 && v <= 320);
   const grids = p.containers.filter((c) => c.n >= 3 && c.w > p.page.w * 0.4 && (c.dir === 'row' || c.dir === 'grid'));
   // card nesting: a card fully inside another card
-  let nested = 0;
-  for (const a of cards) for (const b of cards) if (a !== b && a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h && (a.border || a.shadow) && (b.border || b.shadow)) nested++;
+  // each inner card counted once, paired with its innermost enclosing card (ids let the critique point at nodes)
+  const nestedPairs = [];
+  for (const a of cards) {
+    if (!(a.border || a.shadow)) continue;
+    const outers = cards.filter((b) => b !== a && (b.border || b.shadow) && a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h && b.w * b.h > a.w * a.h);
+    if (!outers.length) continue;
+    const outer = outers.reduce((m, b) => (b.w * b.h < m.w * m.h ? b : m));
+    nestedPairs.push({ inner: a.id || null, outer: outer.id || null });
+  }
+  const nested = nestedPairs.length;
   const kickers = texts.filter((t) => t.transform === 'uppercase' && t.len < 40 && t.size <= 14).length;
   const lowContrast = texts.filter((t) => !t.bgUnknown && contrast(t.color, t.bg) < (t.size >= 24 || (t.size >= 18.5 && t.weight >= 700) ? 3 : 4.5)).length;
   return {
@@ -142,6 +150,7 @@ export function summarize(p) {
       gridColumns: histogram(grids, (g) => (g.dir === 'grid' ? g.cols : g.n)).slice(0, 3).map(([n]) => n),
       cards: cards.length,
       nestedCards: nested,
+      nestedPairs,
       shadows: p.shadows,
       kickers,
     },

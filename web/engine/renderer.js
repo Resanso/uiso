@@ -40,12 +40,19 @@ export class Renderer {
 
   reconcileChildren(parentEl, list, ctx, layout, isTop) {
     const old = new Map();
-    for (const c of parentEl.children) if (c.__mp) old.set(c.__mp.id, c);
+    for (const c of [...parentEl.children]) {
+      if (!c.__mp) continue;
+      if (old.has(c.__mp.id)) c.remove(); // never two elements for one id
+      else old.set(c.__mp.id, c);
+    }
     let prev = null;
     for (const child of list) {
-      const el = this.reconcile(child, old.get(child.id), ctx, layout, isTop);
+      const was = old.get(child.id);
+      const el = this.reconcile(child, was, ctx, layout, isTop);
       if (!el) continue; // hidden: its old element (if any) stays in `old` and is removed below
       old.delete(child.id);
+      // the tag changed (text <-> frame under the same id, e.g. Replace): the new element takes its place
+      if (was && was !== el) was.remove();
       const want = prev ? prev.nextSibling : parentEl.firstChild;
       if (el !== want) parentEl.insertBefore(el, want);
       prev = el;

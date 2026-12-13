@@ -66,3 +66,23 @@ test('robots.txt yang melarang membuat penangkapan ditolak dengan pesan jelas', 
   // local pages are always allowed; the parser honours the longest matching rule
   expect(await allowedByRobots(`${server.url}/demo/ref-saas.html`)).toBe(true);
 });
+
+test('ringkasan run memuat skor Critique yang dipanggil Claude sendiri, lalu putaran server', async ({ app, page, server }) => {
+  // regression (coba design): the run line showed only the server pass ("P1: 100") and hid 51 → 76 → 88 → 100
+  test.setTimeout(120_000);
+  await server.api('/api/design/refs', { url: `${server.url}/demo/ref-saas.html` });
+  await server.api('/api/design/spec', {});
+  const build = `const s = Insert(DOC, {id:"L", type:"frame", name:"Layar", x:0, y:0, width:1200, layout:"vertical", padding:48, gap:24, fill:"$color.bg", children:[{type:"text", content:"Pembukuan rapi", fontSize:"$size.h1", fontFamily:"$font.heading", fill:"$color.text"}]});
+const a = await Critique("L");
+Update(s, {padding:40});
+const b = await Critique("L");
+return [a.slice(0, 60), b.slice(0, 60)];`;
+  await server.api('/api/chat', { text: '/skrip ' + JSON.stringify([{ title: 'Bangun + kritik', code: build }]), engine: { maxRounds: 1 } });
+  await server.waitIdle(90_000);
+  const ds = await server.api('/api/design');
+  const run = ds.runs.at(-1);
+  expect(run.history.L.map((h) => h.source)).toEqual(['ai', 'ai', 'server']);
+  await page.getByTestId('tab-design').click();
+  const line = page.locator('.de-runs .de-meta').first();
+  await expect(line).toContainText(/Claude \d+( → \d+)? · server \d+/);
+});

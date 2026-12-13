@@ -86,14 +86,15 @@ export class DesignEngine {
 
   // ---------- critique ----------
   /** Critique a top-level frame of `doc`. Stores the report and broadcasts it. */
-  async critique(doc, topId, { round = 1 } = {}) {
+  async critique(doc, topId, { round = 1, source = 'server' } = {}) {
     const top = topLevelOf(doc, topId);
     if (!top) throw new Error(`Layar "${topId}" tidak ditemukan`);
     const [probe, m] = await Promise.all([probeDoc(doc, top.id), measure(doc, [top.id], top.theme || 'light')]);
     const problems = Object.fromEntries(Object.entries(m.bounds).map(([id, b]) => [id, b.problems || []]));
     const report = critique({ doc, top, probe, problems, spec: this.s.spec, round });
     const prev = this.s.critiques[top.id];
-    report.history = [...(prev?.history || []), { round, score: report.score, pass: report.pass, at: report.at }].slice(-12);
+    report.source = source;
+    report.history = [...(prev?.history || []), { round, source, score: report.score, pass: report.pass, at: report.at }].slice(-40);
     this.s.critiques[top.id] = report;
     this.save();
     this.emit({ critique: top.id });

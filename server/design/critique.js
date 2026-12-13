@@ -99,7 +99,17 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
   const kick = probe.texts.filter((t) => t.transform === 'uppercase' && t.len < 40 && t.size <= 14);
   const maxKick = Math.max(1, Math.floor((m.layout.sections || 3) / 3));
   add({ id: 'kickers', group: 'Anti-slop', label: `Label kapital kecil dibatasi (≤ ${maxKick})`, pass: kick.length <= maxKick, nodes: uniq(kick.map((t) => t.id)), detail: `${kick.length} label kapital`, fix: 'Hapus kicker yang tidak menambah dimensi baru.' });
-  add({ id: 'nested-cards', group: 'Anti-slop', label: 'Tanpa kartu di dalam kartu', severity: 'error', pass: m.layout.nestedCards === 0, detail: `${m.layout.nestedCards} kartu bersarang`, fix: 'Ganti kotak dalam dengan spasi atau garis pemisah.' });
+  const pairs = (m.layout.nestedPairs || []).filter((p) => p.inner);
+  add({
+    id: 'nested-cards',
+    group: 'Anti-slop',
+    label: 'Tanpa kartu di dalam kartu',
+    severity: 'error',
+    pass: m.layout.nestedCards === 0,
+    nodes: uniq(pairs.map((p) => p.inner)),
+    detail: `${m.layout.nestedCards} kartu bersarang${pairs.length ? ': ' + pairs.slice(0, 8).map((p) => `${p.inner} di dalam ${p.outer || '?'}`).join(', ') : ''}`,
+    fix: 'Hapus stroke/bayangan kartu dalam (atau luar); pisahkan dengan spasi atau garis pemisah.',
+  });
   // icon tiles: icon inside a small tinted rounded frame
   const tiles = nodes.filter(({ n, parent }) => n.type === 'icon' && parent && parent.type === 'frame' && typeof R(parent.width) === 'number' && R(parent.width) <= 64 && parent.fill && R(parent.cornerRadius) > 0 && (parent.children || []).length === 1);
   add({ id: 'icon-tiles', group: 'Anti-slop', label: 'Tanpa ubin ikon berwarna berulang', pass: tiles.length < 3, nodes: tiles.map(({ parent }) => parent.id), detail: `${tiles.length} ubin ikon`, fix: 'Ikon polos 16–20px warna muted, atau hapus.' });

@@ -1,6 +1,7 @@
 // Design engine panel: reference board → extracted spec → generate → automatic critique results.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon, api, useEditor, Segmented } from './ui.jsx';
+import { runSummary } from '@shared/runSummary.js';
 
 const QUICK = ['https://linear.app', 'https://vercel.com', 'https://stripe.com'];
 const GROUPS = ['Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
@@ -154,7 +155,7 @@ function Critique({ report, editor }) {
         {report.history?.length > 1 && (
           <div className="de-hist" title="Skor per putaran">
             {report.history.map((h, i) => (
-              <span key={i} className={h.pass ? 'pass' : ''} style={{ height: 4 + (h.score / 100) * 24 }} title={`Putaran ${h.round}: ${h.score}`} />
+              <span key={i} className={h.pass ? 'pass' : ''} style={{ height: 4 + (h.score / 100) * 24 }} title={`${h.source === 'ai' ? 'Claude' : 'Server'} putaran ${h.round}: ${h.score}`} />
             ))}
           </div>
         )}
@@ -418,7 +419,7 @@ export function DesignEngine({ state, busy, toast, editor, client, onRun }) {
               .slice(0, 4)
               .map((r, i) => (
                 <div key={i} className="de-meta">
-                  {new Date(r.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {r.rounds.map((rd, k) => `P${k + 1}: ${rd.map((x) => x.score).join('/')}`).join(' → ')}
+                  {new Date(r.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {runSummary(r)}
                 </div>
               ))}
           </div>

@@ -69,3 +69,16 @@ Data disimpan di `projects/.design/` (`state.json` atomik, `refs/<id>/{full.png,
 - **Loop kritik:** dari panggilan `Critique` Claude sendiri skornya naik 63 → 66 → 78 → 83 → 95 (kartu bersarang, kontras "0j 00m", tepi meleset 1–3px, klise "tanpa batas", dan em-dash diperbaiki). Kritik server putaran 1 memberi 95/100 LULUS, sehingga revisi tambahan dari server tidak diperlukan.
 - **Hasil:** `docs/screenshots/m3/hasil-rekap-landing.png`. Panel ada di `m3-de-*.png`, rekaman di `rekaman-demo.webm`, dan dokumennya di `projects/design-engine-demo-rekap-2026-12-13.json`.
 - **Sisa kelemahan yang jujur:** satu warning ritme spasi (13 nilai spasi). Tabel hero memakai data contoh berlabel. Tanpa foto (Mini Pen tidak punya generator gambar).
+
+## Coba design: dashboard admin padmob (13 Des 2026)
+Diuji end-to-end lewat UI di server pemilik (:5178) dengan Playwright headed + rekaman video, provider Claude Code (langganan).
+- **Alur:** tangkap linear.app → vercel.com (≈ 7 dtk dan 7 dtk), jenis layar Dashboard, tema "Ikut ref" (hasilnya gelap), ekstrak spesifikasi, terapkan 36 token, brief padmob, maksimal 3 putaran.
+- **Run:** 34 giliran, 463 dtk (≈ 7,7 menit), estimasi harga API ≈ $1,77. Hasilnya satu layar 1440×1672 "padmob — Ringkasan" ditambah papan komponen (NavItem, baris tabel).
+- **Skor (panggilan `Critique` Claude):** 51 → 76 → 88 → 88 → 100. Putaran server: 100/100 LULUS. Panggilan 5–20 berasal dari snippet debug Claude yang mencari "7 kartu bersarang" karena pemeriksaan itu tidak menyebut node-nya. Itu sudah diperbaiki.
+- **Edit manual saat run:** geser layar, ⌘Z, ⌘⇧Z, zoom/pan. **Setelah run:** edit teks judul, resize panel grafik, geser kartu KPI keluar dari auto layout, undo/redo masing-masing, dan ekspor PNG. Hasilnya klien = server = autosave, tanpa reload dan tanpa error halaman.
+- **Bug yang diperbaiki:**
+  - **Elemen hantu di kanvas.** Saat `Replace` mengganti teks dengan frame ber-id sama (tag `p` menjadi `div`), elemen lama tidak dihapus. Setiap render berikutnya lalu menggandakannya ("Kanal penjualan" ×8 di sidebar). Tes: `tests/e2e/ghost.spec.js`.
+  - **Kritik kartu bersarang tanpa id node.** Kini menyebut node dalam beserta kartu luarnya, dan tiap kartu dihitung sekali.
+  - **Ringkasan "Run terakhir" hanya memuat putaran server.** Kini menampilkan seluruh progres (`Claude 51 → 76 → 88 → 100 · server 100`), dan riwayat menyimpan sumber serta 40 entri.
+  - **Spesifikasi Dashboard mewarisi padding section landing (88).** Kini memakai padding konten 24–40.
+- Screenshot ada di `docs/screenshots/coba-padmob/`.

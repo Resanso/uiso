@@ -110,6 +110,11 @@ export const test = base.extend({
 });
 export { expect };
 
+/** JSON with sorted keys: the same document whatever order ops added its properties in. */
+export function canon(v) {
+  return JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+}
+
 export class App {
   constructor(page, server, errors, loads) {
     this.page = page;
@@ -168,7 +173,7 @@ export class App {
       .poll(async () => {
         const s = await this.server.state();
         const local = await this.page.evaluate(() => ({ doc: window.__minipen.client.doc, v: window.__minipen.client.confirmedVersion }));
-        return JSON.stringify(local.doc) === JSON.stringify(s.doc) && local.v === s.docVersion;
+        return canon(local.doc) === canon(s.doc) && local.v === s.docVersion;
       }, { message: 'client doc equals server doc' })
       .toBe(true);
     const s = await this.server.state();

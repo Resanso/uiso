@@ -117,7 +117,9 @@ export function buildSpec(refs, opts = {}) {
   let spaceScale = LADDER.filter((v) => v % base === 0 && (seen.get(v) || 0) >= 2);
   for (const must of [base, 8, 16, 24, 32, 48, 64]) if (!spaceScale.includes(must) && must % base === 0) spaceScale.push(must);
   spaceScale = [...new Set(spaceScale)].sort((a, b) => a - b).filter((v) => v <= 160);
-  const sectionPad = snap(Math.min(160, Math.max(mobile ? 32 : 48, median(M.map((m) => m.spacing.sectionPad)) || 96)), 8);
+  const refPad = snap(Math.min(160, Math.max(mobile ? 32 : 48, median(M.map((m) => m.spacing.sectionPad)) || 96)), 8);
+  // references are marketing pages; a dashboard/app screen uses a content padding, not landing-section air
+  const sectionPad = surface === 'landing' ? refPad : snap(Math.min(mobile ? 24 : 40, Math.max(mobile ? 16 : 24, refPad / 2)), 8);
 
   // ---- color ----
   const refTheme = primary.color.theme || 'light';

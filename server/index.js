@@ -261,8 +261,9 @@ app.post('/api/chat', async (req, res) => {
       }
     };
     const before = new Map(store.doc.children.map((t) => [t.id, JSON.stringify(t)]));
+    const startedAt = Date.now();
     await runProvider(content, text);
-    if (eng) await critiqueLoop({ before, rounds: eng.rounds, emit, runProvider });
+    if (eng) await critiqueLoop({ before, startedAt, rounds: eng.rounds, emit, runProvider });
     emit({ type: 'done' });
   } catch (e) {
     emit({ type: 'error', text: String(e?.message || e) });
@@ -275,7 +276,7 @@ app.post('/api/chat', async (req, res) => {
 });
 
 /** After a design-engine run: critique every screen the run created/changed; send failures back until pass. */
-async function critiqueLoop({ before, rounds, emit, runProvider }) {
+async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider }) {
   const de = session.designEngine;
   const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable && !(t.children || []).every((c) => c.reusable) && before.get(t.id) !== JSON.stringify(t)).map((t) => t.id);
   const ids = touched();
@@ -301,6 +302,8 @@ async function critiqueLoop({ before, rounds, emit, runProvider }) {
     emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
     await runProvider([{ type: 'text', text }], text);
   }
+  // every score of this run in order: Claude's own Critique() calls and the server passes
+  run.history = Object.fromEntries(ids.map((id) => [id, (de.s.critiques[id]?.history || []).filter((h) => Date.parse(h.at) >= startedAt).map((h) => ({ source: h.source || 'server', round: h.round, score: h.score }))]));
   de.recordRun(run);
 }
 

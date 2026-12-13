@@ -188,7 +188,7 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
       if (!top) throw new Error(`Critique: node "${idArg(id)}" tidak ditemukan`);
       yieldPoint();
       const prev = de.s.critiques[top.id];
-      const r = await de.critique(doc, top.id, { round: (prev?.round || 0) + 1 });
+      const r = await de.critique(doc, top.id, { round: (prev?.round || 0) + 1, source: 'ai' });
       const { critiqueText } = await import('./design/critique.js');
       return critiqueText(r);
     },
