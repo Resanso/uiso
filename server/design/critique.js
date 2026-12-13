@@ -114,6 +114,30 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     }
   }
 
+  // ---------- fidelity to the researched references (per role) ----------
+  const F = spec?.fidelity;
+  if (F) {
+    const near = (a, b, tol) => a == null || b == null || Math.abs(a - b) <= Math.max(tol.abs || 0, Math.abs(b) * (tol.rel || 0));
+    const G = 'Kesetiaan referensi';
+    if (spec.surface === 'landing') {
+      const off = [];
+      if (!near(m.spacing.sectionPad, F.layout.sectionPad, { rel: 0.35, abs: 16 })) off.push(`padding section ${m.spacing.sectionPad} vs ${F.layout.sectionPad}`);
+      if (!near(m.layout.contentWidth, F.layout.contentWidth, { rel: 0.2 })) off.push(`lebar konten ${Math.round(m.layout.contentWidth)} vs ${Math.round(F.layout.contentWidth)}`);
+      add({ id: 'fidelity-layout', group: G, label: `Ritme layout setia ke ${F.layout.name}`, pass: !off.length, detail: off.length ? off.join('; ') : `Padding section dan lebar konten dekat dengan ${F.layout.name}`, fix: `Samakan padding section ($space.section) dan lebar konten dengan ${F.layout.name}.` });
+    }
+    const offT = [];
+    const ratio = m.type.display && m.type.body ? m.type.display / m.type.body : null;
+    if (spec.surface === 'landing' && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
+    if (!near(m.type.displayWeight, F.type.displayWeight, { abs: 100 })) offT.push(`bobot judul ${m.type.displayWeight} vs ${F.type.displayWeight}`);
+    if (F.type.tracking != null && F.type.tracking < -0.01 && !(m.type.displayTracking < 0)) offT.push(`tracking judul ${m.type.displayTracking} (referensi rapat ${F.type.tracking})`);
+    add({ id: 'fidelity-type', group: G, label: `Tipografi setia ke ${F.type.name}`, pass: !offT.length, detail: offT.length ? offT.join('; ') : `Rasio, bobot, dan tracking judul dekat dengan ${F.type.name}`, fix: `Pakai skala/bobot/tracking dari spesifikasi ($size.display, letterSpacing) seperti ${F.type.name}.` });
+    const offD = [];
+    if (!near(m.radius.card, F.details.cardRadius, { rel: 0.35, abs: 4 })) offD.push(`radius kartu ${m.radius.card} vs ${F.details.cardRadius}`);
+    if (m.button && F.details.buttonHeight && !near(m.button.height, F.details.buttonHeight, { abs: 6 })) offD.push(`tinggi tombol ${m.button.height} vs ${F.details.buttonHeight}`);
+    if (m.button && !!m.button.pill !== F.details.pill) offD.push(`tombol ${m.button.pill ? 'pill' : 'bersudut'}, referensi ${F.details.pill ? 'pill' : 'bersudut'}`);
+    add({ id: 'fidelity-details', group: G, label: `Detail komponen setia ke ${F.details.name}`, pass: !offD.length, detail: offD.length ? offD.join('; ') : `Radius kartu dan bentuk tombol seperti ${F.details.name}`, fix: `Samakan radius ($radius.*) dan bentuk/tinggi tombol dengan ${F.details.name}.` });
+  }
+
   // ---------- anti-slop ----------
   add({ id: 'gradient-text', group: 'Anti-slop', label: 'Tanpa teks gradien', severity: 'error', pass: probe.gradientText === 0, detail: probe.gradientText ? `${probe.gradientText} teks bergradien` : 'Tidak ada' });
   add({ id: 'gradients', group: 'Anti-slop', label: 'Gradien dekoratif minimal (≤ 1)', pass: probe.gradients <= 1, detail: `${probe.gradients} gradien`, fix: 'Hapus gradien yang tidak membawa informasi.' });

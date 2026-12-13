@@ -4,7 +4,7 @@ import { Icon, api, useEditor, Segmented } from './ui.jsx';
 import { runSummary } from '@shared/runSummary.js';
 
 const QUICK = ['https://linear.app', 'https://vercel.com', 'https://stripe.com'];
-const GROUPS = ['Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
+const GROUPS = ['Kesetiaan referensi', 'Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
 
 function host(u) {
   try {
@@ -14,7 +14,99 @@ function host(u) {
   }
 }
 
-function RefCard({ r, on, onToggle, onRemove }) {
+const ROLE_LABEL = { layout: 'Layout', type: 'Tipografi', details: 'Detail' };
+const STATUS_LABEL = { antre: 'antre', menangkap: 'menangkap…', ok: 'terukur', dilewati: 'dilewati', gagal: 'gagal' };
+
+function Research({ R, pinned, busy, onChoose, onPin }) {
+  if (!R) return null;
+  const c = R.cost || {};
+  return (
+    <div className="de-research" data-testid="research-panel">
+      {R.cls && (
+        <div className="de-chips">
+          <span className="tag">{R.cls.productType}</span>
+          <span className="tag">layar {R.cls.screenType}</span>
+          <span className="tag">{R.cls.audience}</span>
+          {R.cached && <span className="tag">dari cache</span>}
+        </div>
+      )}
+      <ol className="de-steps" data-testid="research-steps">
+        {R.steps.slice(-6).map((s, i) => (
+          <li key={i}>
+            <span className="de-meta">{Math.round(s.ms / 1000)}s</span> {s.text}
+          </li>
+        ))}
+      </ol>
+      {R.status === 'gagal' && <div className="de-check error">{R.error}</div>}
+      {R.chosen && (
+        <div className="de-chosen" data-testid="research-chosen">
+          <strong>Dipilih:</strong> {R.chosen.text}
+        </div>
+      )}
+      <div className="de-cands">
+        {R.candidates.map((x, i) => {
+          const chosen = x.roles?.length > 0;
+          const isPinned = x.refId && pinned.includes(x.refId);
+          return (
+            <div key={x.url} className={`de-cand ${chosen ? 'on' : ''} ${x.status !== 'ok' ? 'off' : ''}`} data-testid={`cand-${i}`}>
+              {x.refId ? (
+                <a className="de-thumb sm" href={`/api/design/ref-file/${x.refId}/full.png`} target="_blank" rel="noreferrer" title="Buka screenshot penuh">
+                  <img src={`/api/design/ref-file/${x.refId}/view.jpg`} alt={`Screenshot ${x.name}`} loading="lazy" />
+                </a>
+              ) : (
+                <div className="de-thumb sm empty" />
+              )}
+              <div className="de-ref-body">
+                <div className="de-ref-head">
+                  <strong>{x.name}</strong>
+                  {x.status === 'ok' ? (
+                    <span className="de-score-sm" title={`model ${x.llmTotal ?? '—'} · terukur ${x.heur}`} data-testid={`cand-score-${i}`}>
+                      {x.total}
+                    </span>
+                  ) : (
+                    <span className="de-meta">{STATUS_LABEL[x.status] || x.status}</span>
+                  )}
+                </div>
+                <div className="de-meta">
+                  {host(x.url)} · {x.source}
+                </div>
+                {x.roles?.length > 0 && (
+                  <div className="de-chips">
+                    {x.roles.map((r) => (
+                      <span key={r} className="tag accent">
+                        {ROLE_LABEL[r]}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="de-reason">{x.status === 'ok' ? x.reason : x.note || x.why}</div>
+                {x.status === 'ok' && (
+                  <div className="row gap wrap">
+                    {Object.keys(ROLE_LABEL).map((r) => (
+                      <button key={r} className="chip xs" disabled={busy || x.roles?.includes(r)} onClick={() => onChoose(r, x.refId)} data-testid={`choose-${r}-${i}`}>
+                        {ROLE_LABEL[r]}
+                      </button>
+                    ))}
+                    <button className={`chip xs ${isPinned ? 'on' : ''}`} disabled={busy} onClick={() => onPin(x.refId, !isPinned)} title="Sematkan: selalu dipakai" data-testid={`pin-${i}`}>
+                      <Icon name={isPinned ? 'pin-off' : 'pin'} size={11} /> {isPinned ? 'Lepas' : 'Sematkan'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {R.status !== 'berjalan' && (
+        <div className="de-meta" data-testid="research-cost">
+          {Math.round((R.ms || 0) / 1000)} dtk · {c.calls || 0} panggilan model · {c.searches || 0} pencarian web · ≈ ${(c.usd || 0).toFixed(2)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RefCard({ r, on, onToggle, onRemove, pinned, onPin }) {
   const m = r.metrics || {};
   const chips = [
     m.type?.body && `body ${m.type.body}`,
@@ -34,6 +126,9 @@ function RefCard({ r, on, onToggle, onRemove }) {
           <label className="check">
             <input type="checkbox" checked={on} onChange={onToggle} /> <strong>{r.name}</strong>
           </label>
+          <button className={`iconbtn ${pinned ? 'on' : ''}`} title={pinned ? 'Lepas sematan' : 'Sematkan: selalu dipakai riset otomatis'} aria-label={`Sematkan ${r.name}`} onClick={onPin} data-testid={`refpin-${r.id}`}>
+            <Icon name={pinned ? 'pin-off' : 'pin'} size={13} />
+          </button>
           <button className="iconbtn" title="Hapus referensi" aria-label={`Hapus ${r.name}`} onClick={onRemove}>
             <Icon name="trash-2" size={13} />
           </button>
@@ -41,6 +136,7 @@ function RefCard({ r, on, onToggle, onRemove }) {
         <div className="de-meta">
           {host(r.url)}
           {r.mobile ? ' · mobile' : ''} · {m.type?.headingFamily || '?'}
+          {r.auto ? ' · riset' : ''}
         </div>
         <div className="de-swatches">
           {sw.map((c, i) => (
@@ -275,6 +371,43 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
     <div className="de" data-testid="design-engine">
       <section className="de-section">
         <div className="de-title">
+          <span className="de-step">0</span> Brief + riset otomatis
+        </div>
+        <textarea className="de-input" rows={4} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Brief: produk, pengguna, layar yang dibutuhkan, batasan." aria-label="Brief untuk design engine" data-testid="engine-brief" />
+        <div className="de-field">
+          <span>Riset</span>
+          <Segmented
+            testid="research-mode"
+            value={settings.research || 'auto'}
+            onChange={(v) => setSettings({ research: v })}
+            options={[
+              { value: 'auto', label: 'Otomatis', title: 'Cari UI nyata yang sudah rilis untuk brief ini, nilai, pilih 1–3 referensi' },
+              { value: 'off', label: 'Lewati', title: 'Pakai referensi sendiri di langkah 1' },
+            ]}
+          />
+        </div>
+        {(settings.research || 'auto') === 'auto' ? (
+          <>
+            <p className="de-help">Sebelum mendesain, engine mencari UI nyata sekategori (galeri situs yang sudah rilis + situs produk sejenis lewat pencarian web), menangkap dan mengukurnya, lalu memilih referensi terbaik per peran. Referensi yang disematkan selalu ikut. Hasil disimpan per kategori.</p>
+            <div className="row gap">
+              <button className="ghost" disabled={!!work || busy || !!ds.busy || !brief.trim()} onClick={() => run('Riset…', () => api('/api/design/research', { body: { brief } }))} data-testid="research-run">
+                <Icon name="search" size={14} /> Riset dari brief
+              </button>
+              {ds.research && (
+                <button className="linkbtn" disabled={!!work || busy || !!ds.busy || !brief.trim()} onClick={() => run('Riset ulang…', () => api('/api/design/research', { body: { brief, force: true } }))}>
+                  riset ulang (abaikan cache)
+                </button>
+              )}
+            </div>
+            <Research R={ds.research} pinned={ds.pinned || []} busy={!!work || busy || !!ds.busy} onChoose={(role, id) => api('/api/design/research/choose', { body: { role, id } }).catch((e) => toast(e.message))} onPin={(id, on) => api('/api/design/pin', { body: { id, on } }).catch((e) => toast(e.message))} />
+          </>
+        ) : (
+          <p className="de-help">Riset dilewati: generate memakai referensi yang kamu centang di langkah 1.</p>
+        )}
+      </section>
+
+      <section className="de-section">
+        <div className="de-title">
           <span className="de-step">1</span> Referensi
         </div>
         <p className="de-help">Tangkap halaman publik (robots.txt dihormati, tanpa login). Engine mengukur tipografi, warna, spasi, dan komponen dari style yang benar-benar dirender.</p>
@@ -314,6 +447,8 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
               on={selected.has(r.id)}
               onToggle={() => api('/api/design/select', { body: { ids: selected.has(r.id) ? ds.selected.filter((x) => x !== r.id) : [...ds.selected, r.id] } })}
               onRemove={() => api(`/api/design/refs/${encodeURIComponent(r.id)}`, { method: 'DELETE' })}
+              pinned={(ds.pinned || []).includes(r.id)}
+              onPin={() => api('/api/design/pin', { body: { id: r.id, on: !(ds.pinned || []).includes(r.id) } })}
             />
           ))}
         </div>
@@ -374,7 +509,6 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
         <div className="de-title">
           <span className="de-step">3</span> Generate + kritik otomatis
         </div>
-        <textarea className="de-input" rows={4} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Brief: produk, pengguna, bagian yang dibutuhkan, batasan." aria-label="Brief untuk design engine" data-testid="engine-brief" />
         <div className="row gap">
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))} aria-label="Putaran kritik maksimal">
             {[1, 2, 3, 4].map((n) => (
@@ -391,7 +525,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
         </div>
         <button
           className="primary"
-          disabled={busy || !ds.spec || !brief.trim()}
+          disabled={busy || !!ds.busy || (!ds.spec && (settings.research || 'auto') !== 'auto') || !brief.trim()}
           data-testid="engine-run"
           onClick={() =>
             run('Mengirim…', async () => {
@@ -401,7 +535,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
         >
           <Icon name="sparkles" size={14} /> Generate dengan design engine
         </button>
-        {!ds.spec && <div className="de-meta">Ekstrak spesifikasi dulu.</div>}
+        {(settings.research || 'auto') === 'auto' ? <div className="de-meta">Riset otomatis berjalan dulu bila brief ini belum diriset.</div> : !ds.spec && <div className="de-meta">Ekstrak spesifikasi dulu.</div>}
         {busy && (
           <div className="de-status" role="status" data-testid="engine-activity">
             <Icon name="loader" size={13} /> <span className="grow">{activity || 'AI sedang bekerja…'}</span>

@@ -9,6 +9,23 @@ import { critique, critiqueText } from './critique.js';
 import { probeDoc, measure, sliceImage } from '../layout.js';
 import { topLevelOf } from '../../shared/doc.js';
 import { RULES_TEXT } from './rules.js';
+import { classifyPrompt, discoverPrompt, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES } from './discover.js';
+import { RESEARCH_MODELS } from './llm.js';
+
+const CACHE_DAYS = 14;
+// brief → screen type without a model (mock mode, or when the classifier fails)
+export function heuristicClassify(brief) {
+  const b = String(brief).toLowerCase();
+  const screenType = /dashboard|admin|panel|backoffice|back-office|analitik|analytics/.test(b) ? 'dashboard' : /aplikasi|app\b|layar|screen|halaman (akun|profil|pengaturan)/.test(b) && !/landing/.test(b) ? 'app' : 'landing';
+  const productType = b.replace(/landing page|dashboard|admin|untuk|halaman|aplikasi/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ') || 'produk';
+  return { productType, screenType, audience: 'umum', tone: 'jelas dan tenang', searchTerms: [productType] };
+}
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  }));
+}
 
 export class DesignEngine {
   constructor({ dir, broadcast = () => {}, log = () => {} }) {
@@ -18,7 +35,10 @@ export class DesignEngine {
     this.broadcast = broadcast;
     this.log = log;
     this.busy = null;
-    this.s = { refs: [], selected: [], spec: null, settings: { surface: 'landing', theme: 'auto', mode: 'inspire', brand: {}, maxRounds: 3 }, critiques: {}, runs: [] };
+    this.cacheDir = path.join(dir, 'research-cache');
+    this.llm = null; // set by the server: one-shot model calls (classify / web search / rank), null in mock mode
+    this.mockCandidates = null; // mock/test: (cls) => [{url,name,source,why}]
+    this.s = { refs: [], selected: [], spec: null, settings: { surface: 'landing', theme: 'auto', mode: 'inspire', research: 'auto', brand: {}, maxRounds: 3 }, critiques: {}, runs: [], research: null, pinned: [] };
     try {
       if (fs.existsSync(this.file)) this.s = { ...this.s, ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
     } catch (e) {
@@ -31,8 +51,8 @@ export class DesignEngine {
     writeAtomic(this.file, JSON.stringify(this.s));
   }
   publicState() {
-    const { refs, selected, spec, settings, critiques, runs } = this.s;
-    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy };
+    const { refs, selected, spec, settings, critiques, runs, research, pinned } = this.s;
+    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [] };
   }
   emit(extra = {}) {
     this.broadcast({ type: 'design', state: this.publicState(), ...extra });
@@ -76,11 +96,190 @@ export class DesignEngine {
     this.emit();
   }
 
+  // ---------- automatic research ----------
+  readCache(key) {
+    try {
+      const c = JSON.parse(fs.readFileSync(path.join(this.cacheDir, key + '.json'), 'utf8'));
+      if (Date.now() - Date.parse(c.at) > CACHE_DAYS * 864e5) return null;
+      // every usable candidate must still have its captured reference
+      if (!c.candidates.filter((x) => x.status === 'ok').every((x) => this.s.refs.some((r) => r.id === x.refId))) return null;
+      return c;
+    } catch {
+      return null;
+    }
+  }
+  writeCache(key, data) {
+    fs.mkdirSync(this.cacheDir, { recursive: true });
+    writeAtomic(path.join(this.cacheDir, key + '.json'), JSON.stringify(data));
+  }
+
+  /**
+   * Brief → category → candidate real UIs → capture + measure → rank → chosen references with roles → spec.
+   * onStep(text) mirrors progress into the chat log. candidates (test hook) replaces web discovery.
+   */
+  async research(brief, { force = false, onStep = () => {}, candidates = null, signal } = {}) {
+    if (!String(brief || '').trim()) throw new Error('Tulis brief dulu; riset otomatis berangkat dari brief.');
+    if (this.busy) throw new Error(`Masih ${this.busy}.`);
+    this.busy = 'riset referensi';
+    const t0 = Date.now();
+    const prevForced = {};
+    const R = (this.s.research = { brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
+    const step = (text) => {
+      R.steps.push({ ms: Date.now() - t0, text });
+      this.status(text);
+      onStep(text);
+      this.emit();
+    };
+    const call = async (opts) => {
+      const r = await this.llm({ ...opts, signal });
+      R.cost.usd += r.cost || 0;
+      R.cost.searches += r.searches || 0;
+      R.cost.calls += 1;
+      return r;
+    };
+    try {
+      // 1. classify
+      let cls = null;
+      if (this.llm) {
+        step('Riset: membaca brief (jenis produk, jenis layar, pengguna)…');
+        try {
+          cls = parseJson((await call({ prompt: classifyPrompt(brief), model: RESEARCH_MODELS.fast, maxTurns: 1 })).text);
+        } catch (e) {
+          step('Klasifikasi model gagal, memakai klasifikasi sederhana: ' + e.message);
+        }
+      }
+      if (!cls?.productType) cls = heuristicClassify(brief);
+      if (!['landing', 'dashboard', 'app'].includes(cls.screenType)) cls.screenType = 'landing';
+      R.cls = cls;
+      R.category = categoryKey(cls);
+      step(`Kategori: ${cls.productType} · layar ${cls.screenType} · ${cls.audience}`);
+      // 2. cache or discover + capture + rank
+      const cached = force || candidates ? null : this.readCache(R.category);
+      if (cached) {
+        R.candidates = cached.candidates;
+        R.cached = true;
+        step(`Memakai riset tersimpan untuk kategori ini (${new Date(cached.at).toLocaleDateString('id-ID')}, ${cached.candidates.filter((c) => c.status === 'ok').length} referensi terukur).`);
+      } else {
+        let list = candidates;
+        if (!list && this.llm) {
+          step(`Mencari UI nyata yang sudah rilis (galeri situs nyata + situs produk sekategori) via pencarian web…`);
+          list = parseJson((await call({ prompt: discoverPrompt(cls), model: RESEARCH_MODELS.judge, web: true, maxTurns: 14 })).text)?.candidates;
+        }
+        if (!list && this.mockCandidates) list = this.mockCandidates(cls);
+        const found = cleanCandidates(list || [], { max: 8 });
+        if (!found.length) throw new Error('Riset tidak menemukan kandidat UI nyata. Tambahkan referensi sendiri atau ulangi dengan brief yang lebih spesifik.');
+        R.candidates = found.map((c) => ({ ...c, status: 'antre' }));
+        step(`${found.length} kandidat ditemukan: ${found.map((c) => c.name).join(', ')}. Menangkap dan mengukur…`);
+        await pool(R.candidates, 3, async (c) => {
+          if (signal?.aborted) return;
+          c.status = 'menangkap';
+          this.emit();
+          try {
+            const ref = await captureReference(c.url, { dir: this.refsDir, name: c.name, note: `riset otomatis: ${c.why}` });
+            if (ref.login) throw Object.assign(new Error('halaman meminta login'), { skip: true });
+            if ((ref.metrics?.a11y?.texts || 0) < 12) throw Object.assign(new Error('konten terlalu sedikit (diblokir atau dirender lewat JS yang tidak jalan)'), { skip: true });
+            ref.auto = true;
+            ref.source = c.source;
+            this.s.refs = this.s.refs.filter((r) => r.id !== ref.id).concat(ref);
+            c.refId = ref.id;
+            const h = heuristicScore(ref.metrics, cls);
+            Object.assign(c, { status: 'ok', heur: h.score, parts: h.parts, total: h.score, metricsLine: metricsLine(ref.metrics) });
+          } catch (e) {
+            c.status = e.skip || /robots/.test(e.message) ? 'dilewati' : 'gagal';
+            c.note = String(e.message).slice(0, 160);
+          }
+          this.emit();
+        });
+        const ok = R.candidates.filter((c) => c.status === 'ok');
+        if (!ok.length) throw new Error('Tidak ada kandidat yang bisa ditangkap (robots.txt, login, atau gagal dimuat).');
+        if (this.llm) {
+          step(`Menilai ${ok.length} kandidat terhadap brief dan kualitas non-generik…`);
+          const images = [];
+          for (const c of ok) {
+            const f = path.join(this.refsDir, c.refId, 'view.jpg');
+            const r = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 640, sliceHeight: 960, maxSlices: 1 });
+            images.push(r.slices[0]);
+          }
+          try {
+            const r = await call({ prompt: rankPrompt(cls, brief, ok) + '\nScreenshot dilampirkan berurutan sesuai nomor kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
+            const scores = parseJson(r.text)?.scores || [];
+            ok.forEach((c, i) => {
+              c.llm = scores.find((x) => Number(x.i) === i + 1) || null;
+            });
+          } catch (e) {
+            step('Penilaian model gagal, memakai skor terukur saja: ' + e.message);
+          }
+        }
+        for (const c of ok) {
+          const t = combineScore(c.llm, c.heur);
+          c.total = t.total;
+          c.llmTotal = t.llm;
+          c.reason = c.llm?.reason || `Skor terukur ${c.heur}: ${Object.entries(c.parts).map(([k, v]) => `${k.replace('_', ' ')} ${v}`).join(', ')}.`;
+        }
+        R.candidates.sort((a, b) => (b.total || -1) - (a.total || -1));
+        this.writeCache(R.category, { at: R.at, cls, candidates: R.candidates });
+      }
+      this.chooseFromResearch();
+      R.status = 'selesai';
+      step(`Referensi terpilih: ${R.chosen.text}.`);
+      return R;
+    } catch (e) {
+      R.status = 'gagal';
+      R.error = e.message;
+      throw e;
+    } finally {
+      R.ms = Date.now() - t0;
+      this.busy = null;
+      this.save();
+      this.emit();
+    }
+  }
+
+  /** (Re)pick the chosen set from the research candidates, honouring swaps (forced roles) and pins; rebuild the spec. */
+  chooseFromResearch() {
+    const R = this.s.research;
+    if (!R?.candidates?.length) return;
+    const pinned = (this.s.pinned || []).filter((id) => this.s.refs.some((r) => r.id === id));
+    const cands = R.candidates.filter((c) => c.refId).map((c) => ({ id: c.refId, ok: c.status === 'ok', total: c.total || 0, llm: c.llm, pinned: pinned.includes(c.refId) }));
+    for (const id of pinned) if (!cands.some((c) => c.id === id)) cands.push({ id, ok: true, total: 70, llm: null, pinned: true });
+    const { ids, roles } = selectReferences(cands, { forced: R.forced || {} });
+    const nameOf = (id) => this.s.refs.find((r) => r.id === id)?.name || id;
+    const reasons = Object.fromEntries(ids.map((id) => [id, R.candidates.find((c) => c.refId === id)?.reason || 'Referensi yang kamu sematkan.']));
+    R.chosen = { ids, roles, text: rolesText(roles, nameOf), reasons };
+    for (const c of R.candidates) c.roles = ROLES.filter((r) => roles[r] === c.refId);
+    this.s.selected = ids;
+    this.s.settings.surface = R.cls.screenType;
+    this.buildSpec();
+  }
+  chooseRole(role, id) {
+    const R = this.s.research;
+    if (!R) throw new Error('Belum ada riset.');
+    if (!ROLES.includes(role)) throw new Error('Peran harus layout|type|details');
+    if (!this.s.refs.some((r) => r.id === id)) throw new Error('Referensi tidak ditemukan');
+    if (!R.candidates.some((c) => c.refId === id) && !(this.s.pinned || []).includes(id)) this.s.pinned = [...(this.s.pinned || []), id];
+    R.forced = { ...(R.forced || {}), [role]: id };
+    this.chooseFromResearch();
+    this.save();
+    this.emit();
+  }
+  pin(id, on) {
+    const set = new Set(this.s.pinned || []);
+    if (on) set.add(id);
+    else set.delete(id);
+    this.s.pinned = [...set];
+    if (this.s.research?.status === 'selesai') this.chooseFromResearch();
+    this.save();
+    this.emit();
+  }
+
   // ---------- spec ----------
   buildSpec() {
     const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
     const { surface, theme, brand } = this.s.settings;
-    this.s.spec = buildSpec(refs, { surface, theme, brand });
+    // roles from the automatic research, while its chosen set is still the selection
+    const ch = this.s.research?.chosen;
+    const roles = ch && ch.ids.length === this.s.selected.length && ch.ids.every((id) => this.s.selected.includes(id)) ? ch.roles : null;
+    this.s.spec = buildSpec(refs, { surface, theme, brand, roles });
     this.save();
     this.emit();
     return this.s.spec;
@@ -114,11 +313,17 @@ export class DesignEngine {
     const clone = this.s.settings.mode === 'clone';
     const main = clone ? this.s.refs.find((r) => r.id === spec.sources[0]?.id) : null;
     if (main) blocks.push(...(await this.cloneBlocks(main)));
+    const roleOf = (id) => ROLES.filter((r) => spec.roles?.[r]?.id === id);
+    if (spec.roles) {
+      const R = this.s.research;
+      blocks.push({ type: 'text', text: `RISET OTOMATIS: referensi dipilih dari UI nyata yang sudah rilis untuk brief ini (${R?.cls ? `${R.cls.productType}, layar ${R.cls.screenType}` : ''}). Pembagian peran: ${R?.chosen?.text || ''}. Alasan: ${(R?.chosen?.ids || []).map((id) => `${this.s.refs.find((r) => r.id === id)?.name}: ${R.chosen.reasons[id]}`).join(' | ')}. Warisi keputusan desain nyatanya per peran (struktur dan ritme dari referensi layout, skala/bobot/tracking dari referensi tipografi, radius/tombol/kartu/detail dari referensi detail). Kritik otomatis juga memeriksa kesetiaan ke tiap peran.` });
+    }
     for (const src of clone ? [] : spec.sources.slice(0, 3)) {
       const ref = this.s.refs.find((r) => r.id === src.id);
       const f = ref && path.join(this.refsDir, ref.id, 'view.jpg');
       if (!f || !fs.existsSync(f)) continue;
-      blocks.push({ type: 'text', text: `REFERENSI ${ref.name} (${ref.url}), bagian atas halaman. Ambil kualitasnya yang terukur di spesifikasi; jangan salin logo, copy, ilustrasi, atau layout persisnya.` });
+      const rs = roleOf(ref.id);
+      blocks.push({ type: 'text', text: `REFERENSI ${ref.name} (${ref.url})${rs.length ? ` — peran: ${rs.join(', ')}` : ''}, bagian atas halaman. Ambil kualitasnya yang terukur di spesifikasi; jangan salin logo, copy, ilustrasi, atau layout persisnya.` });
       blocks.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(f).toString('base64') } });
     }
     const cloneRule = main

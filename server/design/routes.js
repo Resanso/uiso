@@ -12,10 +12,17 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { DesignEngine } from './engine.js';
 import * as D from '../../shared/doc.js';
+import { makeLlm } from './llm.js';
 
-export function mountDesignEngine(app, { session, store, projectsDir, broadcast, mutate }) {
+export function mountDesignEngine(app, { session, store, projectsDir, broadcast, mutate, baseUrl, provider }) {
   const engine = new DesignEngine({ dir: path.join(projectsDir, '.design'), broadcast, log: (m) => console.log('  ' + m) });
   session.designEngine = engine;
+  // model calls follow the active provider (decided at start); mock mode researches the local demo pages
+  engine.setProvider = (p) => {
+    engine.llm = makeLlm(p);
+    engine.mockCandidates = engine.llm ? null : () => ['ref-saas', 'halaman-lama', 'ref-translucent'].map((f) => ({ url: `${baseUrl}/demo/${f}.html`, name: f, source: 'demo lokal', why: 'kandidat contoh (mode mock)' }));
+  };
+  if (provider) engine.setProvider(provider);
   const wrap = (fn) => async (req, res) => {
     try {
       res.json({ ok: true, ...(await fn(req)) });
@@ -32,6 +39,14 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
   }));
   app.delete('/api/design/refs/:id', wrap(async (req) => engine.removeReference(req.params.id) || {}));
   app.post('/api/design/select', wrap(async (req) => engine.select(req.body?.ids || []) || {}));
+  app.post('/api/design/research', wrap(async (req) => {
+    const { brief = '', force = false, candidates = null } = req.body || {};
+    // injected candidates (no web search) are a test hook only
+    const injected = process.env.MINI_PEN_TEST_HOOKS === '1' && Array.isArray(candidates) ? candidates : null;
+    return { research: await engine.research(brief, { force: !!force, candidates: injected }) };
+  }));
+  app.post('/api/design/research/choose', wrap(async (req) => engine.chooseRole(req.body?.role, req.body?.id) || {}));
+  app.post('/api/design/pin', wrap(async (req) => engine.pin(req.body?.id, !!req.body?.on) || {}));
   app.post('/api/design/settings', wrap(async (req) => engine.settings(req.body || {}) || {}));
   app.post('/api/design/spec', wrap(async () => ({ spec: engine.buildSpec() })));
   app.post('/api/design/apply-tokens', wrap(async () => {

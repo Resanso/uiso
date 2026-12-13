@@ -245,6 +245,14 @@ app.post('/api/chat', async (req, res) => {
     let eng = null;
     if (engine) {
       const de = session.designEngine;
+      // automatic research: real shipped UIs for this brief → chosen references with roles → spec
+      const wantResearch = engine.research !== false && de.s.settings.research !== 'off';
+      const R = de.s.research;
+      if (wantResearch && !(R && R.status === 'selesai' && R.brief === String(text).trim() && de.s.spec)) {
+        await de.research(text, { onStep: (t) => emit({ type: 'status', text: t }), signal: session.abort?.signal });
+        const c = de.s.research.cost;
+        emit({ type: 'status', text: `Riset selesai dalam ${Math.round(de.s.research.ms / 1000)} dtk${de.s.research.cached ? ' (dari cache kategori)' : ''}: ${c.calls} panggilan model, ${c.searches} pencarian web, estimasi ≈ $${c.usd.toFixed(2)}.` });
+      }
       eng = await de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
       await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');
       engineText = eng.system;
@@ -591,11 +599,12 @@ function resetChat() {
 }
 
 // ---- design engine (research -> spec -> generate -> critique) ----
-mountDesignEngine(app, { session, store, projectsDir: PROJECTS, baseUrl: BASE, addReference, broadcast, mutate });
+mountDesignEngine(app, { session, store, projectsDir: PROJECTS, baseUrl: BASE, addReference, broadcast, mutate, provider });
 
 // ---- frontend ----
 export async function start({ withVite = true } = {}) {
   await detectProvider();
+  session.designEngine?.setProvider(provider);
   if (withVite && process.env.MINI_PEN_HMR === '1') {
     // UI development: Vite dev middleware with hot reload
     const { createServer } = await import('vite');

@@ -103,13 +103,26 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
         for (const el of document.querySelectorAll('body *')) {
           const cs = getComputedStyle(el);
           if ((cs.position === 'fixed' || cs.position === 'sticky') && /cookie|consent|privacy|gdpr/i.test(el.innerText || '') && el.getBoundingClientRect().height < window.innerHeight * 0.8) el.style.display = 'none';
+          // promo pop-ups / modals and their dimmed backdrops (they cover the hero being studied)
+          else if (cs.position === 'fixed') {
+            const r = el.getBoundingClientRect();
+            const big = r.width * r.height > window.innerWidth * window.innerHeight * 0.12;
+            const modal = el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true' || /modal|popup|pop-up|overlay|lightbox|newsletter/i.test(el.className && el.className.baseVal === undefined ? el.className : '');
+            const backdrop = r.width >= window.innerWidth * 0.95 && r.height >= window.innerHeight * 0.95 && /rgba\(.*,\s*0?\.\d+\)/.test(cs.backgroundColor) && el.children.length <= 1;
+            if ((modal && big) || backdrop) {
+              el.style.display = 'none';
+              // a modal usually locks page scroll
+              document.documentElement.style.overflow = '';
+              document.body.style.overflow = '';
+            }
+          }
         }
       });
       const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), MAX_H);
       await page.screenshot({ path: path.join(out, 'full.png'), fullPage: true, clip: { x: 0, y: 0, width, height } });
       await page.screenshot({ path: path.join(out, 'view.jpg'), type: 'jpeg', quality: 78, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(height, mobile ? 1700 : 2400) } });
       const probe = await page.evaluate(PROBE, { maxY: MAX_H });
-      const meta = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '' }));
+      const meta = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '', login: !!document.querySelector('input[type=password]') && (document.body.innerText || '').length < 4000 }));
       return { probe, meta, height };
     },
   );
@@ -126,6 +139,7 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
     description: res.meta.description,
     capturedAt: new Date().toISOString(),
     height: res.height,
+    login: !!res.meta.login,
     metrics,
     files: { full: `full.png`, view: `view.jpg` },
   };

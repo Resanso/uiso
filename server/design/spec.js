@@ -65,17 +65,26 @@ export function buildSpec(refs, opts = {}) {
   const list = refs.filter((r) => r.metrics);
   if (!list.length) throw new Error('Belum ada referensi yang berhasil diukur.');
   const surface = opts.surface || 'landing';
+  // roles from the automatic research: layout & rhythm from one reference, typography from another,
+  // component details from a third. Without roles every reference contributes to everything (as before).
+  const roles = opts.roles || null;
+  const byId = (id) => list.find((r) => r.id === id);
+  if (roles?.layout && byId(roles.layout)) list.sort((a, b) => (a.id === roles.layout ? -1 : b.id === roles.layout ? 1 : 0));
   const M = list.map((r) => r.metrics);
-  const primary = M[0];
+  const pick = (role) => (roles?.[role] && byId(roles[role]) ? [byId(roles[role]).metrics] : M);
+  const MT = pick('type');
+  const ML = pick('layout');
+  const MD = pick('details');
+  const primary = ML[0];
   const mobile = list.every((r) => r.mobile);
 
   // ---- typography ----
-  const body = Math.round(median(M.map((m) => m.type.body)) || 15);
-  let display = Math.round(median(M.map((m) => m.type.display)) || 48);
+  const body = Math.round(median(MT.map((m) => m.type.body)) || 15);
+  let display = Math.round(median(MT.map((m) => m.type.display)) || 48);
   if (surface !== 'landing') display = Math.min(display, mobile ? 28 : 32); // product screens: no marketing display sizes
   if (mobile) display = Math.min(display, 40);
   const pool = [];
-  for (const m of M) for (const s of m.type.sizes) pool.push(s);
+  for (const m of MT) for (const s of m.type.sizes) pool.push(s);
   const between = pool.filter((s) => s.size > body * 1.15 && s.size < display * 0.92);
   const clusters = [];
   for (const s of between.sort((a, b) => b.share - a.share)) {
@@ -92,10 +101,10 @@ export function buildSpec(refs, opts = {}) {
   // the most used size below body (a median of 14 and 12 would invent 13, a size the reference never uses)
   const small = Math.round(smallPool.slice().sort((a, b) => b.share - a.share)[0]?.size || Math.max(12, body - 2));
   const caption = Math.max(11, Math.min(small - 1, 12));
-  const dispLH = median(M.map((m) => m.type.displayLineHeight)) || 1.05;
-  const dispTrack = median(M.map((m) => m.type.displayTracking)) ?? -0.02;
+  const dispLH = median(MT.map((m) => m.type.displayLineHeight)) || 1.05;
+  const dispTrack = median(MT.map((m) => m.type.displayTracking)) ?? -0.02;
   const bodyLH = median(pool.filter((s) => Math.abs(s.size - body) <= 1).map((s) => s.lineHeight)) || 1.55;
-  const headWeight = Math.round((median(M.map((m) => m.type.displayWeight)) || 600) / 50) * 50;
+  const headWeight = Math.round((median(MT.map((m) => m.type.displayWeight)) || 600) / 50) * 50;
   const scale = [
     { role: 'display', size: display, weight: headWeight, lineHeight: Math.max(1, Math.min(1.15, Math.round(dispLH * 100) / 100)), letterSpacing: Math.round(Math.min(0, dispTrack) * display * 10) / 10 },
     ...heads.map((size, i) => ({ role: `h${i + 1}`, size, weight: Math.min(headWeight, 600), lineHeight: size >= 28 ? 1.15 : 1.3, letterSpacing: size >= 28 ? Math.round(Math.min(0, dispTrack) * size * 5) / 10 : 0 })),
@@ -104,21 +113,21 @@ export function buildSpec(refs, opts = {}) {
     { role: 'caption', size: caption, weight: 500, lineHeight: 1.35, letterSpacing: 0 },
   ].filter((s, i, a) => a.findIndex((x) => x.size === s.size) === i);
   const brand = opts.brand || {};
-  const fontHeading = brand.heading || mapFont(primary.type.headingFamily);
-  const fontBody = brand.body || mapFont(primary.type.bodyFamily, fontHeading);
-  const monoSrc = M.flatMap((m) => m.type.families).find((f) => /mono|code/i.test(f.family));
+  const fontHeading = brand.heading || mapFont(MT[0].type.headingFamily);
+  const fontBody = brand.body || mapFont(MT[0].type.bodyFamily, fontHeading);
+  const monoSrc = MT.flatMap((m) => m.type.families).find((f) => /mono|code/i.test(f.family));
   const fontMono = monoSrc ? mapFont(monoSrc.family, 'JetBrains Mono') : null;
 
   // ---- spacing ----
-  const grid4 = median(M.map((m) => m.spacing.grid4)) || 0;
-  const grid8 = median(M.map((m) => m.spacing.grid8)) || 0;
+  const grid4 = median(ML.map((m) => m.spacing.grid4)) || 0;
+  const grid8 = median(ML.map((m) => m.spacing.grid8)) || 0;
   const base = grid8 >= 75 ? 8 : 4;
   const seen = new Map();
-  for (const m of M) for (const v of m.spacing.values) if (v.value >= 2) seen.set(snap(v.value, base), (seen.get(snap(v.value, base)) || 0) + v.count);
+  for (const m of ML) for (const v of m.spacing.values) if (v.value >= 2) seen.set(snap(v.value, base), (seen.get(snap(v.value, base)) || 0) + v.count);
   let spaceScale = LADDER.filter((v) => v % base === 0 && (seen.get(v) || 0) >= 2);
   for (const must of [base, 8, 16, 24, 32, 48, 64]) if (!spaceScale.includes(must) && must % base === 0) spaceScale.push(must);
   spaceScale = [...new Set(spaceScale)].sort((a, b) => a - b).filter((v) => v <= 160);
-  const refPad = snap(Math.min(160, Math.max(mobile ? 32 : 48, median(M.map((m) => m.spacing.sectionPad)) || 96)), 8);
+  const refPad = snap(Math.min(160, Math.max(mobile ? 32 : 48, median(ML.map((m) => m.spacing.sectionPad)) || 96)), 8);
   // references are marketing pages; a dashboard/app screen uses a content padding, not landing-section air
   const sectionPad = surface === 'landing' ? refPad : snap(Math.min(mobile ? 24 : 40, Math.max(mobile ? 16 : 24, refPad / 2)), 8);
 
@@ -148,22 +157,22 @@ export function buildSpec(refs, opts = {}) {
     const same = okl(hex);
     tokens[k] = refTheme === 'light' ? { light: same, dark: darkFor(hex, k) } : { light: lightFor(hex, k), dark: same };
   }
-  const accentShareMax = Math.min(10, Math.max(5, Math.round((median(M.map((m) => m.color.accentShare)) || 3) * 1.5)));
+  const accentShareMax = Math.min(10, Math.max(5, Math.round((median(ML.map((m) => m.color.accentShare)) || 3) * 1.5)));
 
   // ---- radius ----
-  const radVals = M.flatMap((m) => m.radius.values).filter((r) => r.radius > 0 && r.radius < 999);
-  const cardR = Math.round(median(M.map((m) => m.radius.card).filter((v) => v > 0)) || 10);
+  const radVals = MD.flatMap((m) => m.radius.values).filter((r) => r.radius > 0 && r.radius < 999);
+  const cardR = Math.round(median(MD.map((m) => m.radius.card).filter((v) => v > 0)) || 10);
   const smallR = Math.round(median(radVals.filter((r) => r.radius < cardR).map((r) => r.radius)) || Math.max(4, cardR - 4));
   const largeR = Math.round(median(radVals.filter((r) => r.radius > cardR && r.radius <= 32).map((r) => r.radius)) || cardR + 4);
-  const pill = M.filter((m) => m.button?.pill).length > M.length / 2;
+  const pill = MD.filter((m) => m.button?.pill).length > MD.length / 2;
   const ev = (v) => Math.max(2, Math.round(v / 2) * 2);
   const radius = { sm: ev(Math.min(smallR, cardR)), md: ev(cardR), lg: ev(Math.max(largeR, cardR)), pill };
 
   // ---- layout ----
-  const contentWidth = mobile ? 390 : Math.max(960, Math.min(1280, r8(median(M.map((m) => m.layout.contentWidth)) || 1200)));
-  const cols = M.flatMap((m) => m.layout.gridColumns);
+  const contentWidth = mobile ? 390 : Math.max(960, Math.min(1280, r8(median(ML.map((m) => m.layout.contentWidth)) || 1200)));
+  const cols = ML.flatMap((m) => m.layout.gridColumns);
   const gridColumns = [...new Set(cols)].slice(0, 3);
-  const buttons = M.map((m) => m.button).filter(Boolean);
+  const buttons = MD.map((m) => m.button).filter(Boolean);
   const btnH = Math.round(median(buttons.map((b) => b.height)) || 40);
   const button = {
     height: mobile ? Math.max(44, btnH) : Math.max(32, Math.min(48, btnH)),
@@ -173,7 +182,7 @@ export function buildSpec(refs, opts = {}) {
     weight: Math.round((median(buttons.map((b) => b.weight)) || 500) / 100) * 100,
     style: accentOk ? 'accent' : (median(buttons.map((b) => (b.style === 'dark' ? 1 : 0))) || 0) >= 0.5 ? 'dark' : 'accent',
   };
-  const shadowsPerCard = median(M.map((m) => (m.layout.cards ? m.layout.shadows / m.layout.cards : 0))) || 0;
+  const shadowsPerCard = median(MD.map((m) => (m.layout.cards ? m.layout.shadows / m.layout.cards : 0))) || 0;
 
   const spec = {
     createdAt: new Date().toISOString(),
@@ -181,7 +190,7 @@ export function buildSpec(refs, opts = {}) {
     mobile,
     theme,
     sources: list.map((r) => ({ id: r.id, name: r.name, url: r.url })),
-    fonts: { heading: fontHeading, body: fontBody, mono: fontMono, measured: { heading: primary.type.headingFamily, body: primary.type.bodyFamily } },
+    fonts: { heading: fontHeading, body: fontBody, mono: fontMono, measured: { heading: MT[0].type.headingFamily, body: MT[0].type.bodyFamily } },
     type: { scale, sizes: scale.map((s) => s.size), body, display, maxSizes: scale.length },
     spacing: { base, scale: spaceScale, sectionPad, grid4: Math.round(grid4), grid8: Math.round(grid8) },
     color: { tokens, accentShareMax, accentIsBrand: !!brand.accent, refTheme },
@@ -193,6 +202,17 @@ export function buildSpec(refs, opts = {}) {
       input: { height: Math.max(button.height, mobile ? 44 : 36), radius: Math.min(radius.sm, button.radius) },
     },
   };
+  if (roles) {
+    const one = (role) => byId(roles[role]) || list[0];
+    const L = one('layout'), T = one('type'), D = one('details');
+    spec.roles = Object.fromEntries([['layout', L], ['type', T], ['details', D]].map(([k, r]) => [k, { id: r.id, name: r.name }]));
+    // what the result is checked against (raw measurements of each role's reference)
+    spec.fidelity = {
+      layout: { name: L.name, sectionPad: L.metrics.spacing.sectionPad || null, contentWidth: L.metrics.layout.contentWidth || null, gridColumns: L.metrics.layout.gridColumns || [] },
+      type: { name: T.name, ratio: T.metrics.type.display && T.metrics.type.body ? Math.round((T.metrics.type.display / T.metrics.type.body) * 100) / 100 : null, displayWeight: T.metrics.type.displayWeight || null, tracking: T.metrics.type.displayTracking ?? null },
+      details: { name: D.name, cardRadius: D.metrics.radius.card || null, pill: !!D.metrics.button?.pill, buttonHeight: D.metrics.button?.height || null },
+    };
+  }
   spec.variables = specVariables(spec);
   spec.markdown = specMarkdown(spec, list);
   return spec;
@@ -219,6 +239,7 @@ function specMarkdown(spec, refs) {
   const b = spec.components.button;
   return [
     `DESIGN SPEC (diekstrak dari ${refs.length} referensi: ${refs.map((r) => r.name).join(', ')}; ukuran ${spec.mobile ? 'mobile 390' : 'desktop 1440'}; tema ${spec.theme})`,
+    ...(spec.roles ? [`- Peran referensi: layout & ritme dari ${spec.roles.layout.name}; tipografi dari ${spec.roles.type.name}; detail komponen dari ${spec.roles.details.name}.`] : []),
     `- Font: heading "${spec.fonts.heading}", body "${spec.fonts.body}"${spec.fonts.mono ? `, mono "${spec.fonts.mono}" (hanya data/kode)` : ''}. Terukur di referensi: ${spec.fonts.measured.heading} / ${spec.fonts.measured.body}.`,
     `- Skala tipe (HANYA ukuran ini): ${t}. Variabel $size.<role>.`,
     `- Spasi: grid ${spec.spacing.base}px; skala ${spec.spacing.scale.join('/')}; padding section ${spec.spacing.sectionPad}. Variabel $space.1..${spec.spacing.scale.length}, $space.section.`,
