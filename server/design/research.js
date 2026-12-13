@@ -132,19 +132,19 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
       const ui = await page.evaluate((maxH) => {
         const H = Math.min(document.documentElement.scrollHeight, maxH);
         const out = [];
-        const consider = (el, kind, src) => {
+        const consider = (el, kind, src, nat) => {
           const r = el.getBoundingClientRect();
           if (r.width < 480 || r.height < 250) return;
-          const a = r.width / r.height;
+          const a = nat ? nat.w / nat.h : r.width / r.height;
           if (a < 1.15 || a > 2.6) return;
           const y = r.top + window.scrollY;
           if (y < 0 || y + r.height > H) return;
           const cs = getComputedStyle(el);
           if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.2) return;
           if (/avatar|logo|icon|portrait|team|people|unsplash|stock|photo/i.test(src || '')) return;
-          out.push({ x: Math.round(r.left + window.scrollX), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), kind, src: String(src || '').slice(0, 300) });
+          out.push({ x: Math.round(r.left + window.scrollX), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), kind, src: String(src || '').slice(0, 2000), nw: nat ? nat.w : Math.round(r.width), nh: nat ? nat.h : Math.round(r.height) });
         };
-        for (const el of document.querySelectorAll('img')) if (el.complete && el.naturalWidth >= 600) consider(el, 'img', el.currentSrc || el.src);
+        for (const el of document.querySelectorAll('img')) if (el.complete && el.naturalWidth >= 600) consider(el, 'img', el.currentSrc || el.src, { w: el.naturalWidth, h: el.naturalHeight });
         for (const el of document.querySelectorAll('video[poster]')) consider(el, 'video', el.poster);
         let n = 0;
         for (const el of document.querySelectorAll('div, figure, section, a, span')) {
@@ -152,10 +152,25 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
           const bi = getComputedStyle(el).backgroundImage;
           if (bi && bi.startsWith('url(')) consider(el, 'background', bi.slice(4, -1).replace(/["']/g, ''));
         }
-        out.sort((a, b) => b.w * b.h - a.w * a.h || a.y - b.y);
+        // biggest real screenshot first (source pixels, not how small the article column shows it)
+        out.sort((a, b) => b.nw * b.nh - a.nw * a.nh || a.y - b.y);
         return { best: out[0] || null, count: out.length };
       }, MAX_H);
-      if (ui.best) {
+      // the screenshot file is sharper than its rendering in an article column: capture it at source size
+      if (ui.best && ui.best.kind === 'img' && ui.best.nw > ui.best.w * 1.25 && /^https?:/.test(ui.best.src)) {
+        try {
+          const ip = await ctx.newPage();
+          await ip.setViewportSize({ width: Math.min(2400, ui.best.nw), height: Math.min(1600, ui.best.nh) });
+          await ip.goto(ui.best.src, { waitUntil: 'load', timeout: 30000 });
+          const img = await ip.$('img');
+          if (img) {
+            await img.screenshot({ path: path.join(out, 'ui.jpg'), type: 'jpeg', quality: 85 });
+            ui.best = { ...ui.best, kind: 'img-source' };
+          }
+          await ip.close();
+        } catch {}
+      }
+      if (ui.best && ui.best.kind !== 'img-source') {
         try {
           const b = ui.best;
           await page.screenshot({ path: path.join(out, 'ui.jpg'), type: 'jpeg', quality: 85, fullPage: true, clip: { x: Math.max(0, b.x), y: b.y, width: Math.min(b.w, width - Math.max(0, b.x)), height: b.h } });
@@ -172,7 +187,7 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
           const nat = img && (await img.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight })));
           if (nat && nat.w >= 600 && nat.w / nat.h >= 1.1 && nat.w / nat.h <= 2.8) {
             await img.screenshot({ path: path.join(out, 'ui.jpg'), type: 'jpeg', quality: 85 });
-            ui.best = { x: 0, y: 0, w: nat.w, h: nat.h, kind: 'image-url', src: uiImage.slice(0, 300) };
+            ui.best = { x: 0, y: 0, w: nat.w, h: nat.h, nw: nat.w, nh: nat.h, kind: 'image-url', src: uiImage.slice(0, 300) };
           }
           await ip.close();
         } catch {}
@@ -198,7 +213,7 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
     login: !!res.meta.login,
     metrics,
     files: { full: `full.png`, view: `view.jpg`, ...(res.ui?.best ? { ui: 'ui.jpg' } : {}) },
-    ...(res.ui?.best ? { uiBox: res.ui.best, uiImages: res.ui.count } : {}),
+    ...(res.ui?.best ? { uiBox: { ...res.ui.best, src: String(res.ui.best.src || '').slice(0, 300) }, uiImages: res.ui.count } : {}),
   };
   fs.writeFileSync(path.join(out, 'ref.json'), JSON.stringify(ref, null, 1));
   return ref;

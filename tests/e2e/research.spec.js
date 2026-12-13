@@ -137,7 +137,8 @@ test('riset layar aplikasi: UI aplikasi vs pemasaran, crop screenshot, struktur 
   expect(help).toMatchObject({ status: 'ok', ui: 'app', uiWhere: 'image', kind: 'help', thumb: 'ui.jpg' });
   const helpRef = d.refs.find((r) => r.id === help.refId);
   expect(helpRef.files.ui).toBe('ui.jpg');
-  expect(helpRef.uiBox).toMatchObject({ w: 960, h: 600 });
+  // rendered at 960×600 in the article column, captured from the 1440×900 source file
+  expect(helpRef.uiBox).toMatchObject({ w: 960, h: 600, nw: 1440, nh: 900, kind: 'img-source' });
   // marketing pages rank below real app UI for an app brief
   expect(mkt.ui).toBe('marketing');
   expect(mkt.total).toBeLessThan(live.total);
