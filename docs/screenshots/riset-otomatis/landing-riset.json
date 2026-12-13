@@ -1,0 +1,367 @@
+{
+ "brief": "Landing page untuk \"Catatkas\", aplikasi pencatat keuangan UMKM: catat kas masuk-keluar dari HP, foto nota, stok sederhana, dan laporan laba rugi otomatis. Pengguna: pemilik warung, toko kelontong, dan usaha rumahan yang belum terbiasa pembukuan. Satu layar desktop 1440px. Bagian: nav, hero dengan visual aplikasi, cara kerja 3 langkah, fitur utama, laporan contoh, harga (gratis + Pro Rp29.000/bulan), testimoni pemilik usaha, FAQ singkat, CTA unduh, footer. Copy Bahasa Indonesia yang hangat dan jelas.",
+ "at": "2026-12-13T13:24:25.617Z",
+ "status": "selesai",
+ "steps": [
+  {
+   "ms": 0,
+   "text": "Riset: membaca brief (jenis produk, jenis layar, pengguna)…"
+  },
+  {
+   "ms": 3893,
+   "text": "Kategori: household finance app · layar landing · pemilik warung, toko kelontong, dan usaha rumahan yang belum terbiasa pembukuan"
+  },
+  {
+   "ms": 3893,
+   "text": "Mencari UI nyata yang sudah rilis (galeri situs nyata + situs produk sekategori) via pencarian web…"
+  },
+  {
+   "ms": 33232,
+   "text": "8 kandidat ditemukan: BukuWarung, Jurnal by Mekari, Pawoon, Kledo, Ambrook, Wave, Lunch Money, YNAB. Menangkap dan mengukur…"
+  },
+  {
+   "ms": 94065,
+   "text": "Menilai 8 kandidat terhadap brief dan kualitas non-generik…"
+  },
+  {
+   "ms": 109208,
+   "text": "Referensi terpilih: layout & ritme dari Ambrook; tipografi dari YNAB; detail komponen dari Lunch Money."
+  }
+ ],
+ "candidates": [
+  {
+   "url": "https://www.ynab.com/",
+   "host": "ynab.com",
+   "name": "YNAB",
+   "source": "web search",
+   "why": "Contoh menjelaskan kebiasaan keuangan kepada pemula dengan bahasa manusiawi, langkah jelas, dan testimoni.",
+   "status": "ok",
+   "refId": "ynab-com-d",
+   "heur": 92,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 15,
+    "menahan_diri": 18,
+    "kontras": 12,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 77,
+   "metricsLine": "font Wishfarm Semibold + Figtree Variablefont Wght, display 64/body 16, 12 ukuran, grid8 67%, padding section 139, tema light, aksen 0.8%, 7 kartu",
+   "llm": {
+    "i": 8,
+    "fit": 5,
+    "quality": 8,
+    "distinct": 8,
+    "generic": 3,
+    "layout": 7,
+    "typography": 8,
+    "details": 8,
+    "reason": "Hero ber-HP dengan uang melayang dan gelombang hijau-biru yang energik, headline empatik yang menyentuh kekhawatiran pengguna, serta kartu statistik dan kutipan bergaya ramah memberi karakter kuat, tetapi palet biru-ungu terlalu ramai untuk nuansa warung yang hangat dan sederhana.",
+    "take": "details"
+   },
+   "llmTotal": 69,
+   "reason": "Hero ber-HP dengan uang melayang dan gelombang hijau-biru yang energik, headline empatik yang menyentuh kekhawatiran pengguna, serta kartu statistik dan kutipan bergaya ramah memberi karakter kuat, tetapi palet biru-ungu terlalu ramai untuk nuansa warung yang hangat dan sederhana.",
+   "roles": [
+    "type"
+   ]
+  },
+  {
+   "url": "https://ambrook.com/",
+   "host": "ambrook.com",
+   "name": "Ambrook",
+   "source": "web search",
+   "why": "Keuangan untuk usaha tani dan usaha kecil dengan nada hangat, tipografi percaya diri, dan pesan yang tidak berbau jargon.",
+   "status": "ok",
+   "refId": "ambrook-com-d",
+   "heur": 72,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 3,
+    "menahan_diri": 14,
+    "kontras": 8,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 75,
+   "metricsLine": "font Lateral Display + Lateral, display 68/body 15, 10 ukuran, grid8 10%, padding section 90, tema light, aksen 0.3%, 20 kartu",
+   "llm": {
+    "i": 5,
+    "fit": 6,
+    "quality": 9,
+    "distinct": 8,
+    "generic": 2,
+    "layout": 8,
+    "typography": 9,
+    "details": 9,
+    "reason": "Headline condensed tebal di atas latar krem hangat, foto orang bekerja nyata, dan ilustrasi garis tangan per industri sangat khas dan terpercaya, cocok dengan semangat 'untuk orang yang bekerja' meski konteksnya Amerika dan bukan UMKM Indonesia.",
+    "take": "type"
+   },
+   "llmTotal": 77,
+   "reason": "Headline condensed tebal di atas latar krem hangat, foto orang bekerja nyata, dan ilustrasi garis tangan per industri sangat khas dan terpercaya, cocok dengan semangat 'untuk orang yang bekerja' meski konteksnya Amerika dan bukan UMKM Indonesia.",
+   "roles": [
+    "layout"
+   ]
+  },
+  {
+   "url": "https://www.waveapps.com/",
+   "host": "waveapps.com",
+   "name": "Wave",
+   "source": "web search",
+   "why": "Akuntansi gratis untuk usaha mikro, dengan hierarki jelas dan ajakan bertindak sederhana untuk pemula.",
+   "status": "ok",
+   "refId": "waveapps-com-d",
+   "heur": 92,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 15,
+    "menahan_diri": 18,
+    "kontras": 12,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 68,
+   "metricsLine": "font Stix Two Text Variable + Dinero Sans, display 72/body 16, 11 ukuran, grid8 93%, padding section ?, tema dark, aksen 0.4%, 24 kartu",
+   "llm": {
+    "i": 6,
+    "fit": 5,
+    "quality": 8,
+    "distinct": 5,
+    "generic": 6,
+    "layout": 7,
+    "typography": 8,
+    "details": 5,
+    "reason": "Serif display navy yang tenang ('Clear books. Confident decisions.') memberi kesan terpercaya dengan hierarki kuat dan blok bantuan ahli yang manusiawi, tetapi mockup dashboard rumit dan banyak bagian biru terasa dingin serta berat untuk pemula pembukuan.",
+    "take": "type"
+   },
+   "llmTotal": 55,
+   "reason": "Serif display navy yang tenang ('Clear books. Confident decisions.') memberi kesan terpercaya dengan hierarki kuat dan blok bantuan ahli yang manusiawi, tetapi mockup dashboard rumit dan banyak bagian biru terasa dingin serta berat untuk pemula pembukuan.",
+   "roles": []
+  },
+  {
+   "url": "https://lunchmoney.app/",
+   "host": "lunchmoney.app",
+   "name": "Lunch Money",
+   "source": "web search",
+   "why": "Pelacak keuangan dengan desain khas, tidak generik, dan nada ramah. Bagus sebagai acuan kehangatan dan kesederhanaan.",
+   "status": "ok",
+   "refId": "lunchmoney-app-d",
+   "heur": 64,
+   "parts": {
+    "skala": 2,
+    "hierarki": 20,
+    "ritme": 6,
+    "menahan_diri": 11,
+    "kontras": 6,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 66,
+   "metricsLine": "font Avenir, display 60/body 17.5, 20 ukuran, grid8 23%, padding section 48, tema light, aksen 1.1%, 56 kartu",
+   "llm": {
+    "i": 7,
+    "fit": 6,
+    "quality": 8,
+    "distinct": 7,
+    "generic": 4,
+    "layout": 8,
+    "typography": 6,
+    "details": 8,
+    "reason": "Struktur 'cara kerja 3 langkah' dengan kartu bernomor dan ilustrasi kecil, plus chip berwarna pada paragraf pengantar dan badge kepercayaan, ramah dan sangat relevan dengan brief, meski hero padat dengan screenshot dashboard dan konteksnya keuangan pribadi.",
+    "take": "layout"
+   },
+   "llmTotal": 67,
+   "reason": "Struktur 'cara kerja 3 langkah' dengan kartu bernomor dan ilustrasi kecil, plus chip berwarna pada paragraf pengantar dan badge kepercayaan, ramah dan sangat relevan dengan brief, meski hero padat dengan screenshot dashboard dan konteksnya keuangan pribadi.",
+   "roles": [
+    "details"
+   ]
+  },
+  {
+   "url": "https://kledo.com/",
+   "host": "kledo.com",
+   "name": "Kledo",
+   "source": "web search",
+   "why": "Software akuntansi lokal untuk usaha kecil, patut dipelajari cara menjelaskan istilah pembukuan dengan ringan.",
+   "status": "ok",
+   "refId": "kledo-com-d",
+   "heur": 78,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 9,
+    "menahan_diri": 15,
+    "kontras": 0,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 61,
+   "metricsLine": "font Nunito, display 56/body 16, 8 ukuran, grid8 59%, padding section 96, tema light, aksen 0.4%, 34 kartu",
+   "llm": {
+    "i": 4,
+    "fit": 7,
+    "quality": 7,
+    "distinct": 3,
+    "generic": 7,
+    "layout": 7,
+    "typography": 6,
+    "details": 4,
+    "reason": "Hero berbahasa Indonesia yang bersih dengan headline besar, dua CTA jelas, tiga poin keyakinan, dan mockup dashboard+HP, ritme spasinya lega dan terpercaya, tetapi visualnya khas SaaS biru-kuning yang generik dan produknya lebih ke akuntansi perusahaan.",
+    "take": "layout"
+   },
+   "llmTotal": 52,
+   "reason": "Hero berbahasa Indonesia yang bersih dengan headline besar, dua CTA jelas, tiga poin keyakinan, dan mockup dashboard+HP, ritme spasinya lega dan terpercaya, tetapi visualnya khas SaaS biru-kuning yang generik dan produknya lebih ke akuntansi perusahaan.",
+   "roles": []
+  },
+  {
+   "url": "https://www.jurnal.id/",
+   "host": "jurnal.id",
+   "name": "Jurnal by Mekari",
+   "source": "web search",
+   "why": "Halaman produk pembukuan UMKM berbahasa Indonesia dengan struktur manfaat yang jelas dan sinyal kepercayaan seperti sertifikasi keamanan.",
+   "status": "ok",
+   "refId": "jurnal-id-d",
+   "heur": 90,
+   "parts": {
+    "skala": 15,
+    "hierarki": 18,
+    "ritme": 13,
+    "menahan_diri": 15,
+    "kontras": 10,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 60,
+   "metricsLine": "font Inter, display 40/body 16, 7 ukuran, grid8 58%, padding section 40, tema light, aksen 0.1%, 41 kartu",
+   "llm": {
+    "i": 2,
+    "fit": 5,
+    "quality": 7,
+    "distinct": 3,
+    "generic": 8,
+    "layout": 6,
+    "typography": 6,
+    "details": 5,
+    "reason": "Rapi dengan hierarki jelas serta blok bukti sosial (logo klien, kutipan, penghargaan) yang bagus untuk struktur, tetapi nadanya korporat B2B, kartu fitur terlalu padat, dan terasa seperti template SaaS generik yang terlalu rumit untuk pemilik warung.",
+    "take": "layout"
+   },
+   "llmTotal": 44,
+   "reason": "Rapi dengan hierarki jelas serta blok bukti sosial (logo klien, kutipan, penghargaan) yang bagus untuk struktur, tetapi nadanya korporat B2B, kartu fitur terlalu padat, dan terasa seperti template SaaS generik yang terlalu rumit untuk pemilik warung.",
+   "roles": []
+  },
+  {
+   "url": "https://bukuwarung.com/",
+   "host": "bukuwarung.com",
+   "name": "BukuWarung",
+   "source": "web search",
+   "why": "Aplikasi pencatatan untuk warung dan UMKM Indonesia, jadi bahasa dan konteks pemakainya sama persis dengan audiens ini.",
+   "status": "ok",
+   "refId": "bukuwarung-com-d",
+   "heur": 66,
+   "parts": {
+    "skala": 15,
+    "hierarki": 17,
+    "ritme": 4,
+    "menahan_diri": 18,
+    "kontras": 0,
+    "font_khas": 3,
+    "isi": 9
+   },
+   "total": 59,
+   "metricsLine": "font Roboto + Comic Sans MS, display 33/body 14, 7 ukuran, grid8 1%, padding section 50, tema light, aksen 0.1%, 12 kartu",
+   "llm": {
+    "i": 1,
+    "fit": 8,
+    "quality": 3,
+    "distinct": 4,
+    "generic": 4,
+    "layout": 3,
+    "typography": 3,
+    "details": 5,
+    "reason": "Sangat dekat dengan audiens warung dan UMKM, dengan kartu statistik (34 provinsi, 8 juta+ juragan) yang membangun kepercayaan, tetapi banner promo padat, Comic Sans, dan halaman kosong di bawah membuat hierarki berantakan dan tidak rapi.",
+    "take": "details"
+   },
+   "llmTotal": 55,
+   "reason": "Sangat dekat dengan audiens warung dan UMKM, dengan kartu statistik (34 provinsi, 8 juta+ juragan) yang membangun kepercayaan, tetapi banner promo padat, Comic Sans, dan halaman kosong di bawah membuat hierarki berantakan dan tidak rapi.",
+   "roles": []
+  },
+  {
+   "url": "https://pawoon.com/",
+   "host": "pawoon.com",
+   "name": "Pawoon",
+   "source": "web search",
+   "why": "Kasir dan pencatatan untuk toko dan warung, dengan bahasa sederhana dan visual produk yang mudah dipahami pemilik usaha kecil.",
+   "status": "ok",
+   "refId": "pawoon-com-d",
+   "heur": 72,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 0,
+    "menahan_diri": 18,
+    "kontras": 0,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 57,
+   "metricsLine": "font Raleway + Mulish, display 65/body 18, 6 ukuran, grid8 0%, padding section 40, tema light, aksen 0.5%, 3 kartu",
+   "llm": {
+    "i": 3,
+    "fit": 6,
+    "quality": 5,
+    "distinct": 4,
+    "generic": 6,
+    "layout": 5,
+    "typography": 5,
+    "details": 4,
+    "reason": "Foto pemilik toko yang tersenyum dan hero cerah dengan mockup tablet+HP terasa hangat dan dekat dengan UMKM Indonesia, tetapi tipografi Raleway kecil dan renggang, ada ruang kosong besar di bawah, dan komposisi diagonalnya kurang rapi.",
+    "take": "details"
+   },
+   "llmTotal": 49,
+   "reason": "Foto pemilik toko yang tersenyum dan hero cerah dengan mockup tablet+HP terasa hangat dan dekat dengan UMKM Indonesia, tetapi tipografi Raleway kecil dan renggang, ada ruang kosong besar di bawah, dan komposisi diagonalnya kurang rapi.",
+   "roles": []
+  }
+ ],
+ "chosen": {
+  "ids": [
+   "ambrook-com-d",
+   "ynab-com-d",
+   "lunchmoney-app-d"
+  ],
+  "roles": {
+   "layout": "ambrook-com-d",
+   "type": "ynab-com-d",
+   "details": "lunchmoney-app-d"
+  },
+  "text": "layout & ritme dari Ambrook; tipografi dari YNAB; detail komponen dari Lunch Money",
+  "reasons": {
+   "ambrook-com-d": "Headline condensed tebal di atas latar krem hangat, foto orang bekerja nyata, dan ilustrasi garis tangan per industri sangat khas dan terpercaya, cocok dengan semangat 'untuk orang yang bekerja' meski konteksnya Amerika dan bukan UMKM Indonesia.",
+   "ynab-com-d": "Hero ber-HP dengan uang melayang dan gelombang hijau-biru yang energik, headline empatik yang menyentuh kekhawatiran pengguna, serta kartu statistik dan kutipan bergaya ramah memberi karakter kuat, tetapi palet biru-ungu terlalu ramai untuk nuansa warung yang hangat dan sederhana.",
+   "lunchmoney-app-d": "Struktur 'cara kerja 3 langkah' dengan kartu bernomor dan ilustrasi kecil, plus chip berwarna pada paragraf pengantar dan badge kepercayaan, ramah dan sangat relevan dengan brief, meski hero padat dengan screenshot dashboard dan konteksnya keuangan pribadi."
+  }
+ },
+ "forced": {},
+ "cost": {
+  "usd": 0.18871169999999998,
+  "searches": 6,
+  "calls": 3
+ },
+ "cached": false,
+ "cls": {
+  "productType": "household finance app",
+  "screenType": "landing",
+  "audience": "pemilik warung, toko kelontong, dan usaha rumahan yang belum terbiasa pembukuan",
+  "tone": "hangat, sederhana, jelas, terpercaya",
+  "searchTerms": [
+   "small business bookkeeping app landing page",
+   "expense tracker app landing page design",
+   "UMKM finance app website design",
+   "simple accounting app mobile landing",
+   "small shop cashflow app ui design"
+  ]
+ },
+ "category": "landing-household-finance-app",
+ "ms": 109208
+}

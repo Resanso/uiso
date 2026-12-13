@@ -1,0 +1,359 @@
+{
+ "brief": "Dashboard admin klinik hewan \"Rawat\": layar utama untuk resepsionis dan dokter hewan. Isi: jadwal janji temu hari ini per dokter, antrean pasien (nama hewan, pemilik, keluhan, status), ringkasan rekam medis pasien terpilih, pendapatan harian, dan stok obat menipis. Satu layar desktop 1440px. Copy Bahasa Indonesia, data contoh berlabel.",
+ "at": "2026-12-13T13:32:57.386Z",
+ "status": "selesai",
+ "steps": [
+  {
+   "ms": 0,
+   "text": "Riset: membaca brief (jenis produk, jenis layar, pengguna)…"
+  },
+  {
+   "ms": 3998,
+   "text": "Kategori: veterinary clinic management · layar dashboard · resepsionis dan dokter hewan klinik"
+  },
+  {
+   "ms": 3998,
+   "text": "Mencari UI nyata yang sudah rilis (galeri situs nyata + situs produk sekategori) via pencarian web…"
+  },
+  {
+   "ms": 29812,
+   "text": "8 kandidat ditemukan: IDEXX Neo, DaySmart Vet, Provet Cloud, Digitail, Shepherd Veterinary Software, ezyVet, PetDesk, Vetstoria. Menangkap dan mengukur…"
+  },
+  {
+   "ms": 94239,
+   "text": "Menilai 8 kandidat terhadap brief dan kualitas non-generik…"
+  },
+  {
+   "ms": 109371,
+   "text": "Referensi terpilih: layout & ritme dari Shepherd Veterinary Software; tipografi dari Provet Cloud; detail komponen dari IDEXX Neo."
+  }
+ ],
+ "candidates": [
+  {
+   "url": "https://www.shepherd.vet/",
+   "host": "shepherd.vet",
+   "name": "Shepherd Veterinary Software",
+   "source": "web search",
+   "why": "Desain bersih dan tenang dengan fokus pada catatan medis dan alur kerja klinik yang efisien.",
+   "status": "ok",
+   "refId": "shepherd-vet-d",
+   "heur": 82,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 15,
+    "menahan_diri": 15,
+    "kontras": 5,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 74,
+   "metricsLine": "font Spoof + Metropolis, display 56/body 22, 10 ukuran, grid8 88%, padding section 112, tema light, aksen 0.4%, 18 kartu",
+   "llm": {
+    "i": 5,
+    "fit": 6,
+    "quality": 7,
+    "distinct": 8,
+    "generic": 3,
+    "layout": 6,
+    "typography": 6,
+    "reason": "Bentuk organik berwarna dan avatar inisial (NH, RN) memberi identitas ramah hewan yang khas serta grid rapi, tetapi palet primer terlalu ceria untuk dashboard klinis dan mockup produk hanya berupa placeholder.",
+    "take": "details"
+   },
+   "llmTotal": 69,
+   "reason": "Bentuk organik berwarna dan avatar inisial (NH, RN) memberi identitas ramah hewan yang khas serta grid rapi, tetapi palet primer terlalu ceria untuk dashboard klinis dan mockup produk hanya berupa placeholder.",
+   "roles": [
+    "layout"
+   ]
+  },
+  {
+   "url": "https://digitail.com/",
+   "host": "digitail.com",
+   "name": "Digitail",
+   "source": "web search",
+   "why": "Platform modern dengan antarmuka yang lapang dan ramah, menampilkan jadwal, catatan pasien, dan komunikasi klien.",
+   "status": "ok",
+   "refId": "digitail-com-d",
+   "heur": 77,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 9,
+    "menahan_diri": 11,
+    "kontras": 10,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 70,
+   "metricsLine": "font DM Sans, display 72/body 16, 12 ukuran, grid8 25%, padding section 68, tema light, aksen 0.2%, 17 kartu",
+   "llm": {
+    "i": 4,
+    "fit": 8,
+    "quality": 7,
+    "distinct": 6,
+    "generic": 5,
+    "layout": 7,
+    "typography": 6,
+    "reason": "Mockup kalender per dokter dengan blok janji temu berwarna paling mendekati layar jadwal brief dan palet teal-krem terasa tenang serta bersih, meski gradien dan ilustrasi isometrik agak dekoratif.",
+    "take": "layout"
+   },
+   "llmTotal": 66,
+   "reason": "Mockup kalender per dokter dengan blok janji temu berwarna paling mendekati layar jadwal brief dan palet teal-krem terasa tenang serta bersih, meski gradien dan ilustrasi isometrik agak dekoratif.",
+   "roles": []
+  },
+  {
+   "url": "https://www.ezyvet.com/",
+   "host": "ezyvet.com",
+   "name": "ezyVet",
+   "source": "web search",
+   "why": "Contoh sistem manajemen klinik skala besar, berguna untuk melihat kepadatan informasi jadwal dan pasien.",
+   "status": "ok",
+   "refId": "ezyvet-com-d",
+   "heur": 91,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 14,
+    "menahan_diri": 18,
+    "kontras": 12,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 70,
+   "metricsLine": "font __EzySansBold_530a24 + __EzySansRegular_99da46, display 54/body 18, 11 ukuran, grid8 62%, padding section 47, tema light, aksen 0.1%, 29 kartu",
+   "llm": {
+    "i": 6,
+    "fit": 6,
+    "quality": 7,
+    "distinct": 5,
+    "generic": 5,
+    "layout": 7,
+    "typography": 6,
+    "reason": "Kartu pastel dengan angka besar (kunjungan, pendapatan) memberi acuan bagus untuk ringkasan pendapatan harian dan ritme kartu yang rapi, tetapi hero biru tua, foto operasi, dan banner cookie menjauhkan nada dari ramah hewan.",
+    "take": "layout"
+   },
+   "llmTotal": 58,
+   "reason": "Kartu pastel dengan angka besar (kunjungan, pendapatan) memberi acuan bagus untuk ringkasan pendapatan harian dan ritme kartu yang rapi, tetapi hero biru tua, foto operasi, dan banner cookie menjauhkan nada dari ramah hewan.",
+   "roles": []
+  },
+  {
+   "url": "https://petdesk.com/",
+   "host": "petdesk.com",
+   "name": "PetDesk",
+   "source": "web search",
+   "why": "Komunikasi klien dan penjadwalan dengan nada visual yang hangat dan ramah hewan.",
+   "status": "ok",
+   "refId": "petdesk-com-d",
+   "heur": 85,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 11,
+    "menahan_diri": 18,
+    "kontras": 2,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 68,
+   "metricsLine": "font Host Grotesk + DM Sans, display 64/body 16, 9 ukuran, grid8 54%, padding section 52.5, tema light, aksen 0.4%, 21 kartu",
+   "llm": {
+    "i": 7,
+    "fit": 7,
+    "quality": 7,
+    "distinct": 5,
+    "generic": 6,
+    "layout": 7,
+    "typography": 6,
+    "reason": "Mockup inbox dengan daftar pesan, badge status (Surgery, Follow Up) dan avatar inisial relevan untuk antrean pasien, serta kartu statistik pastel yang rapi, tetapi latar ungu pekat terlalu kuat dan hero tergolong template SaaS.",
+    "take": "details"
+   },
+   "llmTotal": 59,
+   "reason": "Mockup inbox dengan daftar pesan, badge status (Surgery, Follow Up) dan avatar inisial relevan untuk antrean pasien, serta kartu statistik pastel yang rapi, tetapi latar ungu pekat terlalu kuat dan hero tergolong template SaaS.",
+   "roles": []
+  },
+  {
+   "url": "https://www.provet.cloud/",
+   "host": "provet.cloud",
+   "name": "Provet Cloud",
+   "source": "web search",
+   "why": "Sistem klinik cloud dari pemesanan sampai faktur, cocok sebagai acuan struktur navigasi dan alur kerja dokter hewan.",
+   "status": "ok",
+   "refId": "provet-cloud-d",
+   "heur": 79,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 14,
+    "menahan_diri": 11,
+    "kontras": 0,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 67,
+   "metricsLine": "font Armin Grotesk, display 56/body 16, 7 ukuran, grid8 55%, padding section 112, tema light, aksen 0.2%, 81 kartu",
+   "llm": {
+    "i": 3,
+    "fit": 7,
+    "quality": 8,
+    "distinct": 5,
+    "generic": 6,
+    "layout": 7,
+    "typography": 8,
+    "reason": "Tipografi grotesk rapi dan mockup rekam konsultasi (tab, kolom catatan, total biaya) dekat dengan layar rekam medis brief, namun hero gelap beratmosfer AI tidak sesuai nada tenang dan ramah hewan, dan bagian bawah kosong.",
+    "take": "type"
+   },
+   "llmTotal": 61,
+   "reason": "Tipografi grotesk rapi dan mockup rekam konsultasi (tab, kolom catatan, total biaya) dekat dengan layar rekam medis brief, namun hero gelap beratmosfer AI tidak sesuai nada tenang dan ramah hewan, dan bagian bawah kosong.",
+   "roles": [
+    "type"
+   ]
+  },
+  {
+   "url": "https://software.idexx.com/products/neo/features",
+   "host": "software.idexx.com",
+   "name": "IDEXX Neo",
+   "source": "web search",
+   "why": "Dashboard harian yang menampilkan faktur tertunda, pengingat, dan sisa janji temu, sangat relevan untuk alur kerja resepsionis.",
+   "status": "ok",
+   "refId": "software-idexx-com-products-neo-features-d",
+   "heur": 85,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 13,
+    "menahan_diri": 15,
+    "kontras": 3,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 58,
+   "metricsLine": "font Sora + Roboto, display 50/body 16, 5 ukuran, grid8 48%, padding section 96, tema light, aksen 1.6%, 3 kartu",
+   "llm": {
+    "i": 1,
+    "fit": 6,
+    "quality": 4,
+    "distinct": 3,
+    "generic": 6,
+    "layout": 4,
+    "typography": 4,
+    "details": 6,
+    "reason": "Mockup jadwal dan tabel hasil lab pasien relevan dengan dashboard klinik, tetapi mega-menu tumpang tindih merusak halaman, screenshot produk kecil, dan band biru langit terlalu generik.",
+    "take": "details"
+   },
+   "llmTotal": 44,
+   "reason": "Mockup jadwal dan tabel hasil lab pasien relevan dengan dashboard klinik, tetapi mega-menu tumpang tindih merusak halaman, screenshot produk kecil, dan band biru langit terlalu generik.",
+   "roles": [
+    "details"
+   ]
+  },
+  {
+   "url": "https://www.daysmart.com/vet/",
+   "host": "daysmart.com",
+   "name": "DaySmart Vet",
+   "source": "web search",
+   "why": "Penjadwalan, rekam medis, dan pembayaran dalam satu sistem cloud, dengan tampilan produk yang jelas dan mudah dipindai.",
+   "status": "ok",
+   "refId": "daysmart-com-vet-d",
+   "heur": 62,
+   "parts": {
+    "skala": 2,
+    "hierarki": 20,
+    "ritme": 10,
+    "menahan_diri": 11,
+    "kontras": 0,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 58,
+   "metricsLine": "font aktiv-grotesk-extended + DM Sans, display 50/body 18, 15 ukuran, grid8 39%, padding section 35, tema light, aksen 1%, 40 kartu",
+   "llm": {
+    "i": 2,
+    "fit": 6,
+    "quality": 6,
+    "distinct": 5,
+    "generic": 5,
+    "layout": 5,
+    "typography": 6,
+    "reason": "Aksen hijau zaitun tenang dan foto hewan/dokter terasa ramah, plus kartu produk rekam pasien jelas, tetapi halaman ini pemasaran dengan hero SaaS biasa dan UI dashboard hampir tak terbaca.",
+    "take": "type"
+   },
+   "llmTotal": 56,
+   "reason": "Aksen hijau zaitun tenang dan foto hewan/dokter terasa ramah, plus kartu produk rekam pasien jelas, tetapi halaman ini pemasaran dengan hero SaaS biasa dan UI dashboard hampir tak terbaca.",
+   "roles": []
+  },
+  {
+   "url": "https://vetstoria.com/",
+   "host": "vetstoria.com",
+   "name": "Vetstoria",
+   "source": "web search",
+   "why": "Antarmuka pemesanan janji temu yang sederhana dan fokus, bagus sebagai acuan komponen kalender dan slot waktu.",
+   "status": "ok",
+   "refId": "vetstoria-com-d",
+   "heur": 96,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 13,
+    "menahan_diri": 18,
+    "kontras": 11,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 57,
+   "metricsLine": "font Montserrat, display 38/body 18, 9 ukuran, grid8 0%, padding section 72, tema light, aksen 0.5%, 18 kartu",
+   "llm": {
+    "i": 8,
+    "fit": 4,
+    "quality": 3,
+    "distinct": 3,
+    "generic": 6,
+    "layout": 3,
+    "typography": 4,
+    "reason": "Fokus pada pemesanan online, bukan dashboard internal, dan logo NVA raksasa menimpa heading sehingga halaman tampak rusak, meski kartu statistik ungu tua cukup kontras.",
+    "take": "details"
+   },
+   "llmTotal": 36,
+   "reason": "Fokus pada pemesanan online, bukan dashboard internal, dan logo NVA raksasa menimpa heading sehingga halaman tampak rusak, meski kartu statistik ungu tua cukup kontras.",
+   "roles": []
+  }
+ ],
+ "chosen": {
+  "ids": [
+   "shepherd-vet-d",
+   "provet-cloud-d",
+   "software-idexx-com-products-neo-features-d"
+  ],
+  "roles": {
+   "layout": "shepherd-vet-d",
+   "type": "provet-cloud-d",
+   "details": "software-idexx-com-products-neo-features-d"
+  },
+  "text": "layout & ritme dari Shepherd Veterinary Software; tipografi dari Provet Cloud; detail komponen dari IDEXX Neo",
+  "reasons": {
+   "shepherd-vet-d": "Bentuk organik berwarna dan avatar inisial (NH, RN) memberi identitas ramah hewan yang khas serta grid rapi, tetapi palet primer terlalu ceria untuk dashboard klinis dan mockup produk hanya berupa placeholder.",
+   "provet-cloud-d": "Tipografi grotesk rapi dan mockup rekam konsultasi (tab, kolom catatan, total biaya) dekat dengan layar rekam medis brief, namun hero gelap beratmosfer AI tidak sesuai nada tenang dan ramah hewan, dan bagian bawah kosong.",
+   "software-idexx-com-products-neo-features-d": "Mockup jadwal dan tabel hasil lab pasien relevan dengan dashboard klinik, tetapi mega-menu tumpang tindih merusak halaman, screenshot produk kecil, dan band biru langit terlalu generik."
+  }
+ },
+ "forced": {},
+ "cost": {
+  "usd": 0.16054269999999998,
+  "searches": 5,
+  "calls": 3
+ },
+ "cached": false,
+ "cls": {
+  "productType": "veterinary clinic management",
+  "screenType": "dashboard",
+  "audience": "resepsionis dan dokter hewan klinik",
+  "tone": "bersih, tenang, profesional, ramah hewan",
+  "searchTerms": [
+   "veterinary clinic dashboard UI",
+   "vet practice management app design",
+   "animal hospital admin dashboard",
+   "healthcare scheduling dashboard desktop"
+  ]
+ },
+ "category": "dashboard-veterinary-clinic-management",
+ "ms": 109372
+}

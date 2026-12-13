@@ -104,3 +104,25 @@ Revisi di tempat pada `padmob — Landing` lewat UI (:5178, Claude Code, mode ti
 - **Bug yang diperbaiki:** kritik gagal disimpan (ENOENT) di proyek yang belum pernah menangkap referensi, karena folder `.design` belum ada.
 - **Run:** 16 giliran, 470 dtk, estimasi API ≈ $3,76. Skor `Critique` Claude 90, server 90/100 LULUS (0 error, 2 warning: lebar konten terukur 787 vs 992, ritme spasi). Masalah layout per langkah 0 (sebelumnya 11–14 positif palsu per langkah).
 - **Perbandingan:** `docs/screenshots/visual-produk/banding3-*.png` (Mobbin | sebelum | sesudah) dan `detail-*.png`.
+
+## Riset otomatis (reference-first tanpa referensi dari pengguna)
+Sebelum generate, engine mencari sendiri UI nyata yang sudah rilis untuk brief (`server/design/discover.js`, `llm.js`, `engine.research`).
+1. **Klasifikasi** (model cepat): jenis produk, jenis layar (landing/dashboard/app), pengguna, nada, frasa pencarian.
+2. **Penemuan** (model + WebSearch lewat provider yang aktif): galeri situs nyata (land-book, lapa.ninja, saaslandingpage, godly, onepagelove, siteinspire; minimal 2 pencarian `site:`) dan situs produk sekategori. Disaring: satu per domain, bukan galeri/Dribbble/Behance/toko aplikasi/artikel/halaman login, maks 8 kandidat.
+3. **Tangkap + ukur**: `captureReference` (robots.txt dihormati, 3 paralel, pop-up/modal disembunyikan). Halaman login atau isi < 12 teks dilewati.
+4. **Nilai**: skor terukur (hierarki, skala, ritme grid, menahan diri, kontras, font khas) 35% + penilaian model atas screenshot 65% (fit, kualitas, kekhasan, kebalikan "generik", plus nilai per bagian: layout/tipografi/detail) dengan alasan berbahasa Indonesia.
+5. **Pilih 1–3 referensi per peran**: layout & ritme, tipografi, detail komponen. Bagian diberikan ke produk lain kalau nilainya hampir sama (≤ 14 poin), sehingga engine belajar dari beberapa produk. Referensi yang disematkan selalu ikut dan selalu mendapat peran.
+6. **Spesifikasi per peran** (`buildSpec(…, { roles })`), lalu generate. **Kritik** menambah grup "Kesetiaan referensi": padding section dan lebar konten vs referensi layout (khusus landing), rasio judul/body, bobot dan tracking vs referensi tipografi, radius kartu dan tinggi/bentuk tombol vs referensi detail.
+- **Cache per kategori** (`.design/research-cache/<layar>-<produk>.json`, 14 hari): brief sekategori langsung memakai kandidat terukur.
+- **UI:** langkah 0 "Brief + riset otomatis" (Otomatis/Lewati, Riset dari brief, riset ulang), langkah riset live, kandidat dengan thumbnail, skor, alasan, label peran, tombol tukar peran dan sematkan. Generate menjalankan riset dulu bila brief belum diriset. Mode Lewati memakai referensi yang dicentang di langkah 1.
+- **API:** `POST /api/design/research {brief, force}`, `POST /api/design/research/choose {role, id}`, `POST /api/design/pin {id, on}`, `settings.research = 'auto'|'off'`.
+
+### Bukti end-to-end (13 Des 2026, server pemilik, Claude Code)
+| | Landing "Catatkas" (keuangan UMKM) | Dashboard "Rawat" (klinik hewan) |
+|---|---|---|
+| Riset | 109 dtk, 3 panggilan model, 6 pencarian web, ≈ $0,19 | 109 dtk, 3 panggilan, 5 pencarian, ≈ $0,16 |
+| Kandidat | 8 ditemukan, 8 terukur | 8 ditemukan, 8 terukur |
+| Terpilih | layout Ambrook (75), tipografi YNAB (77), detail Lunch Money (66) | layout Shepherd (74), tipografi Provet Cloud (67), detail IDEXX Neo (58) |
+| Generate | 19 giliran, 372 dtk, ≈ $1,69 | 29 giliran, 400 dtk, ≈ $1,85 |
+| Skor | Claude 63 → 90 → 100, server 100; 3 cek kesetiaan lulus | Claude 39 → 90 → 90, server 90 (2 warning: tinggi tombol, detail tombol vs IDEXX) |
+Gambar: `docs/screenshots/riset-otomatis/`.
