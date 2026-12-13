@@ -56,7 +56,7 @@ Opsional:
 npm run dev
 ```
 
-Lalu buka **http://localhost:5178**.
+Lalu buka **http://localhost:5178**. UI dibangun otomatis saat pertama jalan (dan saat kode `web/` berubah). Untuk mengembangkan UI dengan hot reload: `MINI_PEN_HMR=1 npm run dev`.
 
 Tanpa API key dan tanpa login Claude Code, aplikasi tetap jalan dalam **mode mock**. Yang menjalankan perintah adalah skrip contoh (landing page roastery kopi), bukan Claude. Semua bagian lain tetap asli: sandbox, rollback, pengukuran layout, screenshot, kanvas live, dan export. Di mode mock, chip "Ganti warna aksen" dan "Buat lebih padat" juga berfungsi.
 
@@ -64,7 +64,7 @@ Tanpa API key dan tanpa login Claude Code, aplikasi tetap jalan dalam **mode moc
 
 **Desain baru**
 1. Tulis brief di panel kiri. Pilih gaya, atau biarkan "otomatis" supaya Claude memilih sendiri.
-2. Klik **Kirim** (atau tekan ⌘/Ctrl + Enter). Progres langsung tampil: teks, kartu kode tiap langkah, masalah layout, dan screenshot verifikasi. Kanvas diperbarui setelah setiap langkah.
+2. Klik **Kirim** (atau tekan ⌘/Ctrl + Enter). Progres langsung tampil: teks, kartu kode tiap langkah, masalah layout, dan screenshot verifikasi. Setiap perubahan Claude langsung muncul di kanvas, tanpa menunggu satu langkah selesai.
 3. Untuk revisi, ketik saja instruksinya, misalnya "buat lebih padat", "ganti warna aksen jadi hijau", atau "hero terlalu ramai".
 
 **Redesign**
@@ -76,12 +76,18 @@ Tanpa API key dan tanpa login Claude Code, aplikasi tetap jalan dalam **mode moc
 Ada halaman lama untuk latihan di `http://localhost:5178/demo/halaman-lama.html`. Tempel URL itu sebagai referensi.
 
 **Menonton AI bekerja**
-- Dokumen dan riwayat chat disimpan di server. Setiap tab browser yang terbuka ikut menerima perubahan secara live, termasuk run yang dimulai dari tab lain atau dari skrip.
-- Kursor oranye berlabel **Claude** bergerak ke elemen yang sedang dibuat atau diubah, dan elemen itu diberi sorotan tipis. Kalau opsi **Ikuti AI** aktif, kamera ikut bergeser ke area kerja AI. Kalau sistem operasi meminta *reduce motion*, kursor langsung lompat tanpa animasi.
+- Dokumen, riwayat undo, dan riwayat chat disimpan di server (autosave atomik ke `projects/.autosave/`). Setiap tab browser yang terbuka ikut menerima perubahan secara live, termasuk run yang dimulai dari tab lain atau dari skrip.
+- Kursor oranye berlabel **Claude** bergerak ke elemen yang sedang dibuat atau diubah. Kalau opsi **Ikuti AI** aktif, kamera ikut bergeser ke area kerja AI, kecuali saat kamu sedang menyeret sesuatu.
+- Kamu tetap bisa mengedit selama Claude bekerja. Editmu masuk di antara langkah-langkah Claude dan tidak tertimpa. Kalau langkah Claude gagal, hanya perubahan Claude yang dibatalkan.
+- Satu riwayat undo dipakai bersama: ⌘Z membatalkan langkah terakhir, baik milikmu maupun "AI: …".
+- Kalau koneksi putus atau server restart, tab menyusul sendiri tanpa reload. Status koneksi tampil di kiri atas.
 
-**Kanvas**
-- Geser: drag area kosong atau scroll. Zoom: ⌘/Ctrl + scroll, atau tombol −/+. **Paskan** menampilkan semua layar.
-- Klik elemen untuk memilihnya. Panel kanan menampilkan layer dan properti: edit teks, ganti tema terang/gelap, atau edit JSON node lalu klik **Terapkan**.
+**Kanvas** (pintasan ala Figma, daftar lengkap ada di panel kanan saat tidak ada yang dipilih)
+- Geser: spasi + seret, scroll/trackpad, atau tombol tengah mouse. Zoom: cubit, ⌘/Ctrl + scroll, ⇧1 paskan semua, ⇧2 paskan pilihan, ⇧0 100%.
+- Klik memilih (⇧ klik menambah, ⌘ klik langsung ke layer terdalam), seret area kosong untuk memilih beberapa, klik ganda untuk masuk ke frame atau mengedit teks. Enter/⇧Enter pindah ke anak/induk.
+- Seret untuk memindah (dengan smart guide, snapping tepi/tengah/jarak sama, label jarak), ⌥ seret menduplikat. 8 handle untuk mengubah ukuran (⇧ kunci rasio, ⌥ dari tengah), putar dari luar sudut. Panah menggeser 1px, ⇧ panah 10px. Tahan ⌥ sambil hover untuk mengukur jarak.
+- ⌘C/⌘V/⌘D, Delete, ⌘G/⇧⌘G, ⌘]/⌘[, ⇧A auto layout, ⇧⌘H sembunyikan, ⇧⌘L kunci. Alat: V, F (frame), R (persegi), T (teks), H (tangan).
+- Panel Layer: ganti nama (klik ganda), seret untuk mengubah urutan atau induk, mata dan gembok. Panel Properti: posisi, ukuran (tetap/peluk isi/isi induk), auto layout (arah, gap, padding, perataan, wrap), teks, tampilan.
 - Untuk memindahkan layar, drag label namanya.
 
 **Simpan dan export**
@@ -100,14 +106,21 @@ server/prompt.js    system prompt: API, workflow, aturan selera desain
 server/agent.js     loop Claude API (streaming, tool execute, adaptive thinking, prompt caching)
 server/agent-claude-code.js  penyedia Claude Code: Claude Agent SDK + tool execute sebagai MCP in-process
 server/mock.js      "model" skrip untuk mode tanpa API key
-server/index.js     Express + SSE + Vite dalam satu proses
-web/                UI React (chat, kanvas, layer, properti)
+server/docstore.js  sumber kebenaran dokumen: transaksi, riwayat undo bersama user+AI, stream op berurutan, autosave atomik
+server/index.js     Express + SSE berurutan (replay/resync) + UI hasil build dalam satu proses
+server/design/      design engine: riset referensi, spesifikasi, aturan, kritik
+shared/ops.js       op berbasis id yang bisa dibalik (set/insert/delete/move) + diff + History
+shared/geom.js, snap.js, selection.js, commands.js   geometri, snapping, aturan seleksi Figma, perintah editor
+web/engine/         canvas engine: docClient (sinkron), renderer DOM inkremental, overlay Canvas2D, interaksi, editor
+web/components/     UI React (chat, design engine, kanvas, layer, properti)
 projects/           dokumen .json, assets/ (referensi), exports/
 ```
 
 ## Tes
 
 ```bash
+npm test                # unit test (vitest): ops, docstore, geometri, snapping, perintah editor, inferensi auto layout
+npm run test:e2e        # Playwright: kanvas, panel, auto layout, sinkronisasi AI (putus koneksi, restart server), performa
 npm run test:engine     # tes end-to-end tanpa API: mock agent, rollback, clipping, instance, export
 npm run screenshot:app  # menjalankan UI asli di Chromium headless dan menyimpan screenshot ke docs/screenshots/
 ```
@@ -126,7 +139,7 @@ npm run screenshot:app  # menjalankan UI asli di Chromium headless dan menyimpan
 
 - Mode Claude Code tidak memakai tool bawaan apa pun: tidak ada Bash, file, atau web. Hanya tool `execute` milik Mini Pen yang diizinkan, dan pengaturan, hook, serta plugin Claude Code milik pengguna tidak dimuat. Riwayat percakapan diteruskan antar pesan lewat sesi SDK.
 - Variabel/token berlaku untuk satu dokumen. Untuk membandingkan beberapa gaya di satu kanvas, minta model memakai prefix token berbeda (misalnya `bold.*`).
-- Satu sesi lokal. Riwayat chat hilang kalau server di-restart, tapi dokumen bisa disimpan.
+- Satu sesi lokal (satu dokumen aktif). Dokumen dan chat bertahan saat server restart; langkah AI yang terpotong restart tidak dilanjutkan otomatis.
 - Sandbox memakai `node:vm`. Ini cukup untuk alat lokal, tapi **bukan** pengaman terhadap kode jahat. Loop tak berujung *setelah* `await` tidak bisa dihentikan, jadi restart server kalau macet.
 - Riwayat percakapan tidak dipangkas. Sesi revisi yang sangat panjang dan berisi banyak screenshot akan makin mahal. Klik **Baru** untuk memulai sesi baru.
 - Komponen versi sederhana: override hanya pada properti anak berdasarkan id/nama. Belum ada slot atau varian.
