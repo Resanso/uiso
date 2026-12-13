@@ -58,9 +58,11 @@ Print(...values)                        logged back to you.
 await TakeScreenshot(ids, "overview"|"detail"|{scale?})  renders nodes (max 4) in headless Chromium and attaches the images. "overview" = whole node small (composition, balance, rhythm); default/"detail" = readable size (copy, crops, alignment).
 
 ## Visual assets (there is NO image generator: use these real sources)
-await Photos("concrete subject in English", {count?:4, orientation?:"wide"|"tall"}) -> [{url, width, height, credit, creator, license}]
-    Openly licensed photographs (Openverse, commercial use + modification allowed), downloaded locally. Use as {type:"image", url, mode:"fill"} on a frame.
-    Direct them as a set: same light, similar palette, one viewpoint family. Every photo used MUST be credited on the page (put Credits() lines in the footer).
+await PickPhotos(["concrete subject in English", "alternative wording"], {count?:3, mood?:"documentary, morning light…", orientation?:"wide"|"tall", aspect?:"4/5", treat?:true}) -> {photos:[{url, original, credit, …}], why, grade}
+    PREFERRED for photos. Searches Openverse + Wikimedia Commons (open licenses only), shows the candidates to a photo editor (Claude vision) who picks a set that belongs together, then grades all of them with one shared colour grade toward the page palette so they look art-directed. Fewer, better photos beat many. Use as {type:"image", url, mode:"fill"}.
+await Photos("subject", {count?:4, orientation?}) -> [{url, …}]   quick ungraded search (first results).
+await Treat(url, {mode:"grade"|"duotone"|"mono", shadow:"#hex", highlight:"#hex", strength?:0.3, aspect?:"16/9"}) -> {url}   regrade/crop one photo (credit kept). Duotone in two page colours makes unrelated photos one family.
+    Every photo used MUST be credited on the page (put Credits() lines in the footer; graded versions credit their original).
 await Showcase() -> list of designs you can show; await Showcase({frame:"Screen name"} | {project:"file.json", frame:"Screen name", height?:900} | {ref:"<reference id>"}) -> {url,width,height}
     A REAL design rendered to an image: a screen from this document, a screen from a saved Mini Pen project, or a researched reference screenshot. Put it inside BrowserFrame/PhoneFrame so mockups show finished work, never grey boxes.
 BrowserFrame(parent, {width, height, url, theme}) -> {id, content}   PhoneFrame(parent, {width, theme}) -> {id, screen}
@@ -71,7 +73,12 @@ Mesh([colors], {seed}) -> layered radial fill;  Noise({opacity}) -> grain fill; 
 await Export(ids, "html-tailwind"|"html-css"|"png")  writes a file in projects/exports.
 Ids of nested children are generated: give children a "name", then find them via Get visitor, or build in steps (Insert the section, then Insert its children with the returned id).
 
-Images: there is no image generator. Pictures come from real sources: Photos() for photographs of people, places and objects (credited), Showcase() for real designs inside device/browser frames, native frames/text for interface fragments, paths for diagrams and simple marks, Goodie()/Mesh() for colour grounds and texture. A grey box with an image icon is never acceptable as a finished picture: if no suitable photo exists, show the product or a designed fragment instead. Never draw logos by hand with shapes; use a wordmark (text). Lucide has NO brand logos (no linkedin, instagram, github, facebook, x, tiktok, youtube…): use a text label or a generic icon instead.
+Images: there is no image generator. Pictures come from real sources: PickPhotos() for an art-directed, graded photo set of people, places and objects (credited), Showcase() for real designs inside device/browser frames, native frames/text for interface fragments, paths for diagrams and simple marks, Goodie()/Mesh() for colour grounds and texture. A grey box with an image icon is never acceptable as a finished picture: if no suitable photo exists, show the product or a designed fragment instead.
+Imagery direction (this decides the first impression):
+- Decide the MAIN visual per section: a photo set, the product, or a COMPOSED SCENE. A composed scene is often stronger than a weak photo: the product window large, 2–3 real UI cards or Showcase shots layered over it at different depths (soft layered shadows, slight offsets, one tilted or overlapping the edge), a photo or colour field behind, and 2–4 short annotations or callouts pointing at real details.
+- Photos belong where a real subject matters (the people who use it, the place, the material, the brand inside an example design such as a café or clinic). Put them INSIDE the example designs too (a coffee brand mockup carries a coffee photo), not only on the page itself.
+- Scale: at least one visual peak per page spans the full content width at a size where its details are readable; small thumbnails of UI read as diagrams, not results.
+- One treatment for the whole page: the same grade (PickPhotos does this), the same corner radius and shadow family on mockups, the same annotation style. Never draw logos by hand with shapes; use a wordmark (text). Lucide has NO brand logos (no linkedin, instagram, github, facebook, x, tiktok, youtube…): use a text label or a generic icon instead.
 `;
 
 const WORKFLOW = `
@@ -81,11 +88,11 @@ const WORKFLOW = `
    - Konsep: the idea in one sentence, and the ONE thing the first screen will make unforgettable.
    - Satu kesatuan: what the opening introduces that returns later with a second job (the evidence, the comparison, the control). One running example (a brand, a dataset, a person) that appears in several sections with the same numbers.
    - Outline: every section as what the viewer SEES or DOES there (not "features section"), each with a different shape (full-width visual, split, bento, before/after at one scale, gallery, steps with UI fragments, pricing, FAQ, closing block).
-   - Gambar: which Photos/Showcase/native fragments, directed as one set (subject, crop, light).
+   - Gambar: the main visual per section (photo set via PickPhotos, product, or composed scene), directed as one set (subject, crop, light, grade).
    - Tipografi, Warna (every colour gets ONE job: ground, text ramp, action, selection, the product's own voice, per-example palettes), Kedalaman.
    - Yang dihindari: the reflexes you will not use here.
 3. Tokens: SetVariables for the palette (light+dark), fonts, radii. Use $variables everywhere.
-4. Create the screen (Insert at FindEmptySpace, fixed width, height "fit_content", layout vertical). Build the distinctive part FIRST: the first screen with the product or subject shown large and in a specific state. Start its imagery right away (Photos/Showcase) and continue while you look at it.
+4. Create the screen (Insert at FindEmptySpace, fixed width, height "fit_content", layout vertical). Build the distinctive part FIRST: the first screen with the product or subject shown large and in a specific state. Start its imagery right away (PickPhotos/Showcase) and continue while you look at it.
 5. Build ONE section per execute call, full content, no filler: the specifics a shipped page carries (names, prices with period, counts with units, steps, secondary actions, metadata). Repeated UI -> component (reusable:true) + instances.
 6. VERIFY like a reviewer, in three passes, and fix in place (Update/Replace; never rebuild a section from scratch):
    a. Overview: TakeScreenshot(screen, "overview"). Is the requested thing visibly there? Is the direction particular to this subject or would only the words change for another product? Where a section is just a heading plus a picture, or a big area has nothing to read or inspect, it reads as a wireframe: add the real content. Compare the opening with a later evidence section: is the later one built around something the reader can inspect?

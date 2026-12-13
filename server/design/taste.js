@@ -55,10 +55,19 @@ export class TasteLibrary {
       brief: String(e.brief || '').slice(0, 400),
       source: e.source || null,
       images: files,
+      ...(e.scores ? { scores: cleanScores(e.scores) } : {}),
     };
     this.items.push(item);
     this.save();
     return item;
+  }
+  /** Fixed per-criterion reference scores (1–10) that calibrate the visual judge for this anchor. */
+  setScores(id, scores) {
+    const it = this.items.find((x) => x.id === id);
+    if (!it) throw new Error('Entri selera tidak ditemukan');
+    it.scores = cleanScores(scores);
+    this.save();
+    return it;
   }
   remove(id) {
     const it = this.items.find((x) => x.id === id);
@@ -104,4 +113,10 @@ export class TasteLibrary {
     for (const i of items) if (pick.length < n && !pick.includes(i)) pick.push(i);
     return pick.slice(0, n).map((item) => ({ item, file: this.imagePath(item.images[0]) })).filter((x) => x.file);
   }
+}
+
+function cleanScores(x) {
+  const out = {};
+  for (const [k, v] of Object.entries(x || {})) if (/^[a-z_]{3,30}$/.test(k) && Number.isFinite(Number(v))) out[k] = Math.max(1, Math.min(10, Number(v)));
+  return out;
 }

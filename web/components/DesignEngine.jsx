@@ -285,6 +285,16 @@ function Critique({ report, editor }) {
           <div className="de-sub">
             Juri visual <span className="de-meta">selera {report.taste.score}/100{report.taste.heuristic ? ' (perkiraan tanpa model)' : ''} · aturan {report.score}/100</span>
           </div>
+          {report.taste.samples?.length > 1 && <div className="de-meta" data-testid="judge-spread">median {report.taste.samples.length} sampel ({report.taste.samples.join(' · ')}), sebaran {report.taste.spread}{report.taste.cached ? ' · dari cache (render sama)' : ''}</div>}
+          {report.taste.criteria && (
+            <div className="de-crit-grid" data-testid="judge-criteria">
+              {Object.entries(report.taste.criteria).map(([k, v]) => (
+                <span key={k} className={v >= 8 ? 'ok' : v < 6 ? 'bad' : ''}>
+                  {CRIT_LABEL[k] || k} <b>{v}</b>
+                </span>
+              ))}
+            </div>
+          )}
           {report.taste.verdict && <div>{report.taste.verdict}</div>}
           {report.taste.attractive && <div className="de-meta">Yang sudah bagus: {report.taste.attractive}</div>}
           {report.taste.missing?.length > 0 && <div className="de-meta">Yang kurang: {report.taste.missing.join('; ')}</div>}
@@ -367,6 +377,8 @@ function Critique({ report, editor }) {
     </div>
   );
 }
+
+const CRIT_LABEL = { first_impression: 'Kesan pertama', imagery: 'Imagery', color: 'Warna', section_variety: 'Variasi', show_dont_tell: 'Tunjukkan', completeness: 'Kelengkapan', typography: 'Tipografi', polish: 'Polish' };
 
 function Taste({ items, screenId, screens, work, run }) {
   const [note, setNote] = useState('');

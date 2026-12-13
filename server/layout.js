@@ -305,3 +305,86 @@ export function imageSize(src) {
 }
 
 export { findNode, clone };
+
+/** Numbered contact sheet of image data URLs (for Claude vision to pick a consistent set). → base64 jpeg */
+export function contactSheet(srcs, { cols = 4, cell = 300 } = {}) {
+  return serial(async () => {
+    const p = await page();
+    return p.evaluate(
+      async ({ srcs, cols, cell }) => {
+        const load = (s) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = s; });
+        const imgs = await Promise.all(srcs.map(load));
+        const rows = Math.ceil(srcs.length / cols);
+        const c = document.createElement('canvas');
+        c.width = cols * cell;
+        c.height = rows * cell;
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        imgs.forEach((im, i) => {
+          const x = (i % cols) * cell;
+          const y = Math.floor(i / cols) * cell;
+          if (im) {
+            const s = Math.max((cell - 8) / im.naturalWidth, (cell - 8) / im.naturalHeight);
+            const w = (cell - 8) / s;
+            const h = (cell - 8) / s;
+            g.drawImage(im, (im.naturalWidth - w) / 2, (im.naturalHeight - h) / 2, w, h, x + 4, y + 4, cell - 8, cell - 8);
+          }
+          g.fillStyle = 'rgba(0,0,0,.75)';
+          g.fillRect(x + 4, y + 4, 34, 26);
+          g.fillStyle = '#fff';
+          g.font = 'bold 18px sans-serif';
+          g.fillText(String(i + 1), x + 10, y + 24);
+        });
+        return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+      },
+      { srcs, cols, cell },
+    );
+  });
+}
+
+/**
+ * Art-direct a photo so a set looks graded together. src = data URL.
+ * mode: 'grade' (keep colour, pull toward a shadow/highlight palette by `strength`), 'duotone' (map luminance
+ * shadow→highlight), 'mono' (black & white with a slight tint). aspect: 'w/h' centre crop (e.g. '4/5'). → base64 jpeg
+ */
+export function treatImage(src, { mode = 'grade', shadow = '#1d2530', highlight = '#f3e9dc', strength = 0.35, contrast = 1.06, aspect = null, maxWidth = 1800 } = {}) {
+  return serial(async () => {
+    const p = await page();
+    return p.evaluate(
+      async ({ src, mode, shadow, highlight, strength, contrast, aspect, maxWidth }) => {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        if (aspect) {
+          const [a, b] = String(aspect).split('/').map(Number);
+          const r = a / (b || 1);
+          if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; }
+        }
+        const scale = Math.min(1, maxWidth / sw);
+        const c = document.createElement('canvas');
+        c.width = Math.round(sw * scale);
+        c.height = Math.round(sh * scale);
+        const g = c.getContext('2d');
+        g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        const hex = (h) => { const m = String(h).replace('#', ''); return [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16)); };
+        const S = hex(shadow), H = hex(highlight);
+        const d = g.getImageData(0, 0, c.width, c.height);
+        const px = d.data;
+        for (let i = 0; i < px.length; i += 4) {
+          let r = px[i], gg = px[i + 1], b = px[i + 2];
+          r = (r - 128) * contrast + 128; gg = (gg - 128) * contrast + 128; b = (b - 128) * contrast + 128;
+          const l = Math.max(0, Math.min(1, (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255));
+          const map = [S[0] + (H[0] - S[0]) * l, S[1] + (H[1] - S[1]) * l, S[2] + (H[2] - S[2]) * l];
+          let o;
+          if (mode === 'duotone') o = map;
+          else if (mode === 'mono') { const v = l * 255; o = [v * 0.9 + map[0] * 0.1, v * 0.9 + map[1] * 0.1, v * 0.9 + map[2] * 0.1]; }
+          else o = [r + (map[0] - r) * strength, gg + (map[1] - gg) * strength, b + (map[2] - b) * strength];
+          px[i] = Math.max(0, Math.min(255, o[0])); px[i + 1] = Math.max(0, Math.min(255, o[1])); px[i + 2] = Math.max(0, Math.min(255, o[2]));
+        }
+        g.putImageData(d, 0, 0);
+        return { data: c.toDataURL('image/jpeg', 0.88).split(',')[1], width: c.width, height: c.height };
+      },
+      { src, mode, shadow, highlight, strength, contrast, aspect, maxWidth },
+    );
+  });
+}

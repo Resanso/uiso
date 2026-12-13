@@ -1,32 +1,83 @@
 // Visual judge: a senior-designer read of the rendered result next to the references and the owner's taste anchors.
 // Gives a taste score (0–100) that gates passing together with the rule checks and drives the revise loop.
+//
+// Stability (the score must not swing between rounds on similar designs):
+// - a fixed rubric: 8 criteria, each scored 1–10 against written band descriptions;
+// - anchored scale: the owner's liked and disliked examples are shown with FIXED reference scores per criterion,
+//   so the model places the design relative to known points instead of guessing an absolute number;
+// - several independent samples per judgment, combined per criterion with the median;
+// - the same render size and crop every time (the caller slices at a fixed width);
+// - identical renders reuse the previous judgment (cache by image hash), so an unchanged design cannot flip.
+import crypto from 'node:crypto';
 import { parseJson } from './discover.js';
 
 export const TASTE_MIN = 80;
+export const SAMPLES = 3;
+
+/** Rubric: weight (sums to 1) and what a 3 / 5 / 7 / 9 look like. */
+export const CRITERIA = [
+  { key: 'first_impression', w: 0.18, label: 'Kesan pertama', bands: { 3: 'generic or empty first screen, nothing to look at', 5: 'tidy headline + small product shot, forgettable', 7: 'clear product or subject shown large, one memorable move', 9: 'the first screen is a picture you remember: subject large, composed with the headline, unmistakably this product' } },
+  { key: 'imagery', w: 0.16, label: 'Imagery', bands: { 3: 'grey boxes, placeholders or no pictures', 5: 'only small flat UI mockups or stock that does not fit', 7: 'real product/design imagery and fitting photos, mostly consistent', 9: 'art-directed set: photos and product shots share light, palette and crop; mockups show finished work' } },
+  { key: 'color', w: 0.12, label: 'Warna', bands: { 3: 'monochrome or random colours', 5: 'one timid accent on neutrals', 7: 'a few colours, each with a recognisable job', 9: 'colour roles are clear and memorable; colour moments structure the page' } },
+  { key: 'section_variety', w: 0.12, label: 'Variasi section', bands: { 3: 'every section the same shape', 5: 'some variation, recurring heading + cards/table', 7: 'shapes follow content, 2 visual peaks', 9: 'a deliberate rhythm of full-width visuals, splits, galleries, proof and quiet sections' } },
+  { key: 'show_dont_tell', w: 0.12, label: 'Tunjukkan, bukan jelaskan', bands: { 3: 'claims and feature lists only', 5: 'some screenshots supporting claims', 7: 'inspectable proof (before/after, working fragments)', 9: 'every claim is shown at a scale you can inspect, one running example ties it together' } },
+  { key: 'completeness', w: 0.1, label: 'Kelengkapan halaman', bands: { 3: 'hero + a few sections', 5: 'missing pricing or FAQ or closing action', 7: 'complete selling page', 9: 'complete and specific: audiences, pricing terms, FAQ answers, strong close' } },
+  { key: 'typography', w: 0.1, label: 'Tipografi & hierarki', bands: { 3: 'flat hierarchy, cramped or tiny text', 5: 'default-looking type, readable', 7: 'confident scale and weight contrast', 9: 'characterful, precise type that carries the identity' } },
+  { key: 'polish', w: 0.1, label: 'Polish', bands: { 3: 'broken, clipped or misaligned', 5: 'minor misalignments, tiny text in places', 7: 'clean and consistent', 9: 'meticulous detail everywhere' } },
+];
+const KEYS = CRITERIA.map((c) => c.key);
+// reference scores for anchors without calibration data (liked / disliked)
+const DEFAULT_ANCHOR = { like: 8.5, dislike: 4.5 };
+
+export function anchorScores(item) {
+  const s = item?.scores || {};
+  const d = DEFAULT_ANCHOR[item?.verdict] ?? 6;
+  return Object.fromEntries(KEYS.map((k) => [k, Number.isFinite(Number(s[k])) ? Number(s[k]) : d]));
+}
 
 export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [] }) {
   const moves = spec?.signature?.moves || [];
+  const rubric = CRITERIA.map((c) => `- ${c.key}: ${Object.entries(c.bands).map(([n, t]) => `${n} = ${t}`).join('; ')}`).join('\n');
+  const anch = anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} anchor "${a.title}" (${a.imageNote}), owner's note: ${a.note}. Its FIXED reference scores: ${KEYS.map((k) => `${k} ${a.scores?.[k] ?? '?'}`).join(', ')}.`);
   return [
-    'You are a senior product/brand designer reviewing a landing page or app screen produced by a design tool. Judge it the way you would in a design critique at a studio known for taste: is it attractive, specific to this product, and would it hold up next to the references?',
+    'You are a senior product/brand designer judging a landing page or app screen produced by a design tool. Score it with the rubric below. Be consistent: the same design must always get the same scores.',
     brief ? `BRIEF: ${brief}` : '',
-    `IMAGES: ${resultNote}${refs.length ? ' Then the references the design was meant to learn from: ' + refs.map((r) => `${r.name} (${r.imageNote})`).join('; ') + '.' : ''}${anchors.length ? ' Then the owner\'s taste anchors: ' + anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} "${a.title}" (${a.imageNote}): ${a.note}`).join('; ') + '.' : ''}`,
-    moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m}`).join(' ')}` : '',
-    taste ? taste : '',
-    'Score honestly. 90+ = would ship at a top studio; 80 = good, minor fixes; 65 = competent but generic or wireframe-like; <55 = flat, monochrome, repetitive or broken. Penalise: grey placeholder boxes, empty mockups, sections that are only a heading + table/list, the same section shape repeated, timid monochrome when the references use colour, no visual peaks, filler copy, cramped or broken text. Reward: the product shown large and in use, real designs inside mockups, colour moments with a job, varied section shapes, a running example, proof you can inspect.',
-    'Reply with JSON only: {"score":0-100,"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, Photos/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references"}',
+    `IMAGES: ${resultNote}${refs.length ? ' Then the researched references: ' + refs.map((r) => `${r.name} (${r.imageNote})`).join('; ') + '.' : ''}`,
+    anch.length ? 'CALIBRATION ANCHORS (judge the design RELATIVE to these fixed points; a criterion equal to the liked anchor gets its score, equal to the disliked anchor gets that score, in between interpolate, better than the liked anchor may go above it):\n' + anch.join('\n') : '',
+    `RUBRIC (integer 1–10 per criterion; the descriptions fix what 3/5/7/9 mean):\n${rubric}`,
+    moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}` : '',
+    taste || '',
+    'For each criterion first compare with the anchors, then give the integer. Then list concrete fixes for the weakest criteria.',
+    `Reply with JSON only: {"criteria":{${KEYS.map((k) => `"${k}":n`).join(',')}},"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, PickPhotos/Treat/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references and the liked anchor"}`,
   ]
     .filter(Boolean)
     .join('\n\n');
 }
 
+/** Weighted 0–100 score from criterion scores (1–10). */
+export function weighted(criteria) {
+  let s = 0;
+  let w = 0;
+  for (const c of CRITERIA) {
+    const v = Number(criteria?.[c.key]);
+    if (!Number.isFinite(v)) continue;
+    s += Math.max(1, Math.min(10, v)) * c.w;
+    w += c.w;
+  }
+  return w ? Math.round((s / w) * 10) : null;
+}
+
 export function normalizeJudge(j) {
   if (!j || typeof j !== 'object') return null;
-  const score = Math.max(0, Math.min(100, Math.round(Number(j.score))));
+  const criteria = j.criteria && typeof j.criteria === 'object' ? Object.fromEntries(KEYS.filter((k) => Number.isFinite(Number(j.criteria[k]))).map((k) => [k, Number(j.criteria[k])])) : null;
+  const score = criteria && Object.keys(criteria).length >= 4 ? weighted(criteria) : Math.round(Number(j.score));
   if (!Number.isFinite(score)) return null;
+  const s = Math.max(0, Math.min(100, score));
   const arr = (x) => (Array.isArray(x) ? x : []);
   return {
-    score,
-    pass: score >= TASTE_MIN,
+    score: s,
+    pass: s >= TASTE_MIN,
+    criteria: criteria || null,
     verdict: String(j.verdict || '').slice(0, 400),
     attractive: String(j.attractive || '').slice(0, 600),
     missing: arr(j.missing).map(String).filter(Boolean).slice(0, 8),
@@ -39,6 +90,62 @@ export function normalizeJudge(j) {
   };
 }
 
+const median = (xs) => {
+  const a = xs.filter(Number.isFinite).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+};
+
+/**
+ * Combine several samples into one stable judgment: median per criterion → weighted score.
+ * The notes come from the sample closest to the combined score.
+ */
+export function combineSamples(samples) {
+  const ok = samples.filter(Boolean);
+  if (!ok.length) return null;
+  const withC = ok.filter((s) => s.criteria);
+  let criteria = null;
+  let score;
+  if (withC.length) {
+    criteria = Object.fromEntries(KEYS.map((k) => [k, median(withC.map((s) => s.criteria[k]))]).filter(([, v]) => v != null));
+    score = weighted(criteria);
+  } else score = Math.round(median(ok.map((s) => s.score)));
+  const scores = ok.map((s) => s.score);
+  const rep = ok.slice().sort((a, b) => Math.abs(a.score - score) - Math.abs(b.score - score))[0];
+  return { ...rep, score, pass: score >= TASTE_MIN, criteria, samples: scores, spread: Math.max(...scores) - Math.min(...scores) };
+}
+
+/**
+ * Run the judge: `samples` independent calls in parallel, median-combined; one extra pair when the samples
+ * disagree near the gate. `call(prompt, images)` → text. Identical inputs reuse the cached judgment.
+ */
+const cache = new Map();
+export async function runJudge({ call, prompt, images, samples = SAMPLES, useCache = true }) {
+  const key = crypto.createHash('sha1').update(prompt).update(images.join('|')).digest('hex');
+  if (useCache && cache.has(key)) return { ...cache.get(key), cached: true };
+  const one = async () => {
+    try {
+      return normalizeJudge(parseJson(await call(prompt, images)));
+    } catch {
+      return null;
+    }
+  };
+  let got = (await Promise.all(Array.from({ length: samples }, one))).filter(Boolean);
+  if (!got.length) throw new Error('jawaban juri tidak terbaca');
+  let j = combineSamples(got);
+  // close to the gate and the samples disagree: two more samples before deciding
+  if (samples > 1 && j.spread > 6 && Math.abs(j.score - TASTE_MIN) <= 4) {
+    got = got.concat((await Promise.all([one(), one()])).filter(Boolean));
+    j = combineSamples(got);
+  }
+  if (useCache) {
+    cache.set(key, j);
+    if (cache.size > 200) cache.delete(cache.keys().next().value);
+  }
+  return j;
+}
+
 /** Mock / fallback: a taste estimate from the rule report's visual checks (no model). */
 export function heuristicJudge(report) {
   const vis = (report?.checks || []).filter((c) => c.group === 'Variasi & visual');
@@ -48,6 +155,7 @@ export function heuristicJudge(report) {
     score,
     pass: score >= TASTE_MIN,
     heuristic: true,
+    criteria: null,
     verdict: failed.length ? `Perkiraan tanpa model: ${failed.length} pemeriksaan visual belum lulus.` : 'Perkiraan tanpa model: pemeriksaan visual lulus.',
     attractive: '',
     missing: failed.map((c) => c.label),
@@ -63,10 +171,27 @@ export function parseJudge(text) {
 
 export function judgeText(j) {
   if (!j) return '';
-  const lines = [`JURI VISUAL: skor selera ${j.score}/100 (${j.pass ? 'lulus' : `belum lulus, butuh ≥ ${TASTE_MIN}`}). ${j.verdict}`];
+  const crit = j.criteria ? ' Per kriteria: ' + CRITERIA.filter((c) => j.criteria[c.key] != null).map((c) => `${c.label} ${j.criteria[c.key]}`).join(', ') + '.' : '';
+  const lines = [`JURI VISUAL: skor selera ${j.score}/100 (${j.pass ? 'lulus' : `belum lulus, butuh ≥ ${TASTE_MIN}`}${j.samples?.length > 1 ? `; median ${j.samples.length} sampel, sebaran ${j.spread}` : ''}). ${j.verdict}${crit}`];
   if (j.missing?.length) lines.push('Yang kurang: ' + j.missing.join('; '));
   const undone = (j.moves || []).filter((m) => !m.done);
   if (undone.length) lines.push('Ciri khas referensi yang belum ada: ' + undone.map((m) => `${m.move}${m.note ? ` (${m.note})` : ''}`).join('; '));
   for (const s of j.sections || []) lines.push(`- ${s.section}: ${s.problem}${s.fix ? ` → ${s.fix}` : ''}`);
   return lines.join('\n');
+}
+
+/** The previous prompt (single sample, no rubric, no fixed anchor scores), kept only to measure the stability gain. */
+export function legacyJudgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [] }) {
+  const moves = spec?.signature?.moves || [];
+  return [
+    'You are a senior product/brand designer reviewing a landing page or app screen produced by a design tool. Judge it the way you would in a design critique at a studio known for taste: is it attractive, specific to this product, and would it hold up next to the references?',
+    brief ? `BRIEF: ${brief}` : '',
+    `IMAGES: ${resultNote}${refs.length ? ' Then the references the design was meant to learn from: ' + refs.map((r) => `${r.name} (${r.imageNote})`).join('; ') + '.' : ''}${anchors.length ? ' Then the owner\'s taste anchors: ' + anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} "${a.title}" (${a.imageNote}): ${a.note}`).join('; ') + '.' : ''}`,
+    moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m}`).join(' ')}` : '',
+    taste ? taste : '',
+    'Score honestly. 90+ = would ship at a top studio; 80 = good, minor fixes; 65 = competent but generic or wireframe-like; <55 = flat, monochrome, repetitive or broken. Penalise: grey placeholder boxes, empty mockups, sections that are only a heading + table/list, the same section shape repeated, timid monochrome when the references use colour, no visual peaks, filler copy, cramped or broken text. Reward: the product shown large and in use, real designs inside mockups, colour moments with a job, varied section shapes, a running example, proof you can inspect.',
+    'Reply with JSON only: {"score":0-100,"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, Photos/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references"}',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }

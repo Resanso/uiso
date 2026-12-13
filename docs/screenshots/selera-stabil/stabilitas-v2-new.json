@@ -1,0 +1,146 @@
+{
+ "asset": "uiso-v2.png",
+ "mode": "new",
+ "n": 6,
+ "scores": [
+  68,
+  69,
+  66,
+  70,
+  72,
+  68
+ ],
+ "min": 66,
+ "max": 72,
+ "range": 6,
+ "mean": 68.8,
+ "sd": 1.9,
+ "runs": [
+  {
+   "score": 68,
+   "criteria": {
+    "first_impression": 7,
+    "imagery": 6,
+    "color": 6,
+    "section_variety": 6,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    68,
+    66,
+    71
+   ],
+   "spread": 5,
+   "ms": 26009,
+   "error": null
+  },
+  {
+   "score": 69,
+   "criteria": {
+    "first_impression": 7,
+    "imagery": 6,
+    "color": 6,
+    "section_variety": 7,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    72,
+    67,
+    69
+   ],
+   "spread": 5,
+   "ms": 26160,
+   "error": null
+  },
+  {
+   "score": 66,
+   "criteria": {
+    "first_impression": 7,
+    "imagery": 6,
+    "color": 6,
+    "section_variety": 6,
+    "show_dont_tell": 7,
+    "completeness": 8,
+    "typography": 6,
+    "polish": 7
+   },
+   "samples": [
+    67,
+    66,
+    67
+   ],
+   "spread": 1,
+   "ms": 24885,
+   "error": null
+  },
+  {
+   "score": 70,
+   "criteria": {
+    "first_impression": 8,
+    "imagery": 6,
+    "color": 6,
+    "section_variety": 6,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    66,
+    71,
+    70
+   ],
+   "spread": 5,
+   "ms": 24535,
+   "error": null
+  },
+  {
+   "score": 72,
+   "criteria": {
+    "first_impression": 8,
+    "imagery": 6,
+    "color": 7,
+    "section_variety": 7,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    72,
+    73,
+    67
+   ],
+   "spread": 6,
+   "ms": 32042,
+   "error": null
+  },
+  {
+   "score": 68,
+   "criteria": {
+    "first_impression": 7,
+    "imagery": 6,
+    "color": 6,
+    "section_variety": 6,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    70,
+    68,
+    67
+   ],
+   "spread": 3,
+   "ms": 29221,
+   "error": null
+  }
+ ]
+}

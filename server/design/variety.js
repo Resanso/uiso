@@ -107,7 +107,7 @@ export function visualChecks({ doc, top, bounds = {}, probe = null, spec = null,
 
   // placeholders inside mockups / instead of photos
   const ph = shapes.flatMap((s) => s.placeholders);
-  add({ id: 'placeholders', label: 'Tanpa placeholder (mockup berisi desain nyata, bukan kotak ikon gambar)', severity: 'error', nodes: ph.slice(0, 30), detail: ph.length ? `${ph.length} placeholder gambar/foto` : 'Tidak ada', fix: 'Isi mockup dengan desain nyata: Showcase({frame|project|ref}) di dalam BrowserFrame/PhoneFrame, atau Photos("…") untuk foto; jangan kotak abu dengan ikon gambar.' });
+  add({ id: 'placeholders', label: 'Tanpa placeholder (mockup berisi desain nyata, bukan kotak ikon gambar)', severity: 'error', nodes: ph.slice(0, 30), detail: ph.length ? `${ph.length} placeholder gambar/foto` : 'Tidak ada', fix: 'Isi mockup dengan desain nyata: Showcase({frame|project|ref}) di dalam BrowserFrame/PhoneFrame, atau PickPhotos("…") untuk foto; jangan kotak abu dengan ikon gambar.' });
 
   if (!landing || body.length < 3) return checks;
 
@@ -142,7 +142,7 @@ export function visualChecks({ doc, top, bounds = {}, probe = null, spec = null,
   // real imagery
   const imgs = shapes.reduce((n, s) => n + s.images, 0);
   const wantImgs = spec?.signature?.imagery && spec.signature.imagery !== 'none' ? 3 : 2;
-  add({ id: 'imagery', label: `Gambar nyata (foto/screenshot/desain) ≥ ${wantImgs}`, pass: imgs >= wantImgs, detail: `${imgs} gambar besar${spec?.signature?.imagery ? `; referensi memakai ${spec.signature.imagery}` : ''}`, fix: 'Photos("subjek konkret") untuk foto berlisensi terbuka, Showcase(...) untuk desain nyata di dalam mockup.' });
+  add({ id: 'imagery', label: `Gambar nyata (foto/screenshot/desain) ≥ ${wantImgs}`, pass: imgs >= wantImgs, detail: `${imgs} gambar besar${spec?.signature?.imagery ? `; referensi memakai ${spec.signature.imagery}` : ''}`, fix: 'PickPhotos("subjek konkret") untuk set foto berlisensi terbuka yang sudah di-grade, Showcase(...) untuk desain nyata di dalam mockup.' });
 
   // a complete selling page
   const copy = allCopy.toLowerCase();

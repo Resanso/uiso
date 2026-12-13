@@ -1,0 +1,86 @@
+{
+ "asset": "uiso-v2.png",
+ "mode": "legacy",
+ "n": 8,
+ "scores": [
+  71,
+  74,
+  74,
+  74,
+  78,
+  78,
+  78,
+  80
+ ],
+ "min": 71,
+ "max": 80,
+ "range": 9,
+ "mean": 75.9,
+ "sd": 2.8,
+ "runs": [
+  {
+   "score": 71,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 32670,
+   "error": null
+  },
+  {
+   "score": 74,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 33678,
+   "error": null
+  },
+  {
+   "score": 74,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 34403,
+   "error": null
+  },
+  {
+   "score": 74,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 33993,
+   "error": null
+  },
+  {
+   "score": 78,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 24538,
+   "error": null
+  },
+  {
+   "score": 78,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 37308,
+   "error": null
+  },
+  {
+   "score": 78,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 30600,
+   "error": null
+  },
+  {
+   "score": 80,
+   "criteria": null,
+   "samples": null,
+   "spread": null,
+   "ms": 37313,
+   "error": null
+  }
+ ]
+}

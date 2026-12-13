@@ -7,6 +7,8 @@ import * as D from '../shared/doc.js';
 import { standaloneHtml } from '../shared/render.js';
 import { measure, screenshot } from './layout.js';
 import { STYLES, styleText, styleList, GOODIES, goodieFill } from './design/styles.js';
+import { pickPhotos, treatPhoto } from './design/imagery.js';
+import { RESEARCH_MODELS } from './design/llm.js';
 import { findPhotos, meshFill, noiseFill, browserFrameNode, phoneFrameNode, photosInDoc, creditLine } from './design/assets.js';
 
 const MAX_RESULT = 6000;
@@ -215,6 +217,19 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
       if (!state.assetsDir) throw new Error('Photos: folder aset tidak tersedia');
       yieldPoint();
       return findPhotos(query, { ...opts, dir: state.assetsDir });
+    },
+    // a consistent, graded photo set chosen by Claude vision from Openverse + Wikimedia candidates
+    async PickPhotos(query, opts = {}) {
+      if (!state.assetsDir) throw new Error('PickPhotos: folder aset tidak tersedia');
+      yieldPoint();
+      const de = state.designEngine;
+      const palette = opts.palette || Object.entries(doc.variables || {}).filter(([k]) => /^color\./.test(k)).map(([, v]) => { const x = v?.value ?? v; return typeof x === 'object' ? x?.light : x; }).filter((v) => /^#[0-9a-f]{6}$/i.test(String(v))).slice(0, 6);
+      return pickPhotos({ query, ...opts, palette, brief: de?.s?.research?.brief || '', dir: state.assetsDir, llm: de?.llm || null, model: RESEARCH_MODELS.judge });
+    },
+    async Treat(url, opts = {}) {
+      if (!state.assetsDir) throw new Error('Treat: folder aset tidak tersedia');
+      yieldPoint();
+      return treatPhoto({ url, dir: state.assetsDir, ...opts });
     },
     async Showcase(src = {}) {
       if (!state.assetsDir) throw new Error('Showcase: folder aset tidak tersedia');

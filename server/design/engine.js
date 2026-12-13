@@ -14,7 +14,7 @@ import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
 import { TasteLibrary } from './taste.js';
 import { screenshot } from '../layout.js';
-import { judgePrompt, parseJudge, heuristicJudge, judgeText } from './judge.js';
+import { judgePrompt, legacyJudgePrompt, parseJudge, heuristicJudge, runJudge, anchorScores, SAMPLES as JUDGE_SAMPLES } from './judge.js';
 import { photosInDoc } from './assets.js';
 
 // research made by an older pipeline (no app-UI classification / structure) is redone, never reused
@@ -72,7 +72,7 @@ export class DesignEngine {
 
   // ---------- taste library ----------
   /** Mark a design (frame of `doc`), a reference, or an image in projects/assets as liked/disliked. */
-  async addTaste({ kind, verdict, note, title = '', frameId = null, refId = null, asset = null, doc = null, tags = [] }) {
+  async addTaste({ kind, verdict, note, title = '', frameId = null, refId = null, asset = null, doc = null, tags = [], scores = null }) {
     let src = null;
     let source = null;
     if (frameId && doc) {
@@ -98,7 +98,7 @@ export class DesignEngine {
       source = { asset: path.basename(f) };
     }
     const images = src ? (await sliceImage(src, { targetWidth: 720, sliceHeight: 2600, maxSlices: 3 })).slices : [];
-    const item = this.taste.add({ kind, verdict, note, title, tags, brief: this.s.research?.brief || '', source, images });
+    const item = this.taste.add({ kind, verdict, note, title, tags, brief: this.s.research?.brief || '', source, images, scores });
     this.emit();
     return item;
   }
@@ -473,7 +473,17 @@ export class DesignEngine {
   async judge(doc, top, report) {
     if (!this.llm) return heuristicJudge(report);
     const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: 9000 });
-    const res = await sliceImage(`data:image/png;base64,${shot.png.toString('base64')}`, { targetWidth: 800, sliceHeight: 1500, maxSlices: 5 });
+    return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`);
+  }
+
+  /**
+   * Judge a rendered page image (data URL). Same render size and crop every time (800 px wide, 1500 px slices),
+   * references and calibration anchors with fixed scores, `samples` independent calls combined by median.
+   * legacy:true = the previous single-sample prompt (only for the stability comparison).
+   */
+  async judgeImage(src, { samples = JUDGE_SAMPLES, legacy = false, useCache = true } = {}) {
+    if (!this.llm) throw new Error('Juri visual butuh model (mode mock tidak punya).');
+    const res = await sliceImage(src, { targetWidth: 800, sliceHeight: 1500, maxSlices: 6 });
     const images = [...res.slices];
     const resultNote = `images 1–${images.length} = the design being judged, top to bottom${res.truncated ? ' (cut off)' : ''}.`;
     const spec = this.s.spec;
@@ -491,13 +501,20 @@ export class DesignEngine {
     const brief = this.s.research?.brief || '';
     const anchors = [];
     for (const a of this.taste.anchors(brief, 2)) {
-      images.push(fs.readFileSync(a.file).toString('base64'));
-      anchors.push({ verdict: a.item.verdict, title: a.item.title, note: a.item.note, imageNote: `image ${images.length}` });
+      const from = images.length + 1;
+      for (const f of a.item.images.slice(0, legacy ? 1 : 3)) {
+        const fp = this.taste.imagePath(f);
+        if (fp) images.push(fs.readFileSync(fp).toString('base64'));
+      }
+      anchors.push({ verdict: a.item.verdict, title: a.item.title, note: a.item.note, scores: anchorScores(a.item), imageNote: `image${images.length > from ? 's' : ''} ${from}${images.length > from ? '–' + images.length : ''}` });
     }
-    const r = await this.llm({ prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors }), images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
-    const j = parseJudge(r.text);
-    if (!j) throw new Error('jawaban juri tidak terbaca');
-    return j;
+    const call = async (prompt, imgs) => (await this.llm({ prompt, images: imgs, model: RESEARCH_MODELS.judge, maxTurns: 1, temperature: 0 })).text;
+    if (legacy) {
+      const j = parseJudge(await call(legacyJudgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors }), images));
+      if (!j) throw new Error('jawaban juri tidak terbaca');
+      return j;
+    }
+    return runJudge({ call, prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors }), images, samples, useCache });
   }
 
   // ---------- generation briefing ----------

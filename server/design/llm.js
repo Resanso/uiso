@@ -62,14 +62,19 @@ async function ccCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web 
 }
 
 let client = null;
-async function apiCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web = false, signal, onTool }) {
+async function apiCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web = false, signal, onTool, temperature }) {
   const t0 = Date.now();
   client ||= new Anthropic();
   const content = [{ type: 'text', text: prompt }, ...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }))];
-  const res = await client.messages.create(
-    { model, max_tokens: 4000, messages: [{ role: 'user', content }], ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6 }] } : {}) },
-    { signal },
-  );
+  const body = { model, max_tokens: 4000, messages: [{ role: 'user', content }], ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6 }] } : {}) };
+  // fixed temperature for the judge where the model accepts it; some models reject the parameter, then retry without
+  let res;
+  try {
+    res = await client.messages.create(temperature != null && !web ? { ...body, temperature } : body, { signal });
+  } catch (e) {
+    if (temperature == null || !/temperature/i.test(String(e?.message))) throw e;
+    res = await client.messages.create(body, { signal });
+  }
   for (const b of res.content) if (b.type === 'server_tool_use' && b.input?.query) onTool?.({ kind: 'search', text: String(b.input.query).slice(0, 200) });
   const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const u = res.usage || {};

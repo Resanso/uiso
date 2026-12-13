@@ -31,56 +31,102 @@ function writeCredits(dir, c) {
 /** Text credit line for one photo (the page must show it, e.g. in the footer). */
 export function creditLine(c) {
   const lic = LICENSE_LABEL[c.license] || (c.license || '').toUpperCase();
-  return `Foto: “${String(c.title || 'tanpa judul').slice(0, 60)}” oleh ${c.creator || 'tidak diketahui'} (${lic}${c.license === 'cc0' || c.license === 'pdm' ? '' : ', Openverse'})`;
+  return `Foto: “${String(c.title || 'tanpa judul').slice(0, 60)}” oleh ${c.creator || 'tidak diketahui'} (${lic}, ${c.from === 'wikimedia' ? 'Wikimedia Commons' : 'Openverse'})`;
 }
 
-/**
- * Search Openverse for openly licensed photos (commercial use + modification allowed) and download them.
- * @returns [{ url:'/assets/…', width, height, title, creator, license, source, credit }]
- */
-export async function findPhotos(query, { count = 4, dir, orientation = null, fetchImpl = fetch } = {}) {
-  if (!String(query || '').trim()) throw new Error('Photos: tulis kata kunci foto (bahasa Inggris paling banyak hasilnya).');
-  fs.mkdirSync(dir, { recursive: true });
-  const want = Math.max(1, Math.min(8, Number(count) || 4));
+const OK_LICENSE = new Set(['cc0', 'pdm', 'by', 'by-sa']);
+
+/** Openverse search (no key): photographs allowing commercial use + modification. → candidates */
+export async function searchOpenverse(query, { n = 12, orientation = null, fetchImpl = fetch } = {}) {
   const u = new URL(OPENVERSE);
   u.searchParams.set('q', String(query).slice(0, 200));
-  u.searchParams.set('page_size', String(Math.min(40, want * 5)));
+  u.searchParams.set('page_size', String(Math.min(40, Math.max(n * 2, 10))));
   u.searchParams.set('license_type', 'commercial,modification');
   u.searchParams.set('category', 'photograph');
   u.searchParams.set('mature', 'false');
   if (orientation === 'wide' || orientation === 'landscape') u.searchParams.set('aspect_ratio', 'wide');
   if (orientation === 'tall' || orientation === 'portrait') u.searchParams.set('aspect_ratio', 'tall');
   const res = await fetchImpl(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`Photos: Openverse ${res.status}`);
+  if (!res.ok) throw new Error(`Openverse ${res.status}`);
   const data = await res.json();
-  const credits = readCredits(dir);
+  return (data.results || [])
+    .filter((r) => (/\.(jpe?g|png|webp)(\?|$)/i.test(r.url || '') || /staticflickr|wikimedia/.test(r.url || '')) && !((r.width || 0) && r.width < 640))
+    .slice(0, n)
+    .map((r) => ({ key: 'ov-' + crypto.createHash('sha1').update(r.id || r.url).digest('hex').slice(0, 12), url: r.url, thumb: r.thumbnail || r.url, width: r.width || null, height: r.height || null, title: r.title || '', creator: r.creator || '', license: r.license || '', licenseUrl: r.license_url || '', source: r.foreign_landing_url || r.url, from: 'openverse' }));
+}
+
+/** Wikimedia Commons search (no key): files whose license is CC0 / public domain / CC BY / CC BY-SA. → candidates */
+export async function searchWikimedia(query, { n = 8, fetchImpl = fetch } = {}) {
+  const u = new URL('https://commons.wikimedia.org/w/api.php');
+  const q = { action: 'query', format: 'json', generator: 'search', gsrsearch: `${String(query).slice(0, 200)} filetype:bitmap`, gsrnamespace: '6', gsrlimit: String(Math.min(30, n * 3)), prop: 'imageinfo', iiprop: 'url|size|extmetadata|mime', iiurlwidth: '1600', origin: '*' };
+  for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
+  const res = await fetchImpl(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`Wikimedia ${res.status}`);
+  const data = await res.json();
+  const strip = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const out = [];
-  for (const r of data.results || []) {
-    if (out.length >= want) break;
-    if (!/\.(jpe?g|png|webp)(\?|$)/i.test(r.url || '') && !/staticflickr|wikimedia/.test(r.url || '')) continue;
-    if ((r.width || 0) && r.width < 640) continue;
-    const id = 'ov-' + crypto.createHash('sha1').update(r.id || r.url).digest('hex').slice(0, 12);
-    const ext = /\.png(\?|$)/i.test(r.url) ? 'png' : 'jpg';
-    const file = `${id}.${ext}`;
-    const fp = path.join(dir, file);
-    if (!fs.existsSync(fp)) {
-      try {
-        const img = await fetchImpl(r.url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(25000) });
-        if (!img.ok) continue;
-        const buf = Buffer.from(await img.arrayBuffer());
-        if (buf.length < 8000) continue;
-        fs.writeFileSync(fp, buf);
-      } catch {
-        continue;
-      }
-    }
-    const c = { file, title: r.title || '', creator: r.creator || '', license: r.license || '', licenseUrl: r.license_url || '', source: r.foreign_landing_url || r.url, query: String(query), width: r.width || null, height: r.height || null };
-    credits[file] = c;
-    out.push({ url: `/assets/${file}`, width: c.width, height: c.height, title: c.title, creator: c.creator, license: LICENSE_LABEL[c.license] || c.license, source: c.source, credit: creditLine(c) });
+  for (const p of Object.values(data.query?.pages || {})) {
+    const ii = p.imageinfo?.[0];
+    if (!ii || !/jpe?g|png/.test(ii.mime || '') || (ii.width || 0) < 900) continue;
+    const m = ii.extmetadata || {};
+    const short = String(m.LicenseShortName?.value || '').toLowerCase();
+    const license = /cc0/.test(short) ? 'cc0' : /public domain|pd/.test(short) ? 'pdm' : /by-sa/.test(short) ? 'by-sa' : /cc by(?!-nc|-nd)/.test(short) || /^cc-by-\d/.test(short) ? 'by' : null;
+    if (!license) continue;
+    const artist = strip(m.Artist?.value).slice(0, 80);
+    // CC BY / BY-SA need a named author for the credit line; skip files without one
+    if (!artist && (license === 'by' || license === 'by-sa')) continue;
+    out.push({ key: 'wm-' + crypto.createHash('sha1').update(String(p.pageid)).digest('hex').slice(0, 12), url: ii.thumburl || ii.url, thumb: ii.thumburl ? ii.thumburl.replace(/\/\d+px-/, '/400px-') : ii.url, width: ii.thumbwidth || ii.width, height: ii.thumbheight || ii.height, title: strip(m.ObjectName?.value || p.title?.replace(/^File:/, '').replace(/\.\w+$/, '')), creator: artist || 'Wikimedia Commons', license, licenseUrl: m.LicenseUrl?.value || '', source: ii.descriptionurl || '', from: 'wikimedia' });
+    if (out.length >= n) break;
   }
+  return out;
+}
+
+/** Download one candidate into dir (once) and record its credit. → photo result */
+export async function downloadCandidate(c, dir, { fetchImpl = fetch, query = '' } = {}) {
+  const ext = /\.png(\?|$)/i.test(c.url) ? 'png' : 'jpg';
+  const file = `${c.key}.${ext}`;
+  const fp = path.join(dir, file);
+  if (!fs.existsSync(fp)) {
+    const img = await fetchImpl(c.url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+    if (!img.ok) throw new Error(`unduh ${img.status}`);
+    const buf = Buffer.from(await img.arrayBuffer());
+    if (buf.length < 8000) throw new Error('berkas terlalu kecil');
+    fs.writeFileSync(fp, buf);
+  }
+  const credits = readCredits(dir);
+  const cr = { file, title: c.title, creator: c.creator, license: c.license, licenseUrl: c.licenseUrl, source: c.source, query: String(query), width: c.width, height: c.height, from: c.from || 'openverse' };
+  credits[file] = cr;
   writeCredits(dir, credits);
+  return { url: `/assets/${file}`, width: cr.width, height: cr.height, title: cr.title, creator: cr.creator, license: LICENSE_LABEL[cr.license] || cr.license, source: cr.source, credit: creditLine(cr) };
+}
+
+/**
+ * Search Openverse (and Wikimedia Commons as a fallback) for openly licensed photos and download them.
+ * @returns [{ url:'/assets/…', width, height, title, creator, license, source, credit }]
+ */
+export async function findPhotos(query, { count = 4, dir, orientation = null, fetchImpl = fetch, wikimedia = true } = {}) {
+  if (!String(query || '').trim()) throw new Error('Photos: tulis kata kunci foto (bahasa Inggris paling banyak hasilnya).');
+  fs.mkdirSync(dir, { recursive: true });
+  const want = Math.max(1, Math.min(8, Number(count) || 4));
+  let cands = await searchOpenverse(query, { n: want * 3, orientation, fetchImpl }).catch(() => []);
+  if (cands.length < want && wikimedia) cands = cands.concat(await searchWikimedia(query, { n: want * 2, fetchImpl }).catch(() => []));
+  const out = [];
+  for (const c of cands) {
+    if (out.length >= want) break;
+    try {
+      out.push(await downloadCandidate(c, dir, { fetchImpl, query }));
+    } catch {}
+  }
   if (!out.length) throw new Error(`Photos: tidak ada foto berlisensi terbuka untuk "${query}". Coba kata kunci lain (bahasa Inggris, konkret: "barista pouring coffee", "hands holding coffee cherries").`);
   return out;
+}
+
+/** Copy a photo's credit to a derived file (treated / cropped version). */
+export function inheritCredit(dir, fromFile, toFile, treatment) {
+  const credits = readCredits(dir);
+  if (!credits[fromFile]) return;
+  credits[toFile] = { ...credits[fromFile], file: toFile, derivedFrom: fromFile, treatment };
+  writeCredits(dir, credits);
 }
 
 /** Openverse photos used in a document (by /assets/ov-… url), with their credit lines. */
@@ -88,10 +134,19 @@ export function photosInDoc(doc, dir) {
   const credits = readCredits(dir);
   const used = new Set();
   JSON.stringify(doc, (k, v) => {
-    if (typeof v === 'string') for (const m of v.matchAll(/\/assets\/(ov-[a-f0-9]{12}\.(?:jpg|png))/g)) used.add(m[1]);
+    if (typeof v === 'string') for (const m of v.matchAll(/\/assets\/((?:ov|wm|tr)-[a-f0-9]{12}\.(?:jpg|png))/g)) used.add(m[1]);
     return v;
   });
-  return [...used].map((f) => ({ file: f, ...(credits[f] || {}) }));
+  // a treated version credits the original photo once
+  const seen = new Set();
+  return [...used]
+    .map((f) => ({ file: f, ...(credits[f] || {}) }))
+    .filter((c) => {
+      const k = c.derivedFrom || c.file;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
 }
 
 // ---------- backgrounds ----------

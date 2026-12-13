@@ -66,6 +66,22 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
   }));
   // owner's taste library: { kind, verdict: like|dislike, note, title, frameId | refId | asset }
   app.post('/api/design/taste', wrap(async (req) => ({ item: await engine.addTaste({ ...(req.body || {}), doc: store.doc }) })));
+  app.post('/api/design/taste/:id/scores', wrap(async (req) => {
+    const item = engine.taste.setScores(req.params.id, req.body?.scores || {});
+    engine.emit();
+    return { item };
+  }));
+  // judge one image (an asset or an export) with the visual judge; samples / legacy / cache for the stability test
+  app.post('/api/design/judge-image', wrap(async (req) => {
+    const b = req.body || {};
+    const name = path.basename(String(b.asset || ''));
+    const f = [engine.assetsDir, path.join(engine.assetsDir || '', '..', 'exports')].map((d) => d && path.join(d, name)).find((x) => x && fs.existsSync(x));
+    if (!name || !f) throw new Error('Gambar tidak ditemukan di projects/assets atau projects/exports');
+    const src = `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}`;
+    const t0 = Date.now();
+    const judge = await engine.judgeImage(src, { samples: Math.max(1, Math.min(7, Number(b.samples) || 3)), legacy: !!b.legacy, useCache: b.cache !== false });
+    return { judge, ms: Date.now() - t0 };
+  }));
   app.delete('/api/design/taste/:id', wrap(async (req) => engine.removeTaste(req.params.id) || {}));
   app.get('/api/design/taste-file/:file', (req, res) => {
     const f = engine.taste.imagePath(req.params.file);
