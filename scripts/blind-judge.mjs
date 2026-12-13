@@ -17,6 +17,9 @@ async function slices(file) {
 }
 const S = { A: await slices(A), B: await slices(B) };
 const CRIT = ['first_impression', 'attractiveness', 'imagery', 'color', 'section_variety', 'structure_completeness', 'copy_specificity', 'polish'];
+// KIND=app: two app screens (dashboard) instead of two landing pages; criteria for a real, usable product screen
+const APP = process.env.KIND === 'app';
+if (APP) CRIT.splice(0, CRIT.length, 'first_impression', 'attractiveness', 'visual_content', 'color', 'layout_density', 'data_realism', 'completeness_usability', 'polish');
 
 const out = { a: A, b: B, model, runs: [] };
 for (let i = 0; i < runs; i++) {
@@ -24,7 +27,7 @@ for (let i = 0; i < runs; i++) {
   const images = [...S[order[0]], ...S[order[1]]];
   const nx = S[order[0]].length;
   const prompt = [
-    'Two landing pages for the same product brief are shown as full-page screenshots, each cut into slices from top to bottom.',
+    APP ? 'Two APP SCREENS (the main screen after login) for the same product brief are shown as full screenshots, each cut into slices from top to bottom. Judge them as real, dense, usable product screens; marketing elements are a flaw.' : 'Two landing pages for the same product brief are shown as full-page screenshots, each cut into slices from top to bottom.',
     brief ? `Brief: ${brief}` : '',
     `Images 1–${nx} = design X. Images ${nx + 1}–${images.length} = design Y.`,
     'You are a senior product designer judging them blind. Score each 1–10 on: ' + CRIT.join(', ') + ', and an overall 1–10. Then say which you prefer and whether they are of comparable quality (within ~1 point overall).',

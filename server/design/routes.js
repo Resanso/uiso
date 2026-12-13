@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import { DesignEngine } from './engine.js';
 import * as D from '../../shared/doc.js';
 import { makeLlm } from './llm.js';
+import { brandSafeSpec } from './brand.js';
 
 export function mountDesignEngine(app, { session, store, projectsDir, broadcast, mutate, baseUrl, provider }) {
   const engine = new DesignEngine({ dir: path.join(projectsDir, '.design'), broadcast, log: (m) => console.log('  ' + m) });
@@ -56,8 +57,13 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
   app.post('/api/design/apply-tokens', wrap(async () => {
     const spec = engine.s.spec;
     if (!spec) throw new Error('Belum ada spesifikasi.');
-    await mutate('Design engine: terapkan token', (d) => D.setVariables(d, spec.variables));
-    return { count: Object.keys(spec.variables).length };
+    const safe = brandSafeSpec(spec, store.doc, store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable));
+    if (safe.spec !== spec) {
+      engine.s.spec = safe.spec;
+      engine.save();
+    }
+    await mutate('Design engine: terapkan token', (d) => D.setVariables(d, safe.spec.variables));
+    return { count: Object.keys(safe.spec.variables).length, inherited: safe.inherited, namespaced: safe.namespaced };
   }));
   app.post('/api/design/critique', wrap(async (req) => {
     const topId = req.body?.topId;

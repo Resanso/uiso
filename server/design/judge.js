@@ -13,6 +13,18 @@ import { parseJson } from './discover.js';
 
 export const TASTE_MIN = 80;
 export const SAMPLES = 3;
+/** A gate pass this close to TASTE_MIN is confirmed by a second, uncached judgment before it counts. */
+export const CONFIRM_MARGIN = 3;
+
+/** Narrow taste pass → needs confirmation; the gate holds only if the confirmation also passes. */
+export function needsConfirm(taste) {
+  return !!taste && !taste.heuristic && taste.pass && taste.score < TASTE_MIN + CONFIRM_MARGIN;
+}
+export function confirmTaste(first, second) {
+  if (!second || !Number.isFinite(second.score)) return first;
+  const score = Math.min(first.score, second.score);
+  return { ...first, score, pass: score >= TASTE_MIN, confirm: { first: first.score, second: second.score } };
+}
 
 /** Rubric: weight (sums to 1) and what a 3 / 5 / 7 / 9 look like. */
 export const CRITERIA = [
@@ -26,6 +38,24 @@ export const CRITERIA = [
   { key: 'polish', w: 0.1, label: 'Polish', bands: { 3: 'broken, clipped or misaligned', 5: 'minor misalignments, tiny text in places', 7: 'clean and consistent', 9: 'meticulous detail everywhere' } },
 ];
 const KEYS = CRITERIA.map((c) => c.key);
+
+/**
+ * App screens (dashboard / app) are judged on the same keys and weights, but the bands describe a real,
+ * dense, usable product screen instead of a selling page (no hero, pricing or FAQ expected).
+ */
+const APP_BANDS = {
+  first_impression: { label: 'Kesan pertama layar', bands: { 3: 'a generic admin template, nothing stands out', 5: 'tidy but forgettable panels of equal weight', 7: 'one clear focal module and a recognisable brand world', 9: 'at a glance you see what matters now; a composed, branded screen you remember' } },
+  imagery: { label: 'Konten visual', bands: { 3: 'grey boxes, empty thumbnails, placeholder avatars', 5: 'some real content but flat or inconsistent', 7: 'real thumbnails, avatars, charts and status visuals, mostly consistent', 9: 'thumbnails show finished work, data visuals are crafted, everything shares one art direction' } },
+  section_variety: { label: 'Struktur & kepadatan', bands: { 3: 'every module the same card', 5: 'a grid of similar cards with some tables', 7: 'module shapes follow their content (table, list, progress, chart), clear zones', 9: 'a deliberate layout: primary work area, secondary rails, density tuned per module' } },
+  show_dont_tell: { label: 'Data nyata & status', bands: { 3: 'lorem ipsum or vague labels', 5: 'plausible data, few states', 7: 'specific, consistent data with live states (running, done, failed) and numbers', 9: 'one coherent dataset across modules; states, progress and scores you could act on' } },
+  completeness: { label: 'Kelengkapan layar', bands: { 3: 'only a few of the requested modules', 5: 'requested modules present but no navigation or actions', 7: 'all requested modules, navigation, primary actions', 9: 'complete and usable: navigation, search, actions per item, empty/limit states, nothing marketing-like' } },
+};
+const isApp = (surface) => !!surface && surface !== 'landing';
+/** Rubric for a surface: landing = CRITERIA; app/dashboard = same keys and weights, app bands. */
+export function criteriaFor(surface) {
+  if (!isApp(surface)) return CRITERIA;
+  return CRITERIA.map((c) => (APP_BANDS[c.key] ? { ...c, ...APP_BANDS[c.key] } : c));
+}
 // reference scores for anchors without calibration data (liked / disliked)
 const DEFAULT_ANCHOR = { like: 8.5, dislike: 4.5 };
 
@@ -37,19 +67,24 @@ export function anchorScores(item) {
 
 export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [], keys = null }) {
   const moves = spec?.signature?.moves || [];
-  const crit = keys ? CRITERIA.filter((c) => keys.includes(c.key)) : CRITERIA;
+  const app = isApp(spec?.surface);
+  const all = criteriaFor(spec?.surface);
+  const crit = keys ? all.filter((c) => keys.includes(c.key)) : all;
   const rubric = crit.map((c) => `- ${c.key}: ${Object.entries(c.bands).map(([n, t]) => `${n} = ${t}`).join('; ')}`).join('\n');
-  const anch = anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} anchor "${a.title}" (${a.imageNote}), owner's note: ${a.note}. Its FIXED reference scores: ${KEYS.map((k) => `${k} ${a.scores?.[k] ?? '?'}`).join(', ')}.`);
+  const anch = anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} anchor "${a.title}" (${a.imageNote}), owner's note: ${a.note}.${app ? '' : ` Its FIXED reference scores: ${KEYS.map((k) => `${k} ${a.scores?.[k] ?? '?'}`).join(', ')}.`}`);
   return [
-    'You are a senior product/brand designer judging a landing page or app screen produced by a design tool. Score it with the rubric below. Be consistent: the same design must always get the same scores.',
+    app
+      ? `You are a senior product designer judging an APP SCREEN (${spec.surface}) produced by a design tool: a real, dense, usable product screen, not a marketing page. Score it with the rubric below. Be consistent: the same design must always get the same scores. Marketing elements (hero claims, pricing, FAQ, sales CTAs) are a flaw here.`
+      : 'You are a senior product/brand designer judging a landing page or app screen produced by a design tool. Score it with the rubric below. Be consistent: the same design must always get the same scores.',
     brief ? `BRIEF: ${brief}` : '',
     `IMAGES: ${resultNote}${refs.length ? ' Then the researched references: ' + refs.map((r) => `${r.name} (${r.imageNote})`).join('; ') + '.' : ''}`,
-    anch.length ? 'CALIBRATION ANCHORS (judge the design RELATIVE to these fixed points; a criterion equal to the liked anchor gets its score, equal to the disliked anchor gets that score, in between interpolate, better than the liked anchor may go above it):\n' + anch.join('\n') : '',
+    anch.length && !app ? 'CALIBRATION ANCHORS (judge the design RELATIVE to these fixed points; a criterion equal to the liked anchor gets its score, equal to the disliked anchor gets that score, in between interpolate, better than the liked anchor may go above it):\n' + anch.join('\n') : '',
+    anch.length && app ? "BRAND/TASTE ANCHORS (the owner's examples are marketing pages of the same product; use them ONLY for brand world, colour and quality bar, not as score points; score the app screen on the app rubric against the researched app references):\n" + anch.join('\n') : '',
     `RUBRIC (integer 1–10 per criterion; the descriptions fix what 3/5/7/9 mean):\n${rubric}`,
     moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}` : '',
     taste || '',
     'For each criterion first compare with the anchors, then give the integer. Then list concrete fixes for the weakest criteria.',
-    keys ? 'PARTIAL DESIGN: this is one DIRECTION for the first screen only (hero + the section after it), not a whole page. Judge only the criteria listed; compare the first screens of the anchors.' : '',
+    keys ? (app ? 'PARTIAL DESIGN: this is one DIRECTION for the screen (its main layout above the fold), not the finished screen. Judge only the criteria listed.' : 'PARTIAL DESIGN: this is one DIRECTION for the first screen only (hero + the section after it), not a whole page. Judge only the criteria listed; compare the first screens of the anchors.') : '',
     `Reply with JSON only: {"criteria":{${crit.map((c) => `"${c.key}":n`).join(',')}},"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, PickPhotos/Treat/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references and the liked anchor"}`,
   ]
     .filter(Boolean)

@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest';
+import { brandSafeSpec, usedTokens } from '../../server/design/brand.js';
+import { judgePrompt, criteriaFor, CRITERIA, needsConfirm, confirmTaste, TASTE_MIN } from '../../server/design/judge.js';
+import { planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES } from '../../server/design/explore.js';
+
+// a project that already has a landing using the shared tokens
+const landing = { id: 'L', type: 'frame', name: 'uiso — Landing', children: [
+  { id: 'h', type: 'text', fontSize: '$size.h1', fill: '$color.text', fontFamily: '$font.heading' },
+  { id: 'b', type: 'frame', fill: '$color.void', children: [{ id: 't', type: 'text', fontSize: '$size.body', fill: '$color.role-1' }] },
+] };
+const doc = { variables: {
+  'size.h1': { type: 'number', value: 56 }, 'size.body': { type: 'number', value: 15 },
+  'color.text': { type: 'color', value: '#0b0b0f' }, 'color.void': { type: 'color', value: '#05060a' }, 'color.role-1': { type: 'color', value: '#22c55e' },
+  'font.heading': { type: 'string', value: 'Inter Display' },
+}, children: [landing] };
+const dashSpec = {
+  surface: 'dashboard',
+  markdown: '- Skala tipe (HANYA ukuran ini): h1 24 · body 14. Variabel $size.<role>.\n- Warna (variabel $color.*): text #111111',
+  fonts: { heading: 'Geist', body: 'Geist' },
+  type: { sizes: [24, 14], scale: [{ role: 'h1', size: 24 }, { role: 'body', size: 14 }] },
+  variables: {
+    'size.h1': { type: 'number', value: 24 }, 'size.body': { type: 'number', value: 14 },
+    'color.text': { type: 'color', value: '#111111' }, 'color.bg': { type: 'color', value: '#ffffff' },
+    'font.heading': { type: 'string', value: 'Geist' }, 'space.1': { type: 'number', value: 4 },
+  },
+};
+
+describe('brand-safe tokens for a second screen in the same project', () => {
+  it('finds the tokens the existing screens use', () => {
+    expect([...usedTokens([landing])].sort()).toEqual(['color.role-1', 'color.text', 'color.void', 'font.heading', 'size.body', 'size.h1']);
+  });
+  it('inherits brand colours/fonts, namespaces the conflicting scale, never re-values the landing tokens', () => {
+    const { spec, inherited, namespaced } = brandSafeSpec(dashSpec, doc, [landing]);
+    expect(inherited.sort()).toEqual(['color.text', 'font.heading']);
+    expect(namespaced).toEqual(['size']);
+    // applying the new spec leaves every token the landing uses at its old value
+    for (const k of usedTokens([landing])) if (spec.variables[k]) expect(spec.variables[k]).toEqual(doc.variables[k]);
+    expect(spec.variables['app.size.h1'].value).toBe(24);
+    expect(spec.variables['size.h1']).toBeUndefined();
+    expect(spec.variables['color.bg'].value).toBe('#ffffff'); // unused by the landing: the new spec's own value
+    expect(spec.variables['space.1'].value).toBe(4); // no conflict: no namespace
+    expect(spec.fonts.heading).toBe('Inter Display');
+    expect(spec.markdown).toContain('$app.size.<role>');
+    expect(spec.markdown).toMatch(/TOKEN PROYEK/);
+    expect(spec.markdown).toMatch(/\$color\.void #05060a/); // landing brand colours offered for consistency
+  });
+  it('is a no-op on an empty project and idempotent once applied', () => {
+    expect(brandSafeSpec(dashSpec, { variables: {} }, []).spec).toBe(dashSpec);
+    const once = brandSafeSpec(dashSpec, doc, [landing]).spec;
+    const doc2 = { variables: { ...doc.variables, ...once.variables } };
+    expect(brandSafeSpec(once, doc2, [landing]).spec).toBe(once);
+  });
+  it('type escalation also raises namespaced size tokens', () => {
+    const once = brandSafeSpec(dashSpec, doc, [landing]).spec;
+    const n = escalateTypeScale({ ...once, type: { ...once.type, scale: [{ role: 'display', size: 32 }, { role: 'h1', size: 24 }] } });
+    expect(n.variables['app.size.h1'].value).toBe(APP_TYPE.h1);
+  });
+});
+
+describe('app screens are judged and explored as apps, not landing pages', () => {
+  it('same keys and weights, app bands', () => {
+    const app = criteriaFor('dashboard');
+    expect(app.map((c) => [c.key, c.w])).toEqual(CRITERIA.map((c) => [c.key, c.w]));
+    expect(app.find((c) => c.key === 'completeness').bands[9]).toMatch(/navigation/);
+    expect(criteriaFor('landing')).toBe(CRITERIA);
+  });
+  it('judge prompt: app rubric, landing anchors only as brand reference (no fixed scores)', () => {
+    const anchors = [{ verdict: 'like', title: 'uiso landing', imageNote: 'images 5–7', note: 'n', scores: { first_impression: 9 } }];
+    const p = judgePrompt({ brief: 'Dashboard', spec: { surface: 'dashboard' }, anchors, resultNote: 'images 1–4' });
+    expect(p).toMatch(/APP SCREEN/);
+    expect(p).toMatch(/BRAND\/TASTE ANCHORS/);
+    expect(p).not.toMatch(/FIXED reference scores/);
+    expect(p).not.toMatch(/complete selling page/);
+    const l = judgePrompt({ brief: 'Landing', spec: { surface: 'landing' }, anchors, resultNote: 'images 1–4' });
+    expect(l).toMatch(/FIXED reference scores/);
+  });
+  it('three app layout strategies, app direction/continuation/escalation texts without marketing parts', () => {
+    expect(planPrompt({ brief: 'b', surface: 'dashboard' })).toMatch(/APP SCREEN/);
+    const d = normalizeDirections({ directions: [{ name: 'Pusat' }] }, 'dashboard');
+    expect(d.map((x) => x.key)).toEqual(APP_STRATEGIES.map((s) => s.key));
+    expect(directionText(d[0], 0, { first: true, surface: 'dashboard' })).toMatch(/tinggi 1000/);
+    expect(directionText(d[0], 0, { first: true, surface: 'dashboard' })).toMatch(/tanpa hero, harga, FAQ/);
+    const c = continueText({ frameName: 'Arah A — Pusat', score: 80, pageName: 'uiso — Dashboard (Pusat)' }, '', 'dashboard');
+    expect(c).toMatch(/layar aplikasi final/);
+    expect(c).not.toMatch(/tabel jejak riset/);
+    expect(escalationText('first_impression', null, [70, 71], 'dashboard')).toMatch(/FOKUS LAYAR/);
+  });
+  it('winner name follows the surface', () => {
+    expect(pageNameFor('Dashboard aplikasi uiso (layar utama setelah login)', 'dashboard', 'Pusat Status')).toBe('uiso — Dashboard (Pusat Status)');
+    expect(pageNameFor('Landing page untuk uiso, alat desain', 'landing', 'Kanvas')).toBe('uiso — Landing (Kanvas)');
+  });
+});
+
+describe('app type scale: no marketing sizes on an app screen', () => {
+  const app = { surface: 'dashboard', markdown: 'x', type: { sizes: [32, 24, 14], display: 32, scale: [{ role: 'display', size: 32 }, { role: 'h1', size: 24 }, { role: 'body', size: 14 }] }, variables: { 'app.size.display': { value: 32 }, 'app.size.h1': { value: 24 } } };
+  it('typography escalation on an app raises to the app targets, not 96/56', () => {
+    const n = escalateTypeScale(app);
+    expect(n.type.scale.find((x) => x.role === 'display').size).toBe(APP_TYPE.display);
+    expect(n.variables['app.size.h1'].value).toBe(APP_TYPE.h1);
+  });
+  it('an app spec escalated to landing sizes is clamped back; tokens follow', () => {
+    const bad = { ...escalateTypeScale(app, { display: 96, h1: 56 }), surface: 'dashboard' };
+    const c = capAppScale(bad);
+    expect(c.type.scale.find((x) => x.role === 'h1').size).toBe(APP_TYPE.h1);
+    expect(c.variables['app.size.display'].value).toBe(APP_TYPE.display);
+    expect(c.type.sizes).not.toContain(96);
+    expect(c.markdown).not.toMatch(/SKALA TIPE DINAIKKAN/);
+    expect(capAppScale(c)).toBeNull();
+    expect(capAppScale({ ...bad, surface: 'landing' })).toBeNull();
+  });
+  it('a continued app screen does not adopt marketing headings', () => {
+    const frame = { type: 'frame', children: [{ type: 'text', fontSize: 56 }] };
+    expect(adoptPageScale(app, { variables: {} }, frame)).toBeNull();
+  });
+});
+
+describe('narrow taste passes are confirmed before the gate holds', () => {
+  it('only a narrow, non-heuristic pass needs confirmation', () => {
+    expect(needsConfirm({ score: 80, pass: true })).toBe(true);
+    expect(needsConfirm({ score: 85, pass: true })).toBe(false);
+    expect(needsConfirm({ score: 79, pass: false })).toBe(false);
+    expect(needsConfirm({ score: 80, pass: true, heuristic: true })).toBe(false);
+  });
+  it('the lower of the two judgments decides', () => {
+    const c = confirmTaste({ score: 80, pass: true, criteria: {} }, { score: 79 });
+    expect(c.pass).toBe(false);
+    expect(c.score).toBe(79);
+    expect(c.confirm).toEqual({ first: 80, second: 79 });
+    expect(confirmTaste({ score: 81, pass: true }, { score: 82 }).pass).toBe(true);
+    expect(confirmTaste({ score: 80, pass: true }, null).score).toBe(80);
+    expect(TASTE_MIN).toBe(80);
+  });
+});

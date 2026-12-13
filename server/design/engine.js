@@ -14,7 +14,7 @@ import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
 import { TasteLibrary } from './taste.js';
 import { screenshot } from '../layout.js';
-import { judgePrompt, legacyJudgePrompt, parseJudge, heuristicJudge, runJudge, anchorScores, SAMPLES as JUDGE_SAMPLES } from './judge.js';
+import { judgePrompt, legacyJudgePrompt, parseJudge, heuristicJudge, runJudge, anchorScores, needsConfirm, confirmTaste, SAMPLES as JUDGE_SAMPLES } from './judge.js';
 /** Full-page judge coverage: long landing pages (FAQ, closing CTA, footer) must reach the judge. */
 export const JUDGE_MAX_PX = 20000;
 export const JUDGE_MAX_SLICES = 9;
@@ -461,6 +461,11 @@ export class DesignEngine {
     report.rulePass = report.pass;
     if (judge) {
       report.taste = await this.judge(doc, top, report).catch((e) => ({ ...heuristicJudge(report), error: e.message }));
+      // the server gate: a narrow pass must hold on a second, independent (uncached) judgment
+      if (source === 'server' && report.rulePass && needsConfirm(report.taste)) {
+        const again = await this.judge(doc, top, report, { useCache: false }).catch(() => null);
+        report.taste = confirmTaste(report.taste, again);
+      }
       report.pass = report.rulePass && report.taste.pass;
     }
     const prev = this.s.critiques[top.id];
@@ -474,10 +479,10 @@ export class DesignEngine {
   }
 
   /** Visual judge: the rendered screen (slices) next to the references and the owner's taste anchors. */
-  async judge(doc, top, report) {
+  async judge(doc, top, report, { useCache = true } = {}) {
     if (!this.llm) return heuristicJudge(report);
     const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: JUDGE_MAX_PX });
-    return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`);
+    return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`, { useCache });
   }
 
   /**
@@ -524,14 +529,15 @@ export class DesignEngine {
   // ---------- divergent exploration ----------
   /** Three bold directions for the first screen (planner model); fixed strategies when no model. */
   async planDirections(brief) {
-    if (!this.llm) return fallbackDirections();
+    const surface = this.s.spec?.surface || 'landing';
+    if (!this.llm) return fallbackDirections(surface);
     const spec = this.s.spec;
     const specText = spec ? `${spec.type?.scale?.map((x) => `${x.role} ${x.size}`).join(', ') || ''}; fonts ${spec.fonts?.heading}/${spec.fonts?.body}; colour roles: ${(spec.color?.roles || []).map((r) => `${r.hex} ${r.job}`).join('; ')}` : '';
     try {
-      const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief) }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
-      return normalizeDirections(parseJson(r.text));
+      const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief), surface }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
+      return normalizeDirections(parseJson(r.text), surface);
     } catch {
-      return fallbackDirections();
+      return fallbackDirections(surface);
     }
   }
 

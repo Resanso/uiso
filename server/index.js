@@ -17,7 +17,8 @@ import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
 import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
-import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, continueFrameText } from './design/explore.js';
+import { brandSafeSpec } from './design/brand.js';
+import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, pageNameFor } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -285,6 +286,20 @@ app.post('/api/chat', async (req, res) => {
           emit({ type: 'status', text: `Skala tipe ${cont.name} diadopsi ke spesifikasi (display ${adopted.type.scale.find((x) => x.role === 'display').size}, h1 ${adopted.type.scale.find((x) => x.role === 'h1').size}): pilihan berani dipertahankan.` });
         }
       }
+      const capped = capAppScale(de.s.spec);
+      if (capped) {
+        de.s.spec = capped;
+        de.save();
+        emit({ type: 'status', text: `Skala tipe aplikasi dibatasi (display ${capped.type.scale.find((x) => x.role === 'display')?.size}, h1 ${capped.type.scale.find((x) => x.role === 'h1')?.size}): layar aplikasi tidak memakai ukuran pemasaran.` });
+      }
+      // a project with existing screens: the new spec inherits the brand and never re-values their tokens
+      const existing = store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable);
+      const safe = brandSafeSpec(de.s.spec, store.doc, existing);
+      if (safe.spec !== de.s.spec) {
+        de.s.spec = safe.spec;
+        de.save();
+        emit({ type: 'status', text: `Token proyek dijaga: ${safe.inherited.length} token warna/font mengikuti brand proyek${safe.namespaced.length ? `; skala layar baru memakai $${safe.prefix}.${safe.namespaced.join('/$' + safe.prefix + '.')}.*` : ''} (${existing.length} layar lama tetap utuh).` });
+      }
       eng = await de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
       await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');
       engineText = eng.system;
@@ -372,7 +387,7 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
     emit({ type: 'directions', items: items.map(({ letter, name, strategy, status, score, criteria, thumb, frameId, verdict, spread }) => ({ letter, name, strategy, status, score, criteria, thumb, frameId, verdict, spread })), winner: state.winner });
     de.setDirections(state);
   };
-  emit({ type: 'status', text: `Tiga arah layar pertama: ${items.map((d) => `${d.letter} ${d.name} (${d.strategy})`).join(' · ')}` });
+  emit({ type: 'status', text: `Tiga arah ${de.s.spec?.surface && de.s.spec.surface !== 'landing' ? 'layout layar aplikasi' : 'layar pertama'}: ${items.map((d) => `${d.letter} ${d.name} (${d.strategy})`).join(' · ')}` });
   publish();
   const used = new Set();
   for (let i = 0; i < items.length; i++) {
@@ -380,7 +395,7 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
     const d = items[i];
     d.status = 'dibangun';
     publish();
-    const msg = directionText(d, i, { first: i === 0 });
+    const msg = directionText(d, i, { first: i === 0, surface: de.s.spec?.surface });
     await runProvider(i === 0 ? [...content, { type: 'text', text: msg }] : [{ type: 'text', text: msg }], msg);
     const fresh = store.doc.children.filter((t) => t.type === 'frame' && !before.has(t.id) && !used.has(t.id));
     const f = fresh.find((t) => t.name === d.frameName) || fresh.find((t) => String(t.name || '').startsWith(`Arah ${d.letter}`)) || fresh[fresh.length - 1];
@@ -408,15 +423,15 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
     return runProvider([{ type: 'text', text: 'Lanjutkan: bangun halaman penuh dari brief di frame baru.' }], 'lanjut');
   }
   const winner = done.slice().sort((a, b) => b.score - a.score)[0];
-  const product = (String(text).match(/untuk\s+([\p{L}\d.-]+)/u) || [])[1] || 'Halaman';
-  winner.pageName = `${product} — Landing (${winner.name})`;
+  const surface = de.s.spec?.surface || 'landing';
+  winner.pageName = pageNameFor(text, surface, winner.name);
   state.winner = winner.letter;
   // the other directions stay on the canvas as exploration notes; the critique loop skips them
   for (const d of items) if (d !== winner && d.frameId) (session.showcaseSources ||= new Set()).add(d.frameId);
   publish();
   const scores = done.map((d) => `${d.letter} ${d.score}`).join(', ');
   emit({ type: 'status', text: `Pemenang: Arah ${winner.letter} (${winner.name}), skor selera ${winner.score}; semua arah: ${scores}.` });
-  const msg = continueText(winner, `skor semua arah: ${scores}`);
+  const msg = continueText(winner, `skor semua arah: ${scores}`, surface);
   await runProvider([{ type: 'text', text: msg }], msg);
 }
 
@@ -439,7 +454,7 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
     for (const r of reports) if (r.taste && !r.taste.heuristic) (tasteHist[r.topId] ||= []).push(r.taste.score);
     run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, taste: r.taste?.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
     const failing = reports.filter((r) => !r.pass);
-    emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.taste ? ` · selera ${r.taste.score}` : ''}${r.pass ? ' ✓' : ''}`).join(' · ')}` });
+    emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.taste ? ` · selera ${r.taste.score}${r.taste.confirm ? ` (dikonfirmasi ${r.taste.confirm.first}/${r.taste.confirm.second})` : ''}` : ''}${r.pass ? ' ✓' : ''}`).join(' · ')}` });
     if (!failing.length) break;
     if (round === rounds) {
       emit({ type: 'status', text: `Batas ${rounds} putaran tercapai; sisa masalah tercatat di tab Design engine.` });
@@ -465,7 +480,7 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
             emit({ type: 'status', text: `Eskalasi tipografi: skala spesifikasi dinaikkan (display ${next.type.scale.find((x) => x.role === 'display').size}, h1 ${next.type.scale.find((x) => x.role === 'h1').size}) agar aturan dan juri sepakat.` });
           }
         }
-        escalations.push(escalationText(weak, r.taste, hist));
+        escalations.push(escalationText(weak, r.taste, hist, de.s.spec?.surface));
         run.escalations = [...(run.escalations || []), { round, id: r.topId, weakness: weak, hist: hist.slice() }];
         emit({ type: 'status', text: `Eskalasi ${r.name}: skor selera macet (${hist.join(' → ')}); kelemahan terbesar ${weak}, putaran berikut wajib perubahan struktural.` });
       }

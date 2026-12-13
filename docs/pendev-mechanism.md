@@ -237,3 +237,72 @@ Polish masih satu-satunya kriteria di mana pen.dev sedikit unggul. Juri selera j
 
 ![Layar pertama v4 / v4-final / pen.dev](screenshots/v4-final/layar-pertama-v4-v4final-pendev.jpg)
 ![Halaman penuh v4 / v4-final / pen.dev](screenshots/v4-final/halaman-penuh-v4-v4final-pendev.jpg)
+
+## 10. Dashboard uiso di proyek yang sama (riset layar aplikasi, kanvas kosong, 3 arah)
+
+Brief (persis): "Dashboard aplikasi uiso (layar utama setelah login, desktop 1440): daftar proyek desain pengguna dengan thumbnail, run riset dan generate yang sedang berjalan beserta tahap dan skornya, kuota generasi bulan ini, referensi yang sering dipakai, dan aktivitas terbaru tim. Pengguna: developer dan founder. Teks bahasa Indonesia."
+
+**Perbaikan mesin yang ditemukan lewat uji ini (semua dengan tes):**
+- **Token proyek dijaga** (`server/design/brand.js`). Spesifikasi baru untuk layar kedua sebelumnya akan menimpa token yang dipakai landing, misalnya `size.h1` 56 → 24 dan `color.text`, sehingga landing ikut berubah. Sekarang:
+  - Warna dan font mengikuti brand proyek.
+  - Skala yang bentrok (ukuran, spasi, radius) dipindah ke prefiks `$app.*`.
+  - Token brand landing lain (dunia gelap, aksen) ditawarkan ke layar baru.
+  - Landing v4-final terverifikasi identik piksel demi piksel setelah semua run dashboard.
+- **Layar aplikasi dinilai sebagai aplikasi.** Kunci dan bobot rubrik sama, tetapi deskripsi pita nilainya untuk layar yang padat dan bisa dipakai (modul fokus, konten visual, struktur & kepadatan, data nyata & status, kelengkapan layar). Anchor landing hanya dipakai sebagai acuan brand, tanpa skor tetap. Elemen pemasaran dihitung sebagai cacat.
+- **3 arah untuk aplikasi:** pusat status, ruang kerja padat data, dan galeri visual. Ukuran arah 1440×1000, tanpa hero, harga, atau FAQ. Lanjutan dan eskalasi juga versi aplikasi. Nama pemenang menjadi "uiso — Dashboard (…)".
+- **Eskalasi tipografi untuk aplikasi** sebelumnya menaikkan skala ke ukuran landing (display 96, h1 56); itu terjadi di run pertama. Sekarang targetnya 40/28 dan dibatasi maksimal 48/32. Spesifikasi yang terlanjur besar dipangkas kembali, dan token mengikutinya.
+- **Lulus tipis harus dikonfirmasi.** Skor selera < 83 di gerbang server dinilai ulang tanpa cache, dan yang lebih rendah yang menentukan. Di run ketiga, skor 80 turun ke 79 setelah dikonfirmasi; putaran berikutnya 80/80 baru dianggap lulus.
+- `scripts/blind-judge.mjs` sekarang punya mode `KIND=app` dengan kriteria aplikasi.
+
+**Riset (jalur layar aplikasi):** kategori AI design tool · dashboard. Ada 3 kandidat, semuanya UI aplikasi nyata, tidak ada halaman pemasaran:
+
+| Kandidat | Sumber | Peran |
+|---|---|---|
+| Recraft | galeri layar saasui.design | layout & ritme, detail komponen |
+| Figma | pusat bantuan, tab Activity | tipografi |
+| Roboflow | dokumentasi, kalkulator kredit | tidak dipilih |
+
+**Tiga arah:**
+
+| Arah | Strategi | Selera | Catatan juri |
+|---|---|---|---|
+| A · Pusat Komando Run | pusat status | 57 | template admin monokrom, thumbnail mungil |
+| B · Meja Kerja Padat | ruang kerja padat data | 52 | tabel putih-abu datar, tanpa dunia warna brand |
+| **C · Galeri Hasil Karya** | galeri visual | **76 (menang)** | proyek unggulan besar dengan thumbnail nyata |
+
+![Tiga arah](screenshots/dashboard-uiso/tiga-arah.jpg)
+
+**Putaran (gerbang server; Claude juga memanggil Critique sendiri di antaranya):**
+
+| Run | Putaran | Aturan | Selera | Catatan |
+|---|---|---|---|---|
+| 1 (kanvas kosong + 3 arah) | 1 | 90 | 76 | |
+| | 2 | 90 | 78 | eskalasi warna |
+| | 3 | 85 | 78 | eskalasi imagery |
+| | 4 | 85 | 79 | eskalasi tipografi, waktu itu ke 96/56 (bug, kini diperbaiki) |
+| | 5 | 85 | 79 | |
+| | 6 | 85 | 79 | batas putaran |
+| 2 (lanjutkan layar, skala aplikasi 40/28) | 1 | 90 | 80 | lulus tunggal; ukur stabil 79/79/79 |
+| 3 (lanjutkan layar + konfirmasi) | 1 | 95 | 79 | 80 → konfirmasi 79, tidak lulus |
+| | 2 | 95 | 80 | konfirmasi 80/80, lulus |
+
+**Skor stabil akhir** (3 × median 3 sampel): **80 / 80 / 79**. Dua dari tiga pengukuran mencapai 80, jadi hasilnya tepat di garis gerbang, belum aman. Tipografi dan polish masih 7. Ada celah kosong di bawah galeri proyek, dan run berjalan berada di bawah lipatan.
+
+**Juri buta vs dashboard pen.dev** (5 run, tanpa label, kriteria aplikasi): Mini Pen **8,2 vs 7,8**, dipilih **5/5**.
+
+| Kriteria | Mini Pen | pen.dev |
+|---|---|---|
+| Kesan pertama | 8,0 | 8,0 |
+| Daya tarik | 7,8 | **8,0** |
+| Konten visual | **9,0** | 7,2 |
+| Warna | 7,2 | **8,0** |
+| Layout & kepadatan | **9,0** | 7,4 |
+| Data nyata | **9,0** | 8,0 |
+| Kelengkapan & kegunaan | **9,0** | 7,6 |
+| Polish | 8,0 | 8,0 |
+
+Juri memilih Mini Pen karena cakupan brief: tabel run lengkap (tahap, progres, skor, pemilik, estimasi, aksi), status gagal dengan coba lagi, analitik kuota per anggota, dan thumbnail nyata. pen.dev lebih tenang dan hierarkinya lebih kuat, dengan warna lebih hangat dan momen "pilih arah A/B" yang bagus.
+
+![Mini Pen run 1 / final / pen.dev](screenshots/dashboard-uiso/dashboard-r1-final-pendev.jpg)
+![Layar atas](screenshots/dashboard-uiso/layar-atas-minipen-pendev.jpg)
+![Brand landing vs dashboard](screenshots/dashboard-uiso/brand-landing-dashboard.jpg)

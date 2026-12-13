@@ -12,7 +12,29 @@ export const STRATEGIES = [
   { key: 'type', label: 'tipografi + bidang warna', hint: 'bold typographic / colour-field: oversized display type and saturated colour blocks as the composition, with one sharp product fragment or proof as the focal point; colour roles do the work.' },
 ];
 
-export function planPrompt({ brief, specText = '', moves = [], taste = '' }) {
+/** App/dashboard screens: three different LAYOUT strategies for one real, dense, usable screen. */
+export const APP_STRATEGIES = [
+  { key: 'focus', label: 'pusat status', hint: 'status-led command centre: one large focal module (what is happening now: running jobs with stage, progress and score) dominates the work area in the brand world (dark ground, glow, accent), secondary modules in tight rails around it.' },
+  { key: 'table', label: 'ruang kerja padat data', hint: 'data-dense workspace: sidebar navigation, the main list/table of items with thumbnails, columns, filters and row actions fills the work area, a right rail carries quota and activity; light or neutral ground with the brand accent for state.' },
+  { key: 'gallery', label: 'galeri visual', hint: 'visual board: the items as a large thumbnail gallery that shows the finished work, status and scores overlaid on the cards, compact header metrics and a slim activity strip; imagery carries the screen.' },
+];
+export const isAppSurface = (surface) => !!surface && surface !== 'landing';
+export const strategiesFor = (surface) => (isAppSurface(surface) ? APP_STRATEGIES : STRATEGIES);
+
+export function planPrompt({ brief, specText = '', moves = [], taste = '', surface = 'landing' }) {
+  if (isAppSurface(surface))
+    return [
+      'You are the design lead of a top product-design studio. Propose THREE clearly different, bold layouts for this APP SCREEN (desktop, the full screen above the fold). It must read as a real, dense, usable product screen, never a marketing page: navigation, real data, states, actions.',
+      `BRIEF: ${brief}`,
+      specText ? `SPEC SUMMARY (tokens and references the screen inherits):\n${specText}` : '',
+      moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
+      taste || '',
+      `One direction per strategy, in this order:\n${APP_STRATEGIES.map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
+      'Each must have one clear focal module, a confident colour world consistent with the product brand, and realistic, specific data. Give each its own layout grid, density and imagery strategy.',
+      'Reply JSON only: {"directions":[{"name":"2-4 words","composition":"layout grid and zones","colorWorld":"roles: ground, text, action, state colours with hex","imagery":"thumbnails/avatars/charts and where they come from (Showcase / PickPhotos / composed)","hero":"the focal module in one sentence","next":"the other modules and where they sit","risk":"what makes it bold"}]}',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   return [
     'You are the creative director of a top product-design studio. Propose THREE clearly different, bold directions for the FIRST SCREEN (hero + the section right after it) of this page. Not safe, not generic: each must be a direction a strong studio would pitch.',
     `BRIEF: ${brief}`,
@@ -27,14 +49,14 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '' }) {
     .join('\n\n');
 }
 
-export function fallbackDirections() {
-  return STRATEGIES.map((s) => ({ key: s.key, strategy: s.label, name: s.label, composition: s.hint, colorWorld: '', imagery: '', hero: '', next: '', risk: '' }));
+export function fallbackDirections(surface = 'landing') {
+  return strategiesFor(surface).map((s) => ({ key: s.key, strategy: s.label, name: s.label, composition: s.hint, colorWorld: '', imagery: '', hero: '', next: '', risk: '' }));
 }
 
-export function normalizeDirections(j) {
+export function normalizeDirections(j, surface = 'landing') {
   const list = Array.isArray(j?.directions) ? j.directions : [];
-  const fb = fallbackDirections();
-  return STRATEGIES.map((s, i) => {
+  const fb = fallbackDirections(surface);
+  return strategiesFor(surface).map((s, i) => {
     const d = list[i] || {};
     const str = (v, n = 400) => String(v ?? '').trim().slice(0, n);
     return { key: s.key, strategy: s.label, name: str(d.name, 40) || fb[i].name, composition: str(d.composition) || s.hint, colorWorld: str(d.colorWorld), imagery: str(d.imagery), hero: str(d.hero), next: str(d.next), risk: str(d.risk, 200) };
@@ -44,7 +66,21 @@ export function normalizeDirections(j) {
 export const LETTERS = ['A', 'B', 'C'];
 export const directionFrameName = (i, d) => `Arah ${LETTERS[i]} — ${d.name}`;
 
-export function directionText(d, i, { first = false } = {}) {
+export function directionText(d, i, { first = false, surface = 'landing' } = {}) {
+  if (isAppSurface(surface))
+    return [
+      first ? 'TAHAP ARAH (eksplorasi divergen): sebelum layar final, bangun TIGA arah layout yang jelas berbeda untuk layar aplikasi ini. Mulai dari kanvas kosong: JANGAN membuka, menyalin, atau mengubah layar lain di dokumen (mis. landing); bangun frame baru di ruang kosong (FindEmptySpace). Ini layar APLIKASI, bukan halaman pemasaran: tanpa hero, harga, FAQ, atau CTA jualan.' : '',
+      `Bangun ARAH ${LETTERS[i]} sekarang, sebagai frame baru bernama tepat "${directionFrameName(i, d)}" (lebar 1440, tinggi 1000), berisi layar utama lengkap di atas lipatan: navigasi, modul fokus, dan modul lain dengan data nyata yang spesifik (bukan placeholder).`,
+      `Strategi: ${d.strategy}. Komposisi: ${d.composition}`,
+      d.colorWorld ? `Dunia warna: ${d.colorWorld}` : '',
+      d.imagery ? `Konten visual: ${d.imagery}` : '',
+      d.hero ? `Modul fokus: ${d.hero}` : '',
+      d.next ? `Modul lain: ${d.next}` : '',
+      d.risk ? `Yang membuatnya berani: ${d.risk}` : '',
+      'Satu titik fokus yang langsung terbaca, kepadatan seperti aplikasi nyata, teks tetap terbaca (≥ $size.small untuk data). Arah ini harus berbeda nyata dari arah lain (grid, kepadatan, strategi visual). Jangan memanggil Critique di tahap ini; cukup satu TakeScreenshot overview, lalu berhenti dan ringkas dalam 2 kalimat.',
+    ]
+      .filter(Boolean)
+      .join('\n');
   return [
     first ? 'TAHAP ARAH (eksplorasi divergen): sebelum halaman penuh, bangun TIGA arah yang jelas berbeda untuk layar pertama. Mulai dari kanvas kosong: JANGAN membuka, menyalin, atau mengubah layar lama di dokumen; bangun frame baru di ruang kosong (FindEmptySpace).' : '',
     `Bangun ARAH ${LETTERS[i]} sekarang, sebagai frame baru bernama tepat "${directionFrameName(i, d)}" (lebar 1440, height fit_content, layout vertical), berisi HANYA hero + section sesudahnya, dengan konten lengkap dan visual nyata (bukan placeholder).`,
@@ -60,7 +96,13 @@ export function directionText(d, i, { first = false } = {}) {
     .join('\n');
 }
 
-export function continueText(winner, scores) {
+export function continueText(winner, scores, surface = 'landing') {
+  if (isAppSurface(surface))
+    return [
+      `PEMENANG ARAH: "${winner.frameName}" (skor selera ${winner.score}${scores ? `; ${scores}` : ''}). Lanjutkan frame INI menjadi layar aplikasi final di tempatnya: ganti nama frame menjadi "${winner.pageName}", pertahankan layout dan modul fokusnya (boleh dipoles).`,
+      'Lengkapi semua modul dari brief dengan satu set data yang konsisten di seluruh layar (nama proyek, angka, tahap, skor, orang yang sama), status nyata (berjalan, selesai, gagal, batas kuota), aksi per item, navigasi dan pencarian. Tetap layar aplikasi: tanpa hero, harga, FAQ, atau CTA jualan. Tinggi boleh bertambah bila perlu, tetapi layar utama di atas lipatan harus sudah bermakna.',
+      'Arah lain dan layar lain (mis. landing) biarkan apa adanya; jangan diubah.',
+    ].join('\n');
   return [
     `PEMENANG ARAH: "${winner.frameName}" (skor selera ${winner.score}${scores ? `; ${scores}` : ''}). Lanjutkan frame INI menjadi halaman penuh di tempatnya: ganti nama frame menjadi "${winner.pageName}", pertahankan hero dan section keduanya (boleh dipoles), lalu bangun section lainnya satu per execute.`,
     'Wajib dipertahankan dari halaman jualan yang menang sebelumnya: tabel jejak riset (keputusan → sumber → nilai terukur), satu contoh berjalan dengan angka yang sama di seluruh halaman, bukti berdampingan, harga, FAQ, ajakan penutup, kredit foto.',
@@ -85,6 +127,12 @@ export function isStalled(history, min = 3) {
   return history[history.length - 1] - Math.max(...history.slice(0, -1)) < min;
 }
 
+const ESCALATE_APP = {
+  first_impression: 'FOKUS LAYAR: susun ULANG area kerja utama: satu modul fokus besar (yang paling penting sekarang) dengan bobot visual jelas, modul lain turun ke rel sekunder; latar dan aksen brand yang yakin. Hapus panel setara yang bersaing.',
+  imagery: 'KONTEN VISUAL: ganti thumbnail dan visual data: thumbnail yang memperlihatkan hasil jadi (Showcase / layar nyata), avatar nyata, grafik/progres yang digarap, satu arah visual yang sama. Bukan kotak abu-abu atau ikon generik.',
+  color: 'WARNA: tetapkan peran warna baru lewat SetVariables (latar, permukaan, teks, aksi, status berjalan/selesai/gagal, satu warna brand ekspresif) dan terapkan konsisten; status harus terbaca dari warnanya.',
+  typography: 'HIERARKI: skala tipe aplikasi yang jelas: judul layar, judul modul, angka kunci besar (tabular), label kecil dijatah; perbaiki teks yang terlalu kecil (< $size.small) di tabel dan kartu.',
+};
 const ESCALATE = {
   first_impression: 'KESAN PERTAMA: bangun ULANG layar pertama dengan komposisi baru (bukan memoles): satu visual pahlawan yang memperlihatkan transformasi masukan → hasil, ukuran besar (≥ 60% tinggi layar pertama), judul pendek berukuran display yang menempel pada visual, satu titik fokus, latar dengan warna yakin. Hapus elemen hero lama yang bersaing.',
   imagery: 'IMAGERY: ganti visual utama hero dan section terlemah dengan strategi gambar baru: adegan tersusun berlapis (jendela produk besar + 2–3 kartu Showcase di kedalaman berbeda + anotasi), atau set foto PickPhotos yang di-grade sama; minimal satu puncak visual selebar konten. Bukan menambah thumbnail kecil.',
@@ -96,7 +144,13 @@ const ESCALATE = {
  * Typography escalation must agree with the rules: raise the spec's display/h1 sizes (and their $size.* variables)
  * instead of asking for literal sizes the type-scale rule would reject. Returns a new spec (or null if already large).
  */
-export function escalateTypeScale(spec, { display = 96, h1 = 56 } = {}) {
+/** App screens never take marketing display sizes: escalation targets and caps for dashboard/app. */
+export const APP_TYPE = { display: 40, h1: 28, maxDisplay: 48, maxH1: 32 };
+
+export function escalateTypeScale(spec, opts = {}) {
+  const app = isAppSurface(spec?.surface);
+  const display = opts.display ?? (app ? APP_TYPE.display : 96);
+  const h1 = opts.h1 ?? (app ? APP_TYPE.h1 : 56);
   const scale = spec?.type?.scale;
   if (!Array.isArray(scale)) return null;
   const cur = (r) => scale.find((x) => x.role === r)?.size || 0;
@@ -107,13 +161,36 @@ export function escalateTypeScale(spec, { display = 96, h1 = 56 } = {}) {
     type: { ...spec.type, scale: scale.map((x) => (want[x.role] ? { ...x, size: want[x.role], letterSpacing: x.role === 'display' ? Math.min(x.letterSpacing ?? 0, -1.5) : x.letterSpacing } : x)) },
     variables: { ...(spec.variables || {}) },
   };
-  for (const [r, v] of Object.entries(want)) if (next.variables[`size.${r}`]) next.variables[`size.${r}`] = { ...next.variables[`size.${r}`], value: v };
+  for (const [r, v] of Object.entries(want)) for (const k of Object.keys(next.variables)) if (k === `size.${r}` || k.endsWith(`.size.${r}`)) next.variables[k] = { ...next.variables[k], value: v };
   next.type.sizes = [...new Set(next.type.scale.map((x) => x.size))].sort((a, b) => b - a);
   if (next.type.display != null) next.type.display = want.display;
   next.escalated = { ...(spec.escalated || {}), type: true };
   if (typeof spec.markdown === 'string')
     next.markdown = `${spec.markdown.replace(/\n\nSKALA TIPE DINAIKKAN[^\n]*/g, '')}\n\nSKALA TIPE DINAIKKAN (keputusan berani, berlaku untuk aturan dan juri): $size.display ${want.display}px untuk judul utama, $size.h1 ${want.h1}px untuk judul section. Ukuran lain tetap.`;
   return next;
+}
+
+/**
+ * App screens: clamp display/h1 back into the app range (e.g. after an older landing-sized escalation).
+ * Tokens follow, so a screen using $size.h1 / $app.size.h1 shrinks with them. null = nothing to clamp.
+ */
+export function capAppScale(spec) {
+  if (!isAppSurface(spec?.surface) || !Array.isArray(spec?.type?.scale)) return null;
+  const cap = { display: APP_TYPE.maxDisplay, h1: APP_TYPE.maxH1 };
+  const over = spec.type.scale.filter((x) => cap[x.role] && x.size > cap[x.role]);
+  if (!over.length) return null;
+  const want = { display: APP_TYPE.display, h1: APP_TYPE.h1 };
+  const scale = spec.type.scale.map((x) => (cap[x.role] && x.size > cap[x.role] ? { ...x, size: want[x.role], letterSpacing: x.role === 'display' ? -0.6 : x.letterSpacing } : x));
+  const variables = { ...(spec.variables || {}) };
+  for (const x of scale) if (want[x.role]) for (const k of Object.keys(variables)) if (k === `size.${x.role}` || k.endsWith(`.size.${x.role}`)) variables[k] = { ...variables[k], value: x.size };
+  const md = String(spec.markdown || '').replace(/\n\nSKALA TIPE DINAIKKAN[^\n]*/g, '');
+  return {
+    ...spec,
+    type: { ...spec.type, scale, sizes: [...new Set(scale.map((x) => x.size))].sort((a, b) => b - a), display: spec.type.display != null ? scale.find((x) => x.role === 'display')?.size : spec.type.display },
+    variables,
+    markdown: `${md}\n\nSKALA TIPE APLIKASI: judul layar $size.display/$size.h1 maksimal ${APP_TYPE.maxDisplay}/${APP_TYPE.maxH1}px (bukan ukuran pemasaran); hierarki lewat bobot, warna, dan angka kunci tabular.`,
+    escalated: { ...(spec.escalated || {}), type: false },
+  };
 }
 
 /** Font sizes (px) of the text in a frame, $size.* tokens resolved through the doc variables. */
@@ -142,6 +219,7 @@ export function adoptPageScale(spec, doc, frame) {
   const disp = scale.find((x) => x.role === 'display')?.size || 0;
   const big = [...new Set(frameTextSizes(doc, frame).filter((v) => v > disp))].sort((a, b) => b - a);
   if (!big.length) return null;
+  if (isAppSurface(spec.surface)) return null; // app screens: the app cap decides, not the page
   const display = Math.min(120, big[0]);
   const h1 = big.find((v) => v < display && v >= 40) || scale.find((x) => x.role === 'h1')?.size || 0;
   return escalateTypeScale(spec, { display, h1 });
@@ -158,11 +236,20 @@ export function continueFrameText(frame, others, lastCritique) {
   ].filter(Boolean).join('\n');
 }
 
-export function escalationText(weakness, judge, hist) {
+export function escalationText(weakness, judge, hist, surface = 'landing') {
+  const E = isAppSurface(surface) ? ESCALATE_APP : ESCALATE;
   const label = CRITERIA.find((c) => c.key === weakness)?.label || weakness;
   return [
     `ESKALASI (skor selera macet: ${hist.join(' → ')}; memoles tidak cukup). Kelemahan terbesar menurut juri: ${label}${judge?.criteria?.[weakness] != null ? ` (${judge.criteria[weakness]}/10)` : ''}.`,
-    `Putaran ini WAJIB membuat perubahan STRUKTURAL di sana, bukan tweak: ${ESCALATE[weakness] || ESCALATE.first_impression}`,
-    'Pertahankan konten dan kelebihan lain (tabel jejak riset, contoh berjalan, halaman jualan lengkap). Setelah selesai, TakeScreenshot overview untuk membandingkan sebelum/sesudah, lalu Critique.',
+    `Putaran ini WAJIB membuat perubahan STRUKTURAL di sana, bukan tweak: ${E[weakness] || E.first_impression}`,
+    (isAppSurface(surface) ? 'Pertahankan modul, data, dan kelebihan lain; tetap layar aplikasi.' : 'Pertahankan konten dan kelebihan lain (tabel jejak riset, contoh berjalan, halaman jualan lengkap).') + ' Setelah selesai, TakeScreenshot overview untuk membandingkan sebelum/sesudah, lalu Critique.',
   ].join('\n');
+}
+
+/** Name of the continued winner: "<product> — Landing (<name>)", or "<product> — Dashboard/Aplikasi (<name>)" for app screens. */
+export function pageNameFor(brief, surface, name) {
+  const t = String(brief || '');
+  const product = (t.match(/(?:untuk|aplikasi|app)\s+([\p{L}\d.-]+)/iu) || [])[1] || 'Halaman';
+  const kind = !isAppSurface(surface) ? 'Landing' : surface === 'dashboard' || /dashboard/i.test(t) ? 'Dashboard' : 'Aplikasi';
+  return `${product} — ${kind} (${name})`;
 }
