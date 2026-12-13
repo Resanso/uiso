@@ -1,0 +1,80 @@
+{
+ "asset": "uiso-v3.png",
+ "mode": "new",
+ "n": 3,
+ "scores": [
+  74,
+  74,
+  74
+ ],
+ "min": 74,
+ "max": 74,
+ "range": 0,
+ "mean": 74,
+ "sd": 0,
+ "runs": [
+  {
+   "score": 74,
+   "criteria": {
+    "first_impression": 8,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 7,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    75,
+    74,
+    72
+   ],
+   "spread": 3,
+   "ms": 23022,
+   "error": null
+  },
+  {
+   "score": 74,
+   "criteria": {
+    "first_impression": 8,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 7,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    74,
+    74,
+    74
+   ],
+   "spread": 0,
+   "ms": 22067,
+   "error": null
+  },
+  {
+   "score": 74,
+   "criteria": {
+    "first_impression": 8,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 7,
+    "show_dont_tell": 8,
+    "completeness": 8,
+    "typography": 7,
+    "polish": 7
+   },
+   "samples": [
+    72,
+    74,
+    75
+   ],
+   "spread": 3,
+   "ms": 24424,
+   "error": null
+  }
+ ]
+}

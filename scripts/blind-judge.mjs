@@ -16,7 +16,7 @@ async function slices(file) {
   return r.slices;
 }
 const S = { A: await slices(A), B: await slices(B) };
-const CRIT = ['attractiveness', 'imagery', 'color', 'section_variety', 'structure_completeness', 'copy_specificity', 'polish'];
+const CRIT = ['first_impression', 'attractiveness', 'imagery', 'color', 'section_variety', 'structure_completeness', 'copy_specificity', 'polish'];
 
 const out = { a: A, b: B, model, runs: [] };
 for (let i = 0; i < runs; i++) {

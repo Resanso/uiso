@@ -1,0 +1,221 @@
+{
+ "a": "uiso-v3.png",
+ "b": "uiso-pendev.png",
+ "model": "claude-opus-5-5",
+ "runs": [
+  {
+   "order": "AB",
+   "ms": 14633,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 8,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 8,
+    "imagery": 9,
+    "color": 7,
+    "section_variety": 8,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 8
+   },
+   "prefer": "A",
+   "comparable": true,
+   "why": "Both pages are strong and well matched. Y opens harder: the oversized editorial headline, the annotated canvas mockup and the real photography make it the more striking page. X wins on depth and proof. One fictional product (Tagih.id) runs through every section: the reference logos, a measured spec table, a numbered before/after, the canvas comments and a code export that matches the mockup. X also includes testimonials and has consistent pricing, which makes it more convincing for skeptical developers and founders.",
+   "best": {
+    "A": "The narrative thread from reference to spec table to canvas to code. The spec table shows each token, which reference it came from and its exact value, so the 'riset dulu' claim is made concrete and believable.",
+    "B": "The hero: a bold 'Riset dulu. Baru desain.' headline over a canvas mockup with handwritten annotations tying each element to its reference, followed by a vivid before/after on a coffee brief."
+   },
+   "weak": {
+    "A": "The centered dark hero with a glowing prompt box reads as a familiar AI-tool template. The palette (dark navy, green, orange accents, yellow testimonial block) feels slightly patchy across sections.",
+    "B": "There are no testimonials or social proof. The pricing logic is confusing: Tim at Rp 99rb per member looks cheaper than Pro at Rp 149rb. The examples section shows only two cases, and the stock-style photos in 'Untuk siapa' are a little generic."
+   }
+  },
+  {
+   "order": "AB",
+   "ms": 14840,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 8,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 10,
+    "copy_specificity": 10,
+    "polish": 8,
+    "overall": 8.5
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 8,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 8,
+    "structure_completeness": 9,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 8
+   },
+   "prefer": "A",
+   "comparable": true,
+   "why": "Y has the stronger first impression. Its huge grotesk headline, photo-rich canvas mockup with handwritten annotations, and persona photos make it feel more editorial and premium. X is deeper and more convincing about the product's real claim: the reference logo strip, the three research cards, the measured spec table, and the gallery of four distinct apps all prove the 'research first' process rather than just asserting it. X loses some cohesion because its palette mixes purple, navy, green and neon yellow.",
+   "best": {
+    "A": "The 'Spesifikasi Tagih.id, diturunkan dari 3 referensi' section (cards plus token table) makes the research process concrete and believable. The four-app dark gallery then proves the outputs are not generic.",
+    "B": "The hero canvas mockup shows reference thumbnails pinned around a coffee landing page, with handwritten annotations and a Claude chat panel. It explains the whole product in one striking, photo-rich visual under a bold 'Riset dulu. Baru desain.' headline."
+   },
+   "weak": {
+    "A": "The color system is inconsistent: a purple announcement bar, a navy-glow hero, green accents and a neon-yellow testimonial block. The long page also leans heavily on small, dense dashboard screenshots that blur together.",
+    "B": "It has fewer proof sections than X, with no explanation of how references map to decisions beyond the hero. The examples section holds only two cards. Pricing reads oddly, since Tim at Rp99rb per member looks cheaper than Pro at Rp149rb. Most FAQ items are collapsed, so the page gives little detail."
+   }
+  },
+  {
+   "order": "AB",
+   "ms": 15131,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 8,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 8,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 8,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 8
+   },
+   "prefer": "A",
+   "comparable": true,
+   "why": "X tells the product story more completely. It follows one brief (Tagih.id) through research, a measured spec table, a before/after comparison, the canvas, code export, testimonials, pricing and FAQ, so the 'riset dulu' claim feels earned. Y has the stronger editorial hero, bolder typography and warmer photography, but it is thinner in the middle: there are no testimonials and the examples section is lighter. Y's palette is also more disciplined than X's mix of green, navy, yellow and orange.",
+   "best": {
+    "A": "The specification table ('Spesifikasi Tagih.id, diturunkan dari 3 referensi') ties each token to Mercury, Linear or Stripe. Together with the numbered before/after annotations, it makes the research differentiator concrete and believable.",
+    "B": "The hero gives an instant first impression. 'Riset dulu. Baru desain.' sits in huge type above a realistic canvas mockup with handwritten reference annotations (REF 01 Kyoto, REF 02 Melbourne) and a Claude chat panel that shows the reasoning."
+   },
+   "weak": {
+    "A": "The palette and visual rhythm are busy, with dark navy, forest green, acid yellow, orange accents and purple selection outlines all competing. Much of the UI-in-UI text is tiny, and the hero headline is less memorable than Y's.",
+    "B": "The middle of the page feels generic SaaS (persona cards with stock-like photos, a two-item gallery) and there is no social proof. The pricing logic is also confusing: Tim at Rp99rb per member looks cheaper than Pro at Rp149rb."
+   }
+  },
+  {
+   "order": "AB",
+   "ms": 14783,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 9,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 8,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 9
+   },
+   "prefer": "B",
+   "comparable": true,
+   "why": "Y opens with a confident editorial headline ('Riset dulu. Baru desain.') and an annotated canvas mockup that explains the product at a glance. Its real photography, including the Gayo coffee before/after and the developer/founder persona shots, gives it more warmth and premium feel. X is more thorough and more concrete, with a token spec table, testimonials, a code-export section and the Tagih.id thread throughout, but its palette (navy, green, lime, orange, purple) is less unified and it is visually denser.",
+   "best": {
+    "A": "The research-to-spec storyline: reference cards, a measured token table, then a numbered 'tanpa riset vs dengan uiso' comparison. It proves the product's claim very concretely.",
+    "B": "The hero: bold typography plus a canvas mockup with handwritten reference annotations and a Claude side panel, followed by a strong photo-based before/after comparison."
+   },
+   "weak": {
+    "A": "The color system feels fragmented: a dark hero, a lime testimonial card and a green CTA are mixed with orange accents. The page is long and text-dense, and imagery is mostly small UI mockups.",
+    "B": "There are no testimonials or social proof, and no dedicated code-export showcase. The pricing logic is confusing (Tim at Rp99rb per member is cheaper than Pro at Rp149rb), and the small grey body text is low contrast."
+   }
+  },
+  {
+   "order": "BA",
+   "ms": 14061,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 8,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 8,
+    "color": 8,
+    "section_variety": 7,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 8
+   },
+   "prefer": "A",
+   "comparable": true,
+   "why": "Both are high-quality, product-led pages that show the 'research first' idea directly instead of only claiming it. Y goes further: it names its references (Mercury, Linear, Stripe), shows a measured spec table, adds annotated before/after comparisons, a code-export section and testimonials with metrics, so it argues the value more concretely. X is calmer and more visually cohesive, but it is thinner in the middle sections and has only two example outputs.",
+   "best": {
+    "B": "Bold editorial 'Riset dulu. Baru desain.' hero paired with a hand-annotated canvas mockup showing references flowing into the design, plus a clear generic-vs-uiso coffee comparison.",
+    "A": "The research-made-visible sequence: reference logo strip, three reference cards (layout, typography, components) and a derived token spec table, then a numbered before/after. It proves the product's differentiator better than any claim could."
+   },
+   "weak": {
+    "B": "The middle of the page feels standard: stock-like audience photos, only two example results, and the how-it-works step cards are small and low-detail; there is no code-export proof or testimonials.",
+    "A": "The palette is fragmented across a purple banner, navy glow hero, green brand, orange accents and a lime testimonial block, and the centered dark hero headline is less distinctive. The page is long and dense in places."
+   }
+  }
+ ],
+ "summary": {
+  "runs": 5,
+  "preferA": 4,
+  "preferB": 1,
+  "ties": 0,
+  "comparable": 5,
+  "A": {
+   "first_impression": 8,
+   "attractiveness": 8,
+   "imagery": 7.8,
+   "color": 7,
+   "section_variety": 9,
+   "structure_completeness": 9.2,
+   "copy_specificity": 9.2,
+   "polish": 8,
+   "overall": 8.1
+  },
+  "B": {
+   "first_impression": 8.8,
+   "attractiveness": 8.2,
+   "imagery": 8.8,
+   "color": 7.8,
+   "section_variety": 7.8,
+   "structure_completeness": 8.2,
+   "copy_specificity": 8,
+   "polish": 8,
+   "overall": 8.2
+  }
+ }
+}

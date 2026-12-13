@@ -1,0 +1,221 @@
+{
+ "a": "uiso-v2.png",
+ "b": "uiso-pendev.png",
+ "model": "claude-opus-5-5",
+ "runs": [
+  {
+   "order": "AB",
+   "ms": 17764,
+   "A": {
+    "first_impression": 7,
+    "attractiveness": 7,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 10,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 9,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 8,
+    "structure_completeness": 8,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8.5
+   },
+   "prefer": "B",
+   "comparable": true,
+   "why": "Y has the stronger visual impact: an oversized editorial headline, a rich canvas hero with photo-driven annotated references, and real photography for the audience and example sections give it a premium feel at a glance. X is the more thorough and more specific page, carrying one Tagih.id example through a measured spec table, a before/after comparison, a canvas demo, code export, testimonials, pricing and FAQ. However, its hero is quieter and the page relies mostly on UI mockups. The two land within about a point of each other.",
+   "best": {
+    "A": "Concrete, consistent storytelling: the Tagih.id case is followed through the reference spec table (Mercury/Linear/Stripe → tokens), the annotated 'Tanpa riset vs Dengan uiso' comparison and a canvas-to-code section, which makes the 'riset dulu' claim tangible.",
+    "B": "Bold hero: the large 'Riset dulu. Baru desain.' headline sits above a detailed canvas mock with handwritten-style annotations, reference thumbnails and a Claude chat panel, followed by a coffee-roaster before/after that instantly shows the non-generic output."
+   },
+   "weak": {
+    "A": "The hero headline is modest and centered, so the first impression feels standard. Imagery is almost all UI mockups with little photography, and the lime testimonial block clashes with the green/purple palette.",
+    "B": "It has fewer proof sections: no testimonials, only two example outputs, and no code-export or canvas-editing deep dive. The FAQ is mostly collapsed, and the bright blue CTA band feels generic next to the editorial style of the rest of the page."
+   }
+  },
+  {
+   "order": "BA",
+   "ms": 15086,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 7,
+    "color": 8,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 10,
+    "polish": 8,
+    "overall": 8.5
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 8,
+    "imagery": 9,
+    "color": 7,
+    "section_variety": 7,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 8
+   },
+   "prefer": "A",
+   "comparable": true,
+   "why": "X has the stronger hero: oversized type and an annotated canvas mockup with handwritten reference callouts, plus warm photography. Y goes deeper on the product's actual promise. It includes a measured spec table, a reference-to-token breakdown, a four-brief gallery, a canvas-editing demo and a code-export section, so it reads as more credible and complete. The difference is small and comes down to depth versus editorial punch.",
+   "best": {
+    "B": "Hero canvas mockup with handwritten annotations linking each design decision to a real reference site (Kopi Tanah), which makes 'riset dulu' instantly tangible.",
+    "A": "The 'Spesifikasi Tagih.id, diturunkan dari 3 referensi' table and the three-card breakdown (tata letak/tipografi/komponen), with concrete values like 232px and Inter 600 −0,6, which prove the research claim rather than just stating it."
+   },
+   "weak": {
+    "B": "The mid-to-lower page is fairly standard: the 'Contoh hasil' section has only two examples and the palette stays mostly monochrome plus blue. Most FAQ answers are collapsed, and there are no testimonials or social proof.",
+    "A": "The centered hero headline is conventional and less memorable than X's. The acid-yellow testimonial block clashes with the green/dark palette, and the long page with heavy UI screenshots feels dense and lacks human photography."
+   }
+  },
+  {
+   "order": "AB",
+   "ms": 15314,
+   "A": {
+    "first_impression": 7,
+    "attractiveness": 7,
+    "imagery": 8,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 10,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 9,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 8,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 9
+   },
+   "prefer": "B",
+   "comparable": true,
+   "why": "Y has the stronger first impression. Its oversized 'Riset dulu. Baru desain.' headline, annotated canvas mockup, real photography and stats strip feel editorial and premium right away. X is the deeper and more convincing product story, with a measured spec table, a token-to-code mapping and four distinct example apps. But its hero is quieter, and its type is small and dense. Both cover the full funnel with Indonesian-specific details, so they land within about a point of each other.",
+   "best": {
+    "A": "The 'uiso membaca UI yang sudah rilis' section shows layout, typography and component cards next to a specification table that traces each token to Mercury, Linear or Stripe. It proves the research claim concretely.",
+    "B": "The hero canvas mockup shows sticky-note references, handwritten annotations and a Claude reasoning panel. Together with the 'Kopi Tanah vs CoffeeCo' before/after, it makes the research-first value obvious in seconds."
+   },
+   "weak": {
+    "A": "The hero is understated: a centered, mid-sized headline over a dark glowing prompt band. Much of the body text and UI detail is tiny, and the lime-yellow testimonial block clashes with the green and purple palette.",
+    "B": "Photography in the audience and example sections looks like stock or AI imagery, which slightly undercuts the authenticity message. Section variety is also lower: it lacks X's canvas-editing deep dive and code-export side-by-side, and the examples gallery shows only two cases."
+   }
+  },
+  {
+   "order": "BA",
+   "ms": 14689,
+   "A": {
+    "first_impression": 8,
+    "attractiveness": 8,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 9,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 8,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 9,
+    "overall": 8.5
+   },
+   "prefer": "B",
+   "comparable": true,
+   "why": "X feels more premium and emotionally appealing. Its bold editorial headline, annotated canvas mockup, real photography (coffee example, developer/founder portraits) and restrained blue/orange palette give it a distinctive, crafted look. Y is more thorough and more concrete about the research mechanism, with a spec table, measured tokens, code export, testimonials and a detailed FAQ, but it leans on dense UI screenshots and has a jarring lime testimonial block, so it feels less cohesive.",
+   "best": {
+    "B": "The hero canvas mockup with handwritten annotations linking each reference to a design decision, plus the 'Generator AI biasa vs uiso' coffee comparison with photography, makes the 'riset dulu' value instantly tangible and beautiful.",
+    "A": "The 'Spesifikasi Tagih.id, diturunkan dari 3 referensi' section and its token table show exactly what uiso measures from Mercury/Linear/Stripe. It is the most specific, credible explanation of the product mechanism of either page."
+   },
+   "weak": {
+    "B": "Lighter on proof and depth: no testimonials or logos, only two example cards, a thin FAQ (mostly collapsed), and no code export detail beyond the step card.",
+    "A": "The centered, generic-SaaS hero is less memorable, imagery is almost all UI screenshots with little photography, and the neon-lime testimonial card clashes with the green/purple palette. The page also feels long and text-dense."
+   }
+  },
+  {
+   "order": "AB",
+   "ms": 13659,
+   "A": {
+    "first_impression": 7,
+    "attractiveness": 7,
+    "imagery": 7,
+    "color": 7,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8
+   },
+   "B": {
+    "first_impression": 9,
+    "attractiveness": 8,
+    "imagery": 9,
+    "color": 7,
+    "section_variety": 8,
+    "structure_completeness": 8,
+    "copy_specificity": 8,
+    "polish": 8,
+    "overall": 8
+   },
+   "prefer": "B",
+   "comparable": true,
+   "why": "Y opens with an editorial headline and a rich canvas mockup with annotations and photos. That makes the research-first idea clear and memorable within seconds. X is more complete and more concrete, with a spec table, code export, testimonials and many sections, but its small centered hero and dense, small type feel quieter and more utilitarian. Both are high-quality work, so the gap is mostly visual impact, not substance.",
+   "best": {
+    "A": "The 'Tanpa riset vs Dengan uiso' comparison with numbered annotations, plus the spec table showing which reference each token comes from. Together they prove the research claim with very specific copy (Rp 2.750.000, radius 6, Inter 600).",
+    "B": "The hero canvas mockup: research references on the left, the Kopi Tanah design in the middle, handwritten annotations, and Claude's reasoning on the right. Paired with the bold 'Riset dulu. Baru desain.' headline, it is a strong first impression."
+   },
+   "weak": {
+    "A": "The hero headline is relatively small and generic in layout. The type is small and dense throughout, and imagery relies almost entirely on UI mockups, so the page feels flat and long.",
+    "B": "There is no testimonial or social proof section. Most FAQ answers are collapsed, and the blue CTA plus orange accents feel a bit generic compared with how distinctive the hero is."
+   }
+  }
+ ],
+ "summary": {
+  "runs": 5,
+  "preferA": 1,
+  "preferB": 4,
+  "ties": 0,
+  "comparable": 5,
+  "A": {
+   "first_impression": 7.4,
+   "attractiveness": 7.4,
+   "imagery": 7.2,
+   "color": 7.2,
+   "section_variety": 9,
+   "structure_completeness": 9,
+   "copy_specificity": 9.6,
+   "polish": 8,
+   "overall": 8.1
+  },
+  "B": {
+   "first_impression": 9,
+   "attractiveness": 8.6,
+   "imagery": 9,
+   "color": 7.6,
+   "section_variety": 7.8,
+   "structure_completeness": 8.2,
+   "copy_specificity": 8.4,
+   "polish": 8.2,
+   "overall": 8.4
+  }
+ }
+}

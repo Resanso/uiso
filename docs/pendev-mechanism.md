@@ -101,3 +101,46 @@ Brief uiso persis sama, riset otomatis menyala, proyek baru, dijalankan lewat UI
 Per kriteria (v2 vs pen.dev): daya tarik 7,1 vs 8,7 · imagery 7,1 vs 8,9 · warna 7,0 vs 7,8 · variasi section 9,0 vs 7,7 · kelengkapan struktur 9,0 vs 8,1 · copy spesifik 9,0 vs 8,0 · polish 8,0 vs 8,5. Data lengkapnya ada di `screenshots/paritas-uiso/juri-buta-*.json`.
 
 **Kesimpulan jujur.** Kualitas dan struktur v2 dinilai setara dengan pen.dev di kelima run. v2 unggul di variasi section, kelengkapan, dan copy. Meski begitu, pen.dev tetap dipilih di kelima run karena kesan pertamanya: judul editorial besar, anotasi di kanvas, dan foto dokumenter hasil generator. Selisih terbesar ada di imagery (7,1 vs 8,9), yaitu persis bagian yang tidak bisa ditiru tanpa generator gambar. Catatan metodologi: juri di dalam loop Mini Pen melihat pen.dev sebagai jangkar "disukai" di pustaka selera, sedangkan juri buta adalah panggilan terpisah tanpa label.
+
+## 7. Juri selera yang stabil + imagery lebih kuat (uji di proyek uiso yang sama)
+
+### Juri selera
+- **Rubrik tetap.** Ada 8 kriteria dengan bobot: kesan pertama 18%, imagery 16%, warna 12%, variasi 12%, tunjukkan-bukan-jelaskan 12%, kelengkapan 10%, tipografi 10%, polish 10%. Tiap kriteria diberi skor 1–10, dan nilai 3, 5, 7, dan 9 masing-masing punya deskripsi tertulis.
+- **Skala berjangkar.** Contoh dari pustaka selera ditampilkan bersama skor tetap per kriteria. uiso pen.dev (disukai) mendapat 9 / 9 / 8 / 8,5 / 9 / 9 / 8,5 / 8,5, dan uiso v1 (tidak disukai) 5 / 3 / 4 / 5 / 5 / 5 / 7 / 7. Angka-angka ini dikalibrasi dari rata-rata juri buta sebelumnya. Juri menempatkan desain relatif terhadap kedua titik ini, bukan menebak angka absolut.
+- **3 sampel paralel, digabung lewat median per kriteria.** Kalau sampel berselisih lebih dari 6 poin dan skornya berada dalam ±4 dari gerbang, juri mengambil 2 sampel tambahan. Satu sampel yang menyimpang tidak bisa meluluskan atau menggagalkan desain.
+- **Render sama setiap kali** (lebar 800 px, irisan 1500 px). Render yang identik memakai hasil dari cache. Suhu 0 dipakai bila provider mendukungnya: jalur API ya, jalur Claude Code (Agent SDK) tidak punya parameter suhu.
+- **Gerbang** "selera ≥ 80" memakai skor median ini.
+
+**Uji stabilitas** (`scripts/judge-stability.mjs`, gambar v2 yang sama dinilai berulang tanpa cache):
+
+| Juri | Penilaian | Skor | Rentang | SD |
+|---|---|---|---|---|
+| Lama (1 sampel, tanpa rubrik/jangkar) | 8 | 71, 74, 74, 74, 78, 78, 78, 80 | 9 | 2,8 |
+| Baru (median 3 sampel) | 6 | 68, 69, 66, 70, 72, 68 | 6 (±3) | 1,9 |
+| Baru, pada v3 | 3 | 74, 74, 74 | 0 | 0 |
+
+Juri lama sekali memberi 80, artinya desain yang sama bisa lolos gerbang secara kebetulan. Juri baru tetap berada dalam ±3.
+
+### Imagery (tanpa generator)
+- **`PickPhotos`** mencari kandidat di Openverse dan Wikimedia Commons, hanya yang berlisensi CC0, PD, CC BY, atau CC BY-SA dengan nama pembuat. Kandidat disusun menjadi lembar kontak bernomor. Claude vision lalu memilih satu set yang serasi (cahaya, palet, sudut pandang, tanpa teks atau logo) dan menentukan satu grade bersama. Semua foto di-grade dengan cara yang sama, dan versi olahan tetap mewarisi kredit foto aslinya.
+- Query yang terlalu spesifik otomatis diulang dengan kata intinya.
+- **`Treat`** mengolah satu foto dengan mode grade, duotone, atau mono, ditambah crop. Unsplash tidak dipakai karena API-nya butuh kunci.
+- **Arahan imagery di prompt:** tiap section punya satu visual utama, adegan tersusun berlapis (jendela produk, kartu UI, anotasi, kedalaman), foto juga dipasang di dalam contoh desain, minimal satu puncak visual selebar konten, dan satu perlakuan yang sama untuk seluruh halaman.
+
+### Run v3 (brief sama, proyek uiso v2 dimuat, riset dari cache)
+Claude memperbaiki layar v2 di tempatnya. Hero kini berupa pita gelap dengan glow dan kanvas yang lebih lebar, oranye dipakai sebagai warna "riset", strip logo diberi warna, dan testimoni memakai foto nyata dengan kredit. Kritik per putaran: aturan 95, lalu selera 68 → 75 → 72. Satu panggilan PickPhotos gagal karena query terlalu spesifik; fallback di atas dibuat karena kasus ini. Treat belum dipakai Claude.
+
+**Juri buta** (Claude Opus, tanpa label, urutan acak, 5 run, 8 kriteria):
+
+| Pasangan | Keseluruhan | Kesan pertama | Imagery | Warna | Dipilih | Setara |
+|---|---|---|---|---|---|---|
+| v2 vs pen.dev | 8,1 vs 8,4 | 7,4 vs 9,0 | 7,2 vs 9,0 | 7,2 vs 7,6 | v2 1/5 | 5/5 |
+| v3 vs pen.dev | 8,1 vs 8,2 | 8,0 vs 8,8 | 7,8 vs 8,8 | 7,0 vs 7,8 | **v3 4/5** | 5/5 |
+
+![v1 vs v2 vs v3 vs pen.dev](screenshots/selera-stabil/perbandingan-v1-v2-v3-pendev.jpg)
+
+**Jujur:**
+- v3 belum lolos gerbang selera 80 (skor stabilnya 74).
+- Imagery dan kesan pertama masih di bawah pen.dev, meski selisihnya mengecil (imagery dari 1,8 menjadi 1,0; kesan pertama dari 1,6 menjadi 0,8).
+- Juri buta lebih sering memilih v3 karena kedalaman dan buktinya, sedangkan pen.dev tetap menang di hero editorial dan foto hasil generator.
+- v3 adalah iterasi di atas v2, bukan desain baru dari nol.

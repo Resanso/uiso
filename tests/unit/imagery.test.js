@@ -89,3 +89,10 @@ describe('imagery without a generator', () => {
     expect(r.photos.every((p) => p.url.startsWith('/assets/tr-') && p.original.startsWith('/assets/ov-'))).toBe(true);
   }, 30000);
 });
+
+describe('photo query fallback', () => {
+  it('shortQuery keeps the subject words', async () => {
+    const { shortQuery } = await import('../../server/design/imagery.js');
+    expect(shortQuery('young asian woman software engineer working at laptop in office')).toBe('engineer laptop office');
+  });
+});

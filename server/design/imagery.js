@@ -33,6 +33,13 @@ export function normalizePick(j, n, count) {
   return { pick, grade, why: String(j?.why || '').slice(0, 300) };
 }
 
+const STOP = new Set(['a', 'an', 'the', 'of', 'at', 'in', 'on', 'with', 'and', 'for', 'to', 'by', 'from', 'young', 'old', 'happy', 'smiling', 'beautiful', 'modern', 'asian', 'indonesian', 'working', 'using', 'holding', 'sitting', 'standing']);
+/** The core of an over-specific query: up to three content words, last ones first (usually the subject). */
+export function shortQuery(q) {
+  const w = String(q).toLowerCase().replace(/[^a-z\s-]/g, ' ').split(/\s+/).filter((x) => x.length > 2 && !STOP.has(x));
+  return w.slice(-3).join(' ');
+}
+
 async function thumbData(c, fetchImpl) {
   try {
     const r = await fetchImpl(c.thumb, { headers: { 'User-Agent': 'mini-pen/0.1' }, signal: AbortSignal.timeout(15000) });
@@ -73,11 +80,15 @@ export async function pickPhotos({ query, count = 3, mood = '', palette = [], br
   if (!queries.length) throw new Error('PickPhotos: beri kata kunci (bahasa Inggris, konkret), boleh array beberapa kata kunci.');
   fs.mkdirSync(dir, { recursive: true });
   const want = Math.max(1, Math.min(6, Number(count) || 3));
-  const lists = await Promise.all(
-    queries.flatMap((q) => [searchOpenverse(q, { n: 8, orientation, fetchImpl }).catch(() => []), searchWikimedia(q, { n: 4, fetchImpl }).catch(() => [])]),
-  );
+  const search = async (qs) => (await Promise.all(qs.flatMap((q) => [searchOpenverse(q, { n: 8, orientation, fetchImpl }).catch(() => []), searchWikimedia(q, { n: 4, fetchImpl }).catch(() => [])]))).flat();
+  let found = await search(queries);
+  // very specific queries ("young asian woman software engineer at laptop") often find nothing: retry with the core words
+  if (found.length < want) {
+    const short = [...new Set(queries.map(shortQuery).filter((q) => q && !queries.includes(q)))];
+    if (short.length) found = found.concat(await search(short));
+  }
   const seen = new Set();
-  const cands = lists.flat().filter((c) => !seen.has(c.key) && seen.add(c.key)).slice(0, 16);
+  const cands = found.filter((c) => !seen.has(c.key) && seen.add(c.key)).slice(0, 16);
   const thumbs = await Promise.all(cands.map((c) => thumbData(c, fetchImpl)));
   const usable = cands.map((c, i) => ({ c, t: thumbs[i] })).filter((x) => x.t);
   if (!usable.length) throw new Error(`PickPhotos: tidak ada foto berlisensi terbuka untuk ${queries.map((q) => `"${q}"`).join(', ')}. Coba kata kunci lain, atau pakai Showcase/komposisi UI sebagai visual utama.`);
