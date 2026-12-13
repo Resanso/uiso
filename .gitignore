@@ -1,0 +1,8 @@
+node_modules/
+projects/exports/
+projects/assets/
+.env
+# local data (full copy in ../mini-pen-backup-2026-12-13)
+projects/
+test-results/
+playwright-report/

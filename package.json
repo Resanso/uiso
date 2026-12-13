@@ -1,0 +1,30 @@
+{
+  "name": "mini-pen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Alat desain AI sederhana: dokumen JSON, renderer flexbox, Claude menulis JS.",
+  "scripts": {
+    "dev": "node server/index.js",
+    "test:engine": "node scripts/test-engine.js",
+    "screenshot:app": "node scripts/screenshot-app.js",
+    "test:agent": "node scripts/test-agent-fake-api.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
+    "@anthropic-ai/sdk": "^1.14.0",
+    "express": "^4.22.3",
+    "lucide": "^1.84.0",
+    "playwright": "^1.49.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^5.4.21"
+  }
+}
