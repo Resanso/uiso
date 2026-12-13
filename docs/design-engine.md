@@ -97,3 +97,10 @@ Dijalankan lewat UI di server pemilik (:5178) dengan provider Claude Code, di pr
 - **Run:** 21 giliran, 448 dtk, estimasi API ≈ $1,76. Skor `Critique` Claude 68 → 85 → 95; server 95/100 LULUS (0 error).
 - **Hasil:** 9 section yang berpasangan dengan Mobbin (tinggi total 7362 vs 8524). Perbandingan ada di `docs/screenshots/tiru-mobbin/banding-*.png`. Ekspor ke `projects/exports/padmob_Landing-*.png|.tailwind.html`.
 - **Bug yang diperbaiki:** probe membuang alpha latar `rgba()` (kartu 6% terbaca #404040); tangkapan terpotong di 7000px (sekarang `MAX_H` 12000); briefing hanya mengirim 2400px teratas; spek small memakai ukuran rekaan (median 14/12 menjadi 13); token border diambil dari outline gelap tombol.
+
+## Visual produk padmob diperkaya (13 Des 2026)
+Revisi di tempat pada `padmob — Landing` lewat UI (:5178, Claude Code, mode tiru layout Mobbin). Salinan versi sebelumnya: `projects/padmob-landing-v1-sebelum-visual-2026-12-13.json`.
+- **Kemampuan baru Mini Pen:** node `path` (vektor SVG; beberapa lapis, fill warna/variabel/gradien, stroke, evenodd, data path disaring), `layerBlur` (CSS filter blur), shadow pada path mengikuti bentuk (drop-shadow). Rotasi dan backdrop `blur` sudah ada tapi belum dijelaskan ke AI; sekarang tercantum di prompt. Frame `illustration:true` diperlakukan sebagai satu gambar: isinya (UI mockup, seni game) tidak dinilai dengan token halaman maupun aturan anti-slop, dan crop/bleed/rotasi yang disengaja tidak dilaporkan sebagai masalah layout.
+- **Bug yang diperbaiki:** kritik gagal disimpan (ENOENT) di proyek yang belum pernah menangkap referensi, karena folder `.design` belum ada.
+- **Run:** 16 giliran, 470 dtk, estimasi API ≈ $3,76. Skor `Critique` Claude 90, server 90/100 LULUS (0 error, 2 warning: lebar konten terukur 787 vs 992, ritme spasi). Masalah layout per langkah 0 (sebelumnya 11–14 positif palsu per langkah).
+- **Perbandingan:** `docs/screenshots/visual-produk/banding3-*.png` (Mobbin | sebelum | sesudah) dan `detail-*.png`.
