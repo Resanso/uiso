@@ -291,8 +291,8 @@ app.post('/api/chat', async (req, res) => {
     };
     const before = new Map(store.doc.children.map((t) => [t.id, JSON.stringify(t)]));
     const startedAt = Date.now();
-    // every critique pass (server rounds and Claude's own Critique calls) is shown live
-    if (eng)
+    // every critique pass of this run (server rounds and Claude's own Critique calls) is shown live
+    if (session.designEngine)
       session.designEngine.onCritique = (r, top) =>
         emit({
         type: 'critique',

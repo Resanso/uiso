@@ -164,3 +164,17 @@ Masalah sebelumnya: untuk brief dashboard Rawat, riset hanya menemukan situs pem
 | Kesetiaan susunan | 85% terhadap referensi yang lemah (hasilnya ikut lemah: detail di atas, 1 kolom) | **97%** (navigasi, kolom, urutan, kepadatan, pola 100%), skor kritik ulang **95 ✓** |
 
 Saat run 2 berjalan, ekstraktor belum mengenali panel datar, sehingga skor struktur di loop tercatat 70%. Setelah perbaikan (section berjudul, strip baris, badge status persegi), kritik ulang pada layar yang sama memberi 97%. Bukti ada di `docs/screenshots/riset-layar-aplikasi/`: `banding-v2-digitail-vs-hasil.png`, `banding-v1-shepherd-vs-hasil.png`, `panel-riset-v2.png`, `crop-digitail-*.jpg`, `riset-v1.json`, `riset-v2.json`, dan `kritik-v2.json`.
+
+## Progres run realtime (13 Des 2026)
+
+Selama run, kanvas tidak pernah kosong. Overlay di kanan atas kanvas (`web/components/RunProgress.jsx`, tidak menangkap pointer, jadi pan/zoom/pilih tetap jalan) menampilkan stepper **Riset → Spec → Desain → Kritik**, waktu berjalan, dan perkiraan sisa. Perkiraan dihitung per fase dan belajar dari run sebelumnya.
+
+- **Riset**: kueri pencarian live (dari `tool_use` WebSearch/WebFetch), lalu kartu kandidat dengan thumbnail yang dimulai sebagai skeleton dan memudar masuk. Saat kandidat sedang diukur ada garis scan. Skor menghitung naik, urutan bergeser halus (FLIP), dan referensi terpilih disorot dengan peran serta alasannya.
+- **Spec**: token muncul satu per satu (swatch warna, skala tipe, spasi, radius).
+- **Desain**: daftar langkah Claude dengan durasi. Di kanvas, kotak AI bergeser halus ke node yang sedang dibangun dengan label langkahnya. Kritik yang dijalankan Claude sendiri tampil live dengan skor animasi.
+- **Kritik**: skor besar beranimasi antar putaran beserta riwayatnya, dan daftar cek lulus/gagal. Node yang gagal berdenyut singkat di kanvas, dan node yang sedang diperbaiki disorot.
+- Saat kanvas masih kosong, tampil skeleton layar. Setelah run selesai, ringkasan tetap tampil sekitar 7 detik.
+
+Server mengirim event `phase` (`riset|spec|desain|kritik|revisi|selesai`, dengan `at` dan `estimate`) serta `critique` (skor, cek, node gagal). Semua event log diberi `at`, sehingga reload di tengah run memulihkan progres. Reducer-nya murni (`shared/progress.js`). Semua animasi hanya memakai transform/opacity, dan `prefers-reduced-motion` mematikannya.
+
+Bukti run nyata (Claude Code, brief "Sewakan", riset 81 dtk, total 502 dtk, skor 63 → 83 → 100) ada di `docs/screenshots/progres-run/`. Rekaman videonya tidak dimasukkan ke git.

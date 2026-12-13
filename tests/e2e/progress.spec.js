@@ -72,14 +72,18 @@ test('kanvas kosong saat run: skeleton + overlay, bukan layar kosong; reload di 
   await server.script([
     { title: 'Menyusun hero', pause: 1500, code: 'return 1' },
     { title: 'Membuat tabel antrean', pause: 1500, code: 'Insert(null, { type: "frame", name: "Layar", width: 400, height: 300, fill: "#ffffff" }); return 2' },
-    { title: 'Merapikan spasi', pause: 2500, code: 'return 3' },
+    { title: 'Cek kualitas', pause: 300, code: 'const s = (await Get((n, ctx) => ctx.depth === 0 && n.name === "Layar" ? n.id : undefined))[0]; return await Critique(s)' },
+    { title: 'Merapikan spasi', pause: 4000, code: 'return 3' },
   ]);
   await expect(page.getByTestId('canvas-skeleton')).toBeVisible();
   await expect(page.getByTestId('run-progress')).toHaveAttribute('data-phase', 'desain');
   await expect(page.getByTestId('rp-ph-riset')).toHaveAttribute('data-state', 'skip');
   await expect(page.getByTestId('rp-step').filter({ hasText: 'Menyusun hero' })).toBeVisible();
-  await expect(page.getByTestId('rp-label')).toContainText('Membuat tabel antrean', { timeout: 5000 });
+  await expect(page.getByTestId('rp-step').filter({ hasText: 'Membuat tabel antrean' })).toBeVisible({ timeout: 5000 });
   await expect(page.getByTestId('canvas-skeleton')).toHaveCount(0);
+  // Claude's own Critique() while building shows up live inside the Desain view
+  await expect(page.getByTestId('rp-inline-critique')).toBeVisible({ timeout: 8000 });
+  expect(Number(await page.getByTestId('rp-score').getAttribute('data-value'))).toBeGreaterThan(0);
   // reload mid-run: the overlay comes back with the steps so far and the original start time
   await page.reload();
   await page.waitForFunction(() => window.__minipen?.client?.status === 'live');

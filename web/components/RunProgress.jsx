@@ -348,6 +348,25 @@ export function RunProgress({ progress: p, ds, activity }) {
             <div className="rp-body">
               {ds?.spec && p.phases.spec && !p.phases.spec.skipped && <SpecTokens spec={ds.spec} compact />}
               <Steps steps={desainSteps} now={now} hint={activity || 'Claude membaca brief dan spesifikasi…'} />
+              {p.lastCritique && (
+                // Claude checks its own work while building: the score moves up live between checks
+                <div className="rp-inline-crit" data-testid="rp-inline-critique">
+                  <span className={`rp-midscore ${p.lastCritique.pass ? 'pass' : ''}`}>
+                    <CountUp value={p.lastCritique.score} testid="rp-score" />
+                    <small>/100</small>
+                  </span>
+                  <span className="rp-meta">
+                    cek sendiri · {p.lastCritique.checks.filter((c) => !c.pass).length} belum lulus
+                  </span>
+                  <span className="rp-history">
+                    {p.scores.slice(-5).map((x, i) => (
+                      <span key={i} className={`rp-hchip rp-in ${x.pass ? 'pass' : ''}`}>
+                        {x.score}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              )}
             </div>
           )}
           {ph === 'kritik' && <Critique p={p} now={now} />}

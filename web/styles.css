@@ -414,3 +414,7 @@ pre.err { color: var(--danger); font-size: 11.5px; padding: 6px 10px; font-famil
   .rp-bar span, .rp-thumb img, .rp-cand, .rp-ph-dot { transition: none !important; }
   .rp-scan { top: auto; bottom: 0; height: 2px; }
 }
+.rp-inline-crit { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.rp-midscore { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--warn); }
+.rp-midscore.pass { color: var(--ok); }
+.rp-midscore small { font-size: 11px; color: var(--muted); font-weight: 500; }
