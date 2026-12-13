@@ -126,7 +126,9 @@ export function PROBE(opts = {}) {
       if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') gradientText++;
     }
     if (cs.boxShadow && cs.boxShadow !== 'none') shadows++;
-    const bg = parseColor(cs.backgroundColor);
+    // translucent backgrounds (rgba(64,64,64,0.06) on white = #f4f4f4) are measured as seen, blended over what is behind
+    const bgRaw = parseColor(cs.backgroundColor);
+    const bg = bgRaw && bgRaw.a > 0.05 ? (bgRaw.a >= 0.99 ? bgRaw : { ...effectiveBg(el).c, a: 1 }) : bgRaw;
     const bw = ['Top', 'Right', 'Bottom', 'Left'].map((s) => (cs['border' + s + 'Style'] !== 'none' ? parseFloat(cs['border' + s + 'Width']) || 0 : 0));
     const hasBorder = bw.some((v) => v > 0);
     const radius = parseFloat(cs.borderTopLeftRadius) || 0;

@@ -9,6 +9,8 @@ import { summarize } from './metrics.js';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 mini-pen-design-research/0.1';
 
 const robotsCache = new Map();
+// full-page capture limit (Mobbin's home page is ~8500px; very long pages are still cut, and say so)
+export const MAX_H = 12000;
 export async function allowedByRobots(url) {
   const u = new URL(url);
   if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true;
@@ -103,10 +105,10 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
           if ((cs.position === 'fixed' || cs.position === 'sticky') && /cookie|consent|privacy|gdpr/i.test(el.innerText || '') && el.getBoundingClientRect().height < window.innerHeight * 0.8) el.style.display = 'none';
         }
       });
-      const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), 7000);
+      const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), MAX_H);
       await page.screenshot({ path: path.join(out, 'full.png'), fullPage: true, clip: { x: 0, y: 0, width, height } });
       await page.screenshot({ path: path.join(out, 'view.jpg'), type: 'jpeg', quality: 78, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(height, mobile ? 1700 : 2400) } });
-      const probe = await page.evaluate(PROBE, { maxY: 7000 });
+      const probe = await page.evaluate(PROBE, { maxY: MAX_H });
       const meta = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '' }));
       return { probe, meta, height };
     },

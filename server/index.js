@@ -245,7 +245,7 @@ app.post('/api/chat', async (req, res) => {
     let eng = null;
     if (engine) {
       const de = session.designEngine;
-      eng = de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
+      eng = await de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
       await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');
       engineText = eng.system;
       content.unshift(...eng.blocks);

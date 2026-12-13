@@ -86,3 +86,24 @@ return [a.slice(0, 60), b.slice(0, 60)];`;
   const line = page.locator('.de-runs .de-meta').first();
   await expect(line).toContainText(/Claude \d+( → \d+)? · server \d+/);
 });
+
+test('probe mengukur latar transparan seperti yang terlihat; mode tiru layout dipakai saat run', async ({ app, page, server }) => {
+  // regression (clone mobbin): rgba(64,64,64,0.06) cards on white were measured as #404040 instead of #f4f4f4
+  test.setTimeout(120_000);
+  const { ref } = await server.api('/api/design/refs', { url: `${server.url}/demo/ref-translucent.html` });
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const probe = JSON.parse(fs.readFileSync(path.join(server.dir, '.design', 'refs', ref.id, 'probe.json'), 'utf8'));
+  const cards = probe.boxes.filter((b) => b.w > 300 && b.h >= 300);
+  expect(cards.length).toBe(3);
+  expect(cards.map((c) => c.bg)).toEqual(['#f4f4f4', '#f4f4f4', '#f4f4f4']);
+  // mode toggle in the UI, then a run in clone mode sends the outline + page slices
+  await page.getByTestId('tab-design').click();
+  await page.getByTestId('engine-mode').getByRole('radio', { name: 'Tiru layout' }).click();
+  await expect.poll(async () => (await server.api('/api/design')).settings.mode).toBe('clone');
+  await server.api('/api/design/spec', {});
+  await server.api('/api/chat', { text: '/skrip ' + JSON.stringify([{ title: 'Kosong', code: 'return 1;' }]), engine: { maxRounds: 1 } });
+  await server.waitIdle(60_000);
+  const status = (await server.state()).log.find((e) => e.type === 'status' && /Design engine aktif/.test(e.text));
+  expect(status.text).toMatch(/mode tiru layout .*outline \+ [1-9]\d* irisan/);
+});

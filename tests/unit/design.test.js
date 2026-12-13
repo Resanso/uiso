@@ -172,4 +172,25 @@ describe('design engine: coba-design fixes', () => {
     const ok = critique({ doc: { variables: {}, children: [] }, top, probe: pr, problems: {}, spec });
     expect(ok.checks.find((x) => x.id === 'type-roles').pass).toBe(true);
   });
+  it('sectionOutline: sections in order, overlays skipped, geometry and cards without copy text', async () => {
+    const { sectionOutline } = await import('../../server/design/engine.js');
+    const pr = probe({
+      page: { w: 1440, h: 2000 },
+      sections: [
+        { y: 0, h: 800, bg: '#ffffff', padTop: 200, padBottom: 100 },
+        { y: 60, h: 700, bg: '#141414', padTop: 0, padBottom: 0 }, // overlay inside the hero
+        { y: 800, h: 900, bg: '#f4f4f4', padTop: 160, padBottom: 160 },
+      ],
+      texts: [T({ id: 'h', text: 'Rahasia judul asli', size: 80, weight: 700, x: 420, w: 600, y: 300 }), T({ id: 'k', text: 'Kartu', size: 20, y: 1000 })],
+      boxes: [0, 1, 2].map((i) => ({ x: 200 + i * 360, y: 1000, w: 335, h: 330, radius: 24, bg: '#ffffff', border: null, shadow: false })),
+      buttons: [{ x: 600, y: 500, w: 122, h: 44, radius: 9999, bg: '#141414' }],
+    });
+    const out = sectionOutline(pr, { name: 'Ref' });
+    expect(out).toContain('2 section');
+    expect(out).toMatch(/1\. y 0, tinggi 800px, latar #ffffff, padding atas 200 bawah 100; judul terbesar 80px\/700 1 baris rata tengah \(3 kata\)/);
+    expect(out).toMatch(/2\. y 800, .*3 kartu ~335×330px radius 24 latar #ffffff/);
+    expect(out).toContain('1 tombol (122×44 r9999 #141414)');
+    expect(out).not.toContain('Rahasia');
+    expect(out).not.toContain('#141414, padding');
+  });
 });

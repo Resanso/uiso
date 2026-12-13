@@ -328,6 +328,18 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           <Segmented value={settings.surface} onChange={(v) => setSettings({ surface: v })} options={[{ value: 'landing', label: 'Landing' }, { value: 'dashboard', label: 'Dashboard' }, { value: 'app', label: 'Aplikasi' }]} />
         </div>
         <div className="de-field">
+          <span>Mode</span>
+          <Segmented
+            testid="engine-mode"
+            value={settings.mode || 'inspire'}
+            onChange={(v) => setSettings({ mode: v })}
+            options={[
+              { value: 'inspire', label: 'Terinspirasi', title: 'Ambil kualitas terukur referensi (tipe, spasi, warna), layout sendiri' },
+              { value: 'clone', label: 'Tiru layout', title: 'Buat ulang layout referensi utama section demi section, dengan isi dan brand sendiri' },
+            ]}
+          />
+        </div>
+        <div className="de-field">
           <span>Tema</span>
           <Segmented value={settings.theme} onChange={(v) => setSettings({ theme: v })} options={[{ value: 'auto', label: 'Ikut ref' }, { value: 'light', label: 'Terang' }, { value: 'dark', label: 'Gelap' }]} />
         </div>
