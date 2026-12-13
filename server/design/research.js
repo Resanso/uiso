@@ -74,6 +74,7 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
   const id = `${slug(u.hostname.replace(/^www\./, '') + u.pathname)}-${mobile ? 'm' : 'd'}`;
   const out = path.join(dir, id);
   fs.mkdirSync(out, { recursive: true });
+  fs.rmSync(path.join(out, 'ui.jpg'), { force: true });
   const width = mobile ? 390 : 1440;
   onStatus(`Membuka ${url} (${width}px)…`);
   const res = await withContext(
@@ -121,9 +122,45 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
       const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), MAX_H);
       await page.screenshot({ path: path.join(out, 'full.png'), fullPage: true, clip: { x: 0, y: 0, width, height } });
       await page.screenshot({ path: path.join(out, 'view.jpg'), type: 'jpeg', quality: 78, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(height, mobile ? 1700 : 2400) } });
+      // product UI shown as a picture (help-center / changelog / gallery screenshots, the app shot inside a
+      // marketing page): crop the largest screen-shaped image so the product UI is studied, not its wrapper
+      const ui = await page.evaluate((maxH) => {
+        const H = Math.min(document.documentElement.scrollHeight, maxH);
+        const out = [];
+        const consider = (el, kind, src) => {
+          const r = el.getBoundingClientRect();
+          if (r.width < 480 || r.height < 250) return;
+          const a = r.width / r.height;
+          if (a < 1.15 || a > 2.6) return;
+          const y = r.top + window.scrollY;
+          if (y < 0 || y + r.height > H) return;
+          const cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.2) return;
+          if (/avatar|logo|icon|portrait|team|people|unsplash|stock|photo/i.test(src || '')) return;
+          out.push({ x: Math.round(r.left + window.scrollX), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), kind, src: String(src || '').slice(0, 300) });
+        };
+        for (const el of document.querySelectorAll('img')) if (el.complete && el.naturalWidth >= 600) consider(el, 'img', el.currentSrc || el.src);
+        for (const el of document.querySelectorAll('video[poster]')) consider(el, 'video', el.poster);
+        let n = 0;
+        for (const el of document.querySelectorAll('div, figure, section, a, span')) {
+          if (++n > 5000) break;
+          const bi = getComputedStyle(el).backgroundImage;
+          if (bi && bi.startsWith('url(')) consider(el, 'background', bi.slice(4, -1).replace(/["']/g, ''));
+        }
+        out.sort((a, b) => b.w * b.h - a.w * a.h || a.y - b.y);
+        return { best: out[0] || null, count: out.length };
+      }, MAX_H);
+      if (ui.best) {
+        try {
+          const b = ui.best;
+          await page.screenshot({ path: path.join(out, 'ui.jpg'), type: 'jpeg', quality: 85, fullPage: true, clip: { x: Math.max(0, b.x), y: b.y, width: Math.min(b.w, width - Math.max(0, b.x)), height: b.h } });
+        } catch {
+          ui.best = null;
+        }
+      }
       const probe = await page.evaluate(PROBE, { maxY: MAX_H });
       const meta = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '', login: !!document.querySelector('input[type=password]') && (document.body.innerText || '').length < 4000 }));
-      return { probe, meta, height };
+      return { probe, meta, height, ui };
     },
   );
   onStatus('Mengukur tipografi, warna, spasi, dan komponen…');
@@ -141,7 +178,8 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
     height: res.height,
     login: !!res.meta.login,
     metrics,
-    files: { full: `full.png`, view: `view.jpg` },
+    files: { full: `full.png`, view: `view.jpg`, ...(res.ui?.best ? { ui: 'ui.jpg' } : {}) },
+    ...(res.ui?.best ? { uiBox: res.ui.best, uiImages: res.ui.count } : {}),
   };
   fs.writeFileSync(path.join(out, 'ref.json'), JSON.stringify(ref, null, 1));
   return ref;

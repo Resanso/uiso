@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pusat Bantuan Klinik Demo — Memakai dasbor harian</title>
+<meta name="description" content="Contoh artikel pusat bantuan lokal yang memuat screenshot layar aplikasi nyata (untuk uji crop UI).">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Georgia, serif; color: #222; background: #fff; }
+  .top { height: 64px; display: flex; align-items: center; gap: 28px; padding: 0 48px; border-bottom: 1px solid #eee; font-family: system-ui, sans-serif; }
+  .top b { font-size: 17px; }
+  .top a { color: #555; text-decoration: none; font-size: 14px; }
+  article { max-width: 960px; margin: 48px auto 120px; font-size: 18px; line-height: 1.6; }
+  h1 { font-size: 38px; line-height: 1.2; margin-bottom: 16px; }
+  p { margin: 16px 0; }
+  figure { margin: 32px 0; }
+  figure img { width: 960px; height: 600px; display: block; border: 1px solid #ddd; border-radius: 6px; }
+  figcaption { font-size: 14px; color: #666; margin-top: 8px; font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+  <div class="top"><b>Bantuan Klinik Demo</b><a href="#">Memulai</a><a href="#">Janji temu</a><a href="#">Kasir</a><a href="#">Stok</a><a href="#">Hubungi kami</a></div>
+  <article>
+    <h1>Memakai dasbor harian</h1>
+    <p>Dasbor adalah layar pertama setelah masuk. Bagian atasnya merangkum hari ini: jumlah janji temu, pasien yang menunggu, pendapatan, dan obat yang stoknya menipis.</p>
+    <p>Di bawahnya, tabel janji temu bisa disaring per dokter dan per status, dan antrean di sebelah kanan menunjukkan urutan pasien yang menunggu.</p>
+    <figure><img src="ref-app-shot.jpg" alt="Screenshot dasbor Klinik Demo"><figcaption>Dasbor harian: baris ringkasan, tabel janji temu dengan filter, dan antrean.</figcaption></figure>
+    <p>Klik baris janji temu untuk membuka rekam medis pasien. Status berubah otomatis saat pasien didaftarkan di meja depan, saat diperiksa, dan saat sudah membayar di kasir.</p>
+    <p>Gunakan tab Hari ini, Minggu ini, dan Bulan ini untuk mengganti rentang ringkasan. Pencarian di bilah atas menemukan pasien, pemilik, atau nomor rekam medis.</p>
+    <p>Bila tabel kosong, berarti belum ada janji temu untuk filter yang dipilih; ubah filter atau buat janji temu baru dari halaman Janji temu.</p>
+  </article>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Klinik Demo — Dasbor (layar aplikasi contoh)</title>
+<meta name="description" content="Contoh layar aplikasi lokal untuk uji ekstraksi struktur: sidebar, bilah atas, baris KPI, tabel, antrean, jadwal.">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Inter, system-ui, sans-serif; color: #1c2430; background: #f5f6f8; font-size: 14px; }
+  .app { display: flex; min-height: 900px; }
+  aside { width: 232px; background: #fff; border-right: 1px solid #e4e7ec; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+  aside .brand { font-weight: 700; font-size: 16px; padding: 6px 10px 18px; }
+  aside a { display: block; padding: 8px 10px; border-radius: 6px; color: #475467; text-decoration: none; }
+  aside a.on { background: #eef4ff; color: #1d4ed8; font-weight: 600; }
+  .main { flex: 1; display: flex; flex-direction: column; }
+  header { height: 60px; background: #fff; border-bottom: 1px solid #e4e7ec; display: flex; align-items: center; gap: 16px; padding: 0 24px; }
+  header input { width: 320px; height: 34px; border: 1px solid #d0d5dd; border-radius: 6px; padding: 0 10px; font: inherit; }
+  header .who { margin-left: auto; color: #475467; }
+  .content { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid #e4e7ec; }
+  .tabs span { padding: 8px 0; color: #667085; }
+  .tabs span[aria-selected=true] { color: #1d4ed8; border-bottom: 2px solid #1d4ed8; font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .card { background: #fff; border: 1px solid #e4e7ec; border-radius: 8px; padding: 16px; }
+  .kpi .v { font-size: 26px; font-weight: 700; margin-top: 6px; }
+  .kpi .l { color: #667085; font-size: 13px; }
+  .row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  h2 { font-size: 15px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #f0f1f3; font-size: 13px; }
+  th { color: #667085; font-weight: 500; }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: #ecfdf3; color: #067647; }
+  .chip.w { background: #fffaeb; color: #b54708; }
+  .q { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f0f1f3; }
+  .filters { display: flex; gap: 8px; margin-bottom: 12px; }
+  .filters select { height: 30px; border: 1px solid #d0d5dd; border-radius: 6px; font: inherit; }
+  .slot { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f0f1f3; }
+  .slot b { width: 52px; color: #667085; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside role="navigation">
+    <div class="brand">Klinik Demo</div>
+    <a class="on" href="#">Dasbor</a><a href="#">Janji temu</a><a href="#">Pasien</a><a href="#">Rekam medis</a><a href="#">Kasir</a><a href="#">Stok obat</a><a href="#">Laporan</a>
+  </aside>
+  <div class="main">
+    <header><input type="search" placeholder="Cari pasien, pemilik, nomor RM…"><span class="who">drh. Sari · Cabang Kemang</span></header>
+    <div class="content">
+      <div class="tabs" role="tablist"><span role="tab" aria-selected="true">Hari ini</span><span role="tab">Minggu ini</span><span role="tab">Bulan ini</span></div>
+      <div class="kpis">
+        <div class="card kpi"><div class="l">Janji temu hari ini</div><div class="v">38</div></div>
+        <div class="card kpi"><div class="l">Pasien di antrean</div><div class="v">7</div></div>
+        <div class="card kpi"><div class="l">Pendapatan hari ini</div><div class="v">Rp 12,4 jt</div></div>
+        <div class="card kpi"><div class="l">Stok menipis</div><div class="v">5 item</div></div>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h2>Janji temu</h2>
+          <div class="filters"><select><option>Semua dokter</option></select><select><option>Semua status</option></select></div>
+          <table>
+            <thead><tr><th>Jam</th><th>Pasien</th><th>Pemilik</th><th>Dokter</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>08.30</td><td>Milo (kucing)</td><td>Rina A.</td><td>drh. Sari</td><td><span class="chip">Selesai</span></td></tr>
+              <tr><td>09.00</td><td>Bento (anjing)</td><td>Dimas P.</td><td>drh. Yoga</td><td><span class="chip w">Menunggu</span></td></tr>
+              <tr><td>09.30</td><td>Kiki (kelinci)</td><td>Ayu L.</td><td>drh. Sari</td><td><span class="chip w">Menunggu</span></td></tr>
+              <tr><td>10.00</td><td>Oyen (kucing)</td><td>Fajar N.</td><td>drh. Yoga</td><td><span class="chip">Hadir</span></td></tr>
+              <tr><td>10.30</td><td>Coco (anjing)</td><td>Lia M.</td><td>drh. Sari</td><td><span class="chip">Terjadwal</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Antrean</h2>
+          <div class="q"><span>1. Bento · vaksin</span><span>09.05</span></div>
+          <div class="q"><span>2. Kiki · kontrol</span><span>09.20</span></div>
+          <div class="q"><span>3. Luna · steril</span><span>09.40</span></div>
+          <div class="q"><span>4. Max · luka</span><span>09.55</span></div>
+          <div class="q"><span>5. Tom · cek darah</span><span>10.10</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

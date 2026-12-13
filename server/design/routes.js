@@ -20,7 +20,11 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
   // model calls follow the active provider (decided at start); mock mode researches the local demo pages
   engine.setProvider = (p) => {
     engine.llm = makeLlm(p);
-    engine.mockCandidates = engine.llm ? null : () => ['ref-saas', 'halaman-lama', 'ref-translucent'].map((f) => ({ url: `${baseUrl}/demo/${f}.html`, name: f, source: 'demo lokal', why: 'kandidat contoh (mode mock)' }));
+    // mock mode: local demo pages; app briefs also get a live app screen and a help article with a screenshot
+    engine.mockCandidates = engine.llm
+      ? null
+      : (cls) =>
+          [...(cls && (cls.screenType === 'dashboard' || cls.screenType === 'app') ? [['ref-app', 'demo'], ['ref-help', 'help']] : []), ['ref-saas', 'marketing'], ['halaman-lama', 'marketing'], ['ref-translucent', 'marketing']].map(([f, kind]) => ({ url: `${baseUrl}/demo/${f}.html`, name: f, source: 'demo lokal', kind, why: 'kandidat contoh (mode mock)' }));
   };
   if (provider) engine.setProvider(provider);
   const wrap = (fn) => async (req, res) => {

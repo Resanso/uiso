@@ -2,6 +2,7 @@
 // spacing, color tokens, radius, layout patterns, components) plus Mini Pen variables. The first reference
 // is the primary one (its palette is used; palettes of different sites are never averaged).
 import { median } from './metrics.js';
+import { normalizeStructure, structureText } from './structure.js';
 import { hexToOklch, oklchStr, darkFor, chroma, lightness, contrast, toHex } from './color.js';
 
 const FONT_MAP = [
@@ -212,6 +213,9 @@ export function buildSpec(refs, opts = {}) {
       type: { name: T.name, ratio: T.metrics.type.display && T.metrics.type.body ? Math.round((T.metrics.type.display / T.metrics.type.body) * 100) / 100 : null, displayWeight: T.metrics.type.displayWeight || null, tracking: T.metrics.type.displayTracking ?? null },
       details: { name: D.name, cardRadius: D.metrics.radius.card || null, pill: !!D.metrics.button?.pill, buttonHeight: D.metrics.button?.height || null },
     };
+    // arrangement of the layout reference (DOM for live screens, vision for screenshot references)
+    const st = L.structureSource === 'none' ? null : normalizeStructure(L.structure || L.metrics.structure);
+    if (st) spec.fidelity.structure = { name: L.name, source: L.structureSource || 'dom', ...st };
   }
   spec.variables = specVariables(spec);
   spec.markdown = specMarkdown(spec, list);
@@ -240,6 +244,7 @@ function specMarkdown(spec, refs) {
   return [
     `DESIGN SPEC (diekstrak dari ${refs.length} referensi: ${refs.map((r) => r.name).join(', ')}; ukuran ${spec.mobile ? 'mobile 390' : 'desktop 1440'}; tema ${spec.theme})`,
     ...(spec.roles ? [`- Peran referensi: layout & ritme dari ${spec.roles.layout.name}; tipografi dari ${spec.roles.type.name}; detail komponen dari ${spec.roles.details.name}.`] : []),
+    ...(spec.fidelity?.structure ? [`- Struktur layout (ikuti susunannya, dari ${spec.fidelity.structure.name}): ${structureText(spec.fidelity.structure)}.`] : []),
     `- Font: heading "${spec.fonts.heading}", body "${spec.fonts.body}"${spec.fonts.mono ? `, mono "${spec.fonts.mono}" (hanya data/kode)` : ''}. Terukur di referensi: ${spec.fonts.measured.heading} / ${spec.fonts.measured.body}.`,
     `- Skala tipe (HANYA ukuran ini): ${t}. Variabel $size.<role>.`,
     `- Spasi: grid ${spec.spacing.base}px; skala ${spec.spacing.scale.join('/')}; padding section ${spec.spacing.sectionPad}. Variabel $space.1..${spec.spacing.scale.length}, $space.section.`,

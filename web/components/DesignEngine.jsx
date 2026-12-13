@@ -16,6 +16,7 @@ function host(u) {
 
 const ROLE_LABEL = { layout: 'Layout', type: 'Tipografi', details: 'Detail' };
 const STATUS_LABEL = { antre: 'antre', menangkap: 'menangkap…', ok: 'terukur', dilewati: 'dilewati', gagal: 'gagal' };
+const KIND_LABEL = { help: 'pusat bantuan', docs: 'dokumentasi', changelog: 'changelog', demo: 'demo publik', gallery: 'galeri layar', tour: 'tur produk', marketing: 'situs pemasaran' };
 
 function Research({ R, pinned, busy, onChoose, onPin }) {
   if (!R) return null;
@@ -41,6 +42,14 @@ function Research({ R, pinned, busy, onChoose, onPin }) {
       {R.chosen && (
         <div className="de-chosen" data-testid="research-chosen">
           <strong>Dipilih:</strong> {R.chosen.text}
+          {(() => {
+            const L = R.candidates.find((x) => x.refId && x.refId === R.chosen.roles?.layout);
+            return L?.structureText ? (
+              <div className="de-structure" data-testid="research-structure">
+                <strong>Struktur acuan ({L.name}, {L.structureSource === 'vision' ? 'dibaca dari screenshot' : 'diukur dari DOM'}):</strong> {L.structureText}
+              </div>
+            ) : null;
+          })()}
         </div>
       )}
       <div className="de-cands">
@@ -51,7 +60,7 @@ function Research({ R, pinned, busy, onChoose, onPin }) {
             <div key={x.url} className={`de-cand ${chosen ? 'on' : ''} ${x.status !== 'ok' ? 'off' : ''}`} data-testid={`cand-${i}`}>
               {x.refId ? (
                 <a className="de-thumb sm" href={`/api/design/ref-file/${x.refId}/full.png`} target="_blank" rel="noreferrer" title="Buka screenshot penuh">
-                  <img src={`/api/design/ref-file/${x.refId}/view.jpg`} alt={`Screenshot ${x.name}`} loading="lazy" />
+                  <img src={`/api/design/ref-file/${x.refId}/${x.thumb || 'view.jpg'}`} alt={`Screenshot ${x.name}`} loading="lazy" />
                 </a>
               ) : (
                 <div className="de-thumb sm empty" />
@@ -70,6 +79,21 @@ function Research({ R, pinned, busy, onChoose, onPin }) {
                 <div className="de-meta">
                   {host(x.url)} · {x.source}
                 </div>
+                {(x.ui || x.kind) && (
+                  <div className="de-chips">
+                    {x.ui && (
+                      <span className={`tag ${x.ui === 'app' ? 'ok' : 'muted'}`} data-testid={`cand-ui-${i}`} title={x.uiBy === 'model' ? 'dinilai model dari screenshot' : 'dari pengukuran halaman'}>
+                        {x.ui === 'app' ? (x.uiWhere === 'image' ? 'UI aplikasi · screenshot' : 'UI aplikasi · halaman langsung') : 'pemasaran'}
+                      </span>
+                    )}
+                    {x.kind && (
+                      <span className="tag" data-testid={`cand-kind-${i}`}>
+                        {KIND_LABEL[x.kind] || x.kind}
+                      </span>
+                    )}
+                    {x.adjust ? <span className="tag">{x.adjust > 0 ? '+' : ''}{x.adjust}</span> : null}
+                  </div>
+                )}
                 {x.roles?.length > 0 && (
                   <div className="de-chips">
                     {x.roles.map((r) => (

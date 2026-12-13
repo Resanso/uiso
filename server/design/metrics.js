@@ -156,5 +156,6 @@ export function summarize(p) {
       kickers,
     },
     a11y: { lowContrastTexts: lowContrast, texts: texts.length },
+    structure: p.structure && !p.structure.error ? p.structure : null,
   };
 }

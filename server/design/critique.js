@@ -4,6 +4,7 @@
 import { resolveValue } from '../../shared/doc.js';
 import { summarize, median } from './metrics.js';
 import { contrast, chroma, toHex, deltaE } from './color.js';
+import { structureCompare, structureText } from './structure.js';
 
 const BUZZ = ['elevate', 'seamless', 'unleash', 'leverage', 'delve', 'crucial', 'pivotal', 'revolutioni', 'next-gen', 'cutting-edge', 'game-changer', 'game changer', 'supercharge', 'unlock', 'empower', 'effortless', 'world-class', 'state-of-the-art', 'tingkatkan produktivitas', 'revolusioner', 'tanpa batas', 'solusi terbaik', 'terdepan', 'canggih', 'mulus', 'transformasi digital', 'all-in-one', 'satu platform untuk semua'];
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
@@ -136,6 +137,23 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     if (m.button && F.details.buttonHeight && !near(m.button.height, F.details.buttonHeight, { abs: 6 })) offD.push(`tinggi tombol ${m.button.height} vs ${F.details.buttonHeight}`);
     if (m.button && !!m.button.pill !== F.details.pill) offD.push(`tombol ${m.button.pill ? 'pill' : 'bersudut'}, referensi ${F.details.pill ? 'pill' : 'bersudut'}`);
     add({ id: 'fidelity-details', group: G, label: `Detail komponen setia ke ${F.details.name}`, pass: !offD.length, detail: offD.length ? offD.join('; ') : `Radius kartu dan bentuk tombol seperti ${F.details.name}`, fix: `Samakan radius ($radius.*) dan bentuk/tinggi tombol dengan ${F.details.name}.` });
+    if (F.structure && probe.structure && !probe.structure.error) {
+      const cmp = structureCompare(F.structure, probe.structure);
+      if (cmp) {
+        const pct = Math.round(cmp.score * 100);
+        add({
+          id: 'fidelity-structure',
+          group: G,
+          label: `Susunan layout setia ke ${F.structure.name} (≥ 70%)`,
+          severity: cmp.score < 0.5 ? 'error' : 'warn',
+          pass: cmp.score >= 0.7,
+          detail: `Kemiripan struktur ${pct}% (navigasi ${Math.round(cmp.parts.nav * 100)}, kolom ${Math.round(cmp.parts.columns * 100)}, jenis panel ${Math.round(cmp.parts.regions * 100)}, urutan ${Math.round(cmp.parts.order * 100)}, kepadatan ${Math.round(cmp.parts.density * 100)}, pola ${Math.round(cmp.parts.patterns * 100)}).${cmp.mismatches.length ? ' ' + cmp.mismatches.join('; ') + '.' : ''} Hasil: ${structureText(probe.structure)}. Referensi: ${structureText(F.structure)}.`,
+          fix: cmp.fixes.length ? cmp.fixes.join(' ') : `Pertahankan susunan seperti ${F.structure.name}.`,
+          score: cmp.score,
+          parts: cmp.parts,
+        });
+      }
+    }
   }
 
   // ---------- anti-slop ----------

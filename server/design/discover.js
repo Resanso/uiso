@@ -4,6 +4,11 @@
 // the whole pipeline is testable without network.
 
 export const GALLERIES = ['land-book.com', 'lapa.ninja', 'saaslandingpage.com', 'godly.website', 'onepagelove.com', 'siteinspire.com', 'mobbin.com (public pages only)'];
+// public pages of galleries that show REAL app screens (screenshots of shipped products, no login needed)
+export const APP_GALLERIES = ['saasinterface.com', 'saasframe.io', 'nicelydone.club'];
+// where a candidate comes from; anything but 'marketing' is expected to show the real product UI
+export const SOURCE_KINDS = ['help', 'docs', 'changelog', 'demo', 'gallery', 'tour', 'marketing'];
+export const KIND_LABEL_ID = { help: 'pusat bantuan', docs: 'dokumentasi', changelog: 'changelog', demo: 'demo publik', gallery: 'galeri layar', tour: 'tur produk', marketing: 'situs pemasaran' };
 export const ROLES = ['layout', 'type', 'details'];
 // a part (type, details) goes to another reference when it scores within this many points of the one already used
 const DIVERSITY = 14;
@@ -58,12 +63,30 @@ Search terms to start from: ${(cls.searchTerms || []).join('; ')}.
 Use WebSearch (at most 6 searches; at least 2 of them must be site: searches on the galleries below). Good sources:
 - curated galleries of real shipped sites: ${GALLERIES.join(', ')} (e.g. search "site:land-book.com <category>", "site:saaslandingpage.com <category>", "site:lapa.ninja <category>"); a gallery entry names the real product, so return the PRODUCT's own URL, never the gallery page;
 - the real websites of well-designed products in the same or an adjacent category (known for strong design: clear hierarchy, confident typography, restraint).
-${landing ? '- For a landing page: return product marketing home pages.' : '- For a dashboard/app screen: real app screens are usually behind login, so return PUBLIC live app UIs that need no login: public demo dashboards (e.g. an analytics product\'s live demo), public status/analytics/changelog pages, open-source apps with a public demo, storefront/admin demos. If you cannot find enough, fill up with the product sites of strong apps in the category whose public pages show the real product UI large.'}
+${landing ? '- For a landing page: return product marketing home pages.' : ''}
 Rules: real products only (no Dribbble/Behance concepts, no templates/themes marketplaces, no articles or listicles, no app-store pages), no login pages, publicly reachable without sign-up, prefer distinctive non-generic design over big-brand defaults, at most one URL per domain, mix of sources. Return ${max} candidates.
-Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<gallery or 'web search'>","why":"<one short sentence in Indonesian: why this is relevant and well designed>"}]}`;
+Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<gallery or 'web search'>","kind":"marketing","why":"<one short sentence in Indonesian: why this is relevant and well designed>"}]}`;
+}
+
+/** Dashboard/app briefs: find pages that SHOW REAL IN-APP SCREENS, not vendors' marketing pages. */
+export function discoverAppPrompt(cls, { max = 8 } = {}) {
+  return `You are a senior product designer doing reference research BEFORE designing an in-app ${cls.screenType} screen. Marketing home pages are NOT what we need: we need pages that show the REAL logged-in product UI of shipped apps in this category, so we can learn navigation, panel layout, data density, tables/lists, filters, status chips.
+Category: ${cls.productType}; screen: ${cls.screenType}; audience: ${cls.audience}; tone: ${cls.tone}.
+Search terms to start from: ${(cls.searchTerms || []).join('; ')}.
+
+Use WebSearch (at most 7 searches). First identify 4-6 real, well-designed products in this category (or an adjacent one with the same kind of screen), then find, per product, ONE public page that shows its in-app screens large:
+- help center / knowledge base / docs articles about the main screen (e.g. "<product> help dashboard", "site:help.<product>.com appointments", "<product> knowledge base calendar view"): they are full of real app screenshots;
+- changelog / release notes / "what's new" pages with screenshots of new screens;
+- public live demos or sandboxes that open the real app without sign-up;
+- product tours / "how it works" / feature pages that show the app screen big (one per product);
+- public pages of real-app screenshot galleries: ${APP_GALLERIES.join(', ')} (e.g. "site:saasinterface.com dashboard <category>"); here return the gallery's page for that app screen (it is a screenshot of a shipped product);
+- only if nothing else exists for a product: its marketing page, when it embeds a large real app screenshot.
+Never: login/sign-up pages, pages behind a paywall, concept shots (Dribbble/Behance), UI kits/templates, articles or listicles, app stores. Respect robots: skip sites that block crawlers. At most one URL per domain. At least ${Math.ceil(max * 0.6)} of the ${max} candidates must be non-marketing (help, docs, changelog, demo, gallery, tour).
+Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<where you found it>","kind":"help|docs|changelog|demo|gallery|tour|marketing","why":"<one short sentence in Indonesian: which real screen it shows and why it is relevant>"}]}`;
 }
 
 export function rankPrompt(cls, brief, list) {
+  const app = isAppBrief(cls);
   return `Kamu art director senior. Nilai kandidat referensi UI nyata ini untuk brief di bawah, dari screenshot (bagian atas halaman) dan angka terukurnya.
 Brief: """${String(brief).slice(0, 1200)}"""
 Kategori: ${cls.productType} · layar ${cls.screenType} · pengguna ${cls.audience} · nada ${cls.tone}.
@@ -74,9 +97,35 @@ Untuk setiap kandidat beri nilai 0-10:
 - generic: seberapa mirip "template AI/SaaS generik" (10 = sangat generik)
 - layout, typography, details: seberapa layak bagian itu diambil sebagai acuan
 Lalu reason (1 kalimat bahasa Indonesia, spesifik, sebut apa yang bagus/kurang) dan take (bagian terbaik untuk diambil: "layout" | "type" | "details").
-Balas HANYA JSON: {"scores":[{"i":<nomor kandidat>,"fit":n,"quality":n,"distinct":n,"generic":n,"layout":n,"typography":n,"details":n,"reason":"…","take":"…"}]}
+${app ? `Brief ini layar APLIKASI (${cls.screenType}), jadi bedakan UI aplikasi nyata dari halaman pemasaran:
+- ui: "app" bila yang terlihat adalah layar aplikasi nyata yang dipakai pengguna setelah login (navigasi aplikasi, tabel/daftar data, filter, panel), "marketing" bila halaman promosi (hero, tagline, CTA daftar, testimoni) tanpa layar aplikasi yang jelas;
+- uiWhere: "page" bila halaman itu sendiri adalah layar aplikasinya (demo langsung), "image" bila layar aplikasinya ada sebagai screenshot di dalam halaman (pusat bantuan, changelog, galeri, atau screenshot di halaman pemasaran; gambar "crop UI" bila dilampirkan adalah screenshot itu), "none" bila tidak ada;
+- structure (hanya bila ui = "app"; baca dari layar aplikasinya, bukan dari halaman pembungkusnya): {"nav":"sidebar|topbar|sidebar+topbar|none","columns":<jumlah kolom panel di isi utama>,"rows":[{"kinds":[<jenis panel dari kiri ke kanan>]}],"density":"low|medium|high","patterns":[<dari: table, list, cards, chips, status-chips, search, filters, tabs, pagination, empty-state, loading, avatars, chart>]}; jenis panel: kpi-row, kpi, table, list, schedule, chart, detail, form, card, cards, media; rows urut dari atas;
+- notes (1 kalimat): pola aplikasi yang layak ditiru (navigasi, grid, kepadatan, tabel/daftar/kartu, filter, keadaan kosong/memuat, chip status).
+Untuk brief aplikasi, "fit" dan "layout" halaman pemasaran tanpa layar aplikasi maksimal 4.
+` : ''}Balas HANYA JSON: {"scores":[{"i":<nomor kandidat>,"fit":n,"quality":n,"distinct":n,"generic":n,"layout":n,"typography":n,"details":n,"reason":"…","take":"…"${app ? ',"ui":"app|marketing","uiWhere":"page|image|none","structure":{…},"notes":"…"' : ''}}]}
 Kandidat:
-${list.map((c, i) => `${i + 1}. ${c.name} (${c.url}) — ${c.metricsLine}`).join('\n')}`;
+${list.map((c, i) => `${i + 1}. ${c.name} (${c.url})${c.kind ? ` [sumber: ${KIND_LABEL_ID[c.kind] || c.kind}]` : ''} — ${c.metricsLine}${c.imageNote ? ` — ${c.imageNote}` : ''}`).join('\n')}`;
+}
+
+export const isAppBrief = (cls) => cls?.screenType === 'dashboard' || cls?.screenType === 'app';
+
+/**
+ * Is this candidate real app UI or marketing? From the vision judgement when present, else from what was
+ * measured: a live page whose DOM is an app screen, or a cropped product screenshot on a help/changelog/
+ * gallery page. Returns { ui: 'app'|'marketing', where: 'page'|'image'|'none', by: 'model'|'terukur' }.
+ */
+export function uiClass(c, ref) {
+  if (c.llm?.ui === 'app' || c.llm?.ui === 'marketing') return { ui: c.llm.ui, where: ['page', 'image', 'none'].includes(c.llm.uiWhere) ? c.llm.uiWhere : c.llm.ui === 'app' ? (ref?.files?.ui ? 'image' : 'page') : 'none', by: 'model' };
+  if (ref?.metrics?.structure?.screen === 'app') return { ui: 'app', where: 'page', by: 'terukur' };
+  if (ref?.files?.ui && c.kind && c.kind !== 'marketing') return { ui: 'app', where: 'image', by: 'terukur' };
+  return { ui: 'marketing', where: ref?.files?.ui ? 'image' : 'none', by: 'terukur' };
+}
+
+/** Score adjustment for app briefs: real app UI ranks above marketing pages. */
+export function appAdjust(cls, uc) {
+  if (!isAppBrief(cls) || !uc) return 0;
+  return uc.ui === 'app' ? (uc.where === 'page' ? 14 : 10) : -18;
 }
 
 /** One line of measured facts for the ranking prompt and the UI. */
@@ -136,7 +185,9 @@ export function selectReferences(candidates, { forced = {}, max = 3, minTotal = 
       roles[role] = forced[role];
       continue;
     }
-    const ranked = use.map((c) => ({ c, v: c.total + (c.llm ? (Number(c.llm[aspect[role]]) || 0) * 4 : 0) + (c.pinned ? 15 : 0) })).sort((a, b) => b.v - a.v);
+    // c.boost: per-role adjustment (app briefs: the layout comes from real app UI; type/details from
+    // screens that were actually measured, not from a help page around a screenshot)
+    const ranked = use.map((c) => ({ c, v: c.total + (c.llm ? (Number(c.llm[aspect[role]]) || 0) * 4 : 0) + (c.pinned ? 15 : 0) + (c.boost?.[role] || 0) })).sort((a, b) => b.v - a.v);
     // prefer learning each part from a different real product when one is nearly as strong for that part
     const taken = new Set(Object.values(roles));
     const fresh = ranked.find((x) => !taken.has(x.c.id));
@@ -174,7 +225,7 @@ export function rolesText(roles, nameOf) {
 const NOT_REFS = ['dribbble.com', 'behance.net', 'pinterest.com', 'land-book.com', 'lapa.ninja', 'saaslandingpage.com', 'godly.website', 'onepagelove.com', 'siteinspire.com', 'awwwards.com', 'themeforest.net', 'envato.com', 'apps.apple.com', 'play.google.com', 'medium.com', 'youtube.com', 'saasinterface.com', 'saasframe.io', 'refero.design', 'mobbin.com'];
 
 /** Clean, dedupe (one per domain) and validate discovered candidates. */
-export function cleanCandidates(list, { max = 8, skipHosts = [] } = {}) {
+export function cleanCandidates(list, { max = 8, skipHosts = [], app = false } = {}) {
   const seen = new Set(skipHosts);
   const out = [];
   for (const c of Array.isArray(list) ? list : []) {
@@ -187,14 +238,27 @@ export function cleanCandidates(list, { max = 8, skipHosts = [] } = {}) {
     if (!/^https?:$/.test(u.protocol)) continue;
     const host = u.hostname.replace(/^www\./, '');
     // galleries, concept sites and stores are sources, not references
-    if (NOT_REFS.some((s) => host === s || host.endsWith('.' + s))) continue;
+    const appGallery = APP_GALLERIES.some((s) => host === s || host.endsWith('.' + s));
+    if (NOT_REFS.some((s) => host === s || host.endsWith('.' + s)) && !(app && appGallery)) continue;
     if (/\/(login|signin|sign-in|signup|register|auth)\b/i.test(u.pathname)) continue;
     // one per domain (local pages, e.g. mock/demo, are told apart by path)
     const key = host === 'localhost' || host === '127.0.0.1' ? u.href : host;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ url: u.href, host, name: String(c.name || host).slice(0, 40), source: String(c.source || 'web search').slice(0, 40), why: String(c.why || '').slice(0, 240) });
+    const kind = SOURCE_KINDS.includes(c.kind) ? c.kind : appGallery ? 'gallery' : guessKind(u);
+    out.push({ url: u.href, host, name: String(c.name || host).slice(0, 40), source: String(c.source || 'web search').slice(0, 40), kind, why: String(c.why || '').slice(0, 240) });
     if (out.length >= max) break;
   }
   return out;
+}
+
+/** Source kind from the URL when the model did not say. */
+export function guessKind(u) {
+  const h = u.hostname, p = u.pathname.toLowerCase();
+  if (/^(help|support|docs|kb|knowledge|learn|guide|manual)\./.test(h) || /\/(help|support|kb|knowledge-?base|hc\/|articles?\/)/.test(p)) return 'help';
+  if (/^docs\./.test(h) || /\/docs?\//.test(p)) return 'docs';
+  if (/changelog|release-?notes|whats-?new|updates/.test(h + p)) return 'changelog';
+  if (/^(demo|sandbox|app|try)\./.test(h) || /\/(demo|sandbox|live-demo)\b/.test(p)) return 'demo';
+  if (/\/(tour|product-tour|how-it-works)\b/.test(p)) return 'tour';
+  return 'marketing';
 }

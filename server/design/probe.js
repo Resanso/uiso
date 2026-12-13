@@ -102,6 +102,7 @@ export function PROBE(opts = {}) {
   const boxes = [];
   const buttons = [];
   const containers = [];
+  const boxEls = [];
   const all = root.querySelectorAll('*');
   let gradients = 0;
   let gradientText = 0;
@@ -195,6 +196,7 @@ export function PROBE(opts = {}) {
         if (mx - mn > 40) accentLike += w * h;
       }
     } else if (isBox) {
+      boxEls.push(el);
       boxes.push({ id, x, y, w, h, radius, bg: bg && bg.a > 0.05 ? hex(bg) : null, border: hasBorder ? bw : null, shadow: cs.boxShadow !== 'none', pad: [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingRight) || 0, parseFloat(cs.paddingBottom) || 0, parseFloat(cs.paddingLeft) || 0] });
     }
     // layout containers: flex/grid gaps and paddings
@@ -203,6 +205,170 @@ export function PROBE(opts = {}) {
       containers.push({ id, x, y, w, h, dir: cs.display.includes('grid') ? 'grid' : cs.flexDirection, gap, pad: [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingRight) || 0, parseFloat(cs.paddingBottom) || 0, parseFloat(cs.paddingLeft) || 0], n: el.children.length, cols: cs.display.includes('grid') ? cs.gridTemplateColumns.split(' ').length : 0 });
     }
   }
+  // ---- structure: how the screen is arranged (nav placement, panels in rows/columns, what each panel is, order,
+  // density, recurring patterns). Same schema the vision model returns for screenshot references (server/design/structure.js).
+  const STRUCTURE = () => {
+    const pageH = Math.min(maxY, Math.round(root.scrollHeight || rootRect.height));
+    const vh = Math.min(pageH, 1100);
+    const relRect = (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + window.scrollX - ox, y: r.top + window.scrollY - oy, w: r.width, h: r.height };
+    };
+    const inside = (a, b, tol = 2) => a.x >= b.x - tol && a.y >= b.y - tol && a.x + a.w <= b.x + b.w + tol && a.y + a.h <= b.y + b.h + tol;
+    const centerIn = (t, b) => t.x + t.w / 2 >= b.x && t.x + t.w / 2 <= b.x + b.w && t.y + t.h / 2 >= b.y && t.y + t.h / 2 <= b.y + b.h;
+    const nameOf = (el) => ((el && (el.getAttribute('data-name') || el.getAttribute('aria-label') || el.id || (typeof el.className === 'string' ? el.className : ''))) || '').toLowerCase();
+    const sem = [...root.querySelectorAll('nav, aside, header, [role=navigation], [role=banner], table, [role=table], [role=grid], svg, canvas, img, video, input, select, textarea, [role=tab], [role=tablist], [data-illus], [aria-busy=true]')]
+      .map((el) => ({ el, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || '', r: relRect(el) }))
+      .filter((o) => o.r.w >= 1 && o.r.h >= 1 && o.r.y < maxY);
+    const cands = boxes.map((b, i) => ({ r: { x: b.x, y: b.y, w: b.w, h: b.h }, el: boxEls[i], bg: b.bg, border: b.border }))
+      .concat(sem.filter((o) => /^(nav|aside|header)$/.test(o.tag) || /navigation|banner/.test(o.role)).map((o) => ({ r: o.r, el: o.el })));
+    const textsIn = (r) => texts.filter((t) => centerIn(t, r));
+    // navigation: a tall narrow column on the left edge, and/or a full-width bar at the top
+    let sidebar = null;
+    for (const c of cands) {
+      const r = c.r;
+      if (r.x > Math.max(8, pageW * 0.02) || r.w < 48 || r.w > Math.min(360, pageW * 0.3) || r.h < vh * 0.6 || r.y > 90) continue;
+      const n = textsIn(r).length + sem.filter((o) => (o.tag === 'svg' || o.tag === 'img') && centerIn(o.r, r)).length;
+      if (n >= 4 && (!sidebar || r.h * r.w > sidebar.h * sidebar.w)) sidebar = r;
+    }
+    const x0 = sidebar ? sidebar.x + sidebar.w : 0;
+    let topbar = null;
+    for (const c of cands) {
+      const r = c.r;
+      if (r.y > 12 || r.h < 36 || r.h > 120 || r.w < (pageW - x0) * 0.6 || r.x + r.w < pageW * 0.7) continue;
+      if (sidebar && inside(r, sidebar)) continue;
+      const n = textsIn(r).length + sem.filter((o) => /input|svg|img/.test(o.tag) && centerIn(o.r, r)).length;
+      if (n >= 2 && (!topbar || r.h < topbar.h)) topbar = r;
+    }
+    const nav = sidebar && topbar ? 'sidebar+topbar' : sidebar ? 'sidebar' : topbar ? 'topbar' : 'none';
+    const main = { x: x0, y: topbar ? topbar.y + topbar.h : 0, w: pageW - x0, h: 0 };
+    main.h = pageH - main.y;
+    const mainArea = Math.max(1, main.w * Math.min(main.h, Math.max(vh, 900)));
+    // panels: top-level visual containers in the main area
+    let panels = cands.filter((c) => {
+      const r = c.r;
+      if (r.w < 96 || r.h < 52) return false;
+      if (!centerIn(r, main)) return false;
+      if ((sidebar && inside(r, sidebar)) || (topbar && inside(r, topbar))) return false;
+      if (r.w >= main.w * 0.9 && r.h >= Math.min(main.h, vh) * 0.75) return false; // the page/main wrapper itself
+      return true;
+    });
+    panels = panels.filter((p) => !panels.some((q) => q !== p && inside(p.r, q.r) && q.r.w * q.r.h > p.r.w * p.r.h));
+    panels.sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x);
+    const timeRe = /\b([01]?\d|2[0-3])[:.][0-5]\d\b/;
+    const dayRe = /^(sen|sel|rab|kam|jum|sab|min|senin|selasa|rabu|kamis|jumat|sabtu|minggu|mon|tue|wed|thu|fri|sat|sun)[.,]?$/i;
+    const classify = (p) => {
+      const r = p.r;
+      const T = textsIn(r);
+      const nm = nameOf(p.el);
+      const has = (re) => sem.some((o) => re.test(o.tag) && centerIn(o.r, r));
+      const bigSvg = sem.some((o) => (o.tag === 'svg' || o.tag === 'canvas') && centerIn(o.r, r) && o.r.w >= Math.min(160, r.w * 0.5) && o.r.h >= 60);
+      const media = sem.filter((o) => (o.tag === 'img' || o.tag === 'video' || o.el.hasAttribute('data-illus')) && centerIn(o.r, r)).reduce((s, o) => s + o.r.w * o.r.h, 0);
+      // rows of texts (y bands)
+      const bands = [];
+      for (const t of T.slice().sort((a, b) => a.y - b.y)) {
+        const b = bands.find((x) => Math.abs(x.y - (t.y + t.h / 2)) < 8);
+        if (b) b.n++;
+        else bands.push({ y: t.y + t.h / 2, n: 1 });
+      }
+      const wideRows = bands.filter((b) => b.n >= 3).length;
+      const rows = bands.length;
+      const times = T.filter((t) => timeRe.test(t.text)).length;
+      const days = T.filter((t) => dayRe.test(t.text)).length;
+      const bigNums = T.filter((t) => t.size >= 20 && /\d/.test(t.text) && t.text.length <= 16).length;
+      const bigNum = bigNums > 0;
+      const btns = buttons.filter((b) => centerIn(b, r)).length;
+      const timeAxis = bands.some((b) => T.filter((t) => Math.abs(t.y + t.h / 2 - b.y) < 8 && timeRe.test(t.text)).length >= 5);
+      const inputs = sem.filter((o) => /input|select|textarea/.test(o.tag) && centerIn(o.r, r)).length;
+      const inner = boxes.filter((b) => centerIn(b, r) && b.w < r.w * 0.9);
+      const bottoms = new Map();
+      for (const b of inner) if (b.w <= 64 && b.h >= 8) bottoms.set(Math.round((b.y + b.h) / 3), (bottoms.get(Math.round((b.y + b.h) / 3)) || 0) + 1);
+      const bars = Math.max(0, ...bottoms.values());
+      if (/calendar|kalender|jadwal|schedule|agenda|timeline/.test(nm)) return 'schedule';
+      if (/chart|grafik|diagram|tren|trend|graph/.test(nm) || bigSvg || bars >= 5) return 'chart';
+      if (r.h <= 220 && bigNums >= 2 && r.w >= main.w * 0.5) return 'kpi-row';
+      if ((/kpi|stat\b|metric|metrik/.test(nm) && r.h <= 240) || (r.h <= 190 && bigNum && T.length <= 7)) return 'kpi';
+      if (timeAxis) return 'schedule';
+      if (/detail|terpilih|selected|profil|profile|inspector/.test(nm) || (btns >= 2 && rows >= 6 && r.w <= main.w * 0.45)) return 'detail';
+      if (/table|tabel/.test(nm) || has(/^table$/) || sem.some((o) => /table|grid/.test(o.role) && centerIn(o.r, r)) || wideRows >= 4) return 'table';
+      if (days >= 5 || (times >= 6 && rows >= 6 && wideRows < 2 && T.filter((t) => timeRe.test(t.text) && Math.abs(t.x - T.find((u) => timeRe.test(u.text)).x) < 6).length >= 6)) return 'schedule';
+      if (inputs >= 2 || /form/.test(nm)) return 'form';
+      if (/list|daftar|antre|queue|feed|aktivitas|activity/.test(nm) || rows >= 4) return 'list';
+      if (media >= r.w * r.h * 0.45) return 'media';
+      return 'card';
+    };
+    const items = panels.slice(0, 60).map((p) => ({ kind: classify(p), name: nameOf(p.el).slice(0, 40), x: Math.round(p.r.x), y: Math.round(p.r.y), w: Math.round(p.r.w), h: Math.round(p.r.h) }));
+    // rows: panels whose vertical spans overlap by half of the shorter one
+    const rowsOut = [];
+    for (const it of items) {
+      const row = rowsOut.find((rw) => Math.min(rw.y + rw.h, it.y + it.h) - Math.max(rw.y, it.y) >= Math.min(rw.minH, it.h) * 0.5);
+      if (row) {
+        row.items.push(it);
+        const b = Math.max(row.y + row.h, it.y + it.h);
+        row.y = Math.min(row.y, it.y);
+        row.h = b - row.y;
+        row.minH = Math.min(row.minH, it.h);
+      } else rowsOut.push({ y: it.y, h: it.h, minH: it.h, items: [it] });
+    }
+    rowsOut.sort((a, b) => a.y - b.y);
+    const rows = rowsOut.map((rw) => {
+      const its = rw.items.sort((a, b) => a.x - b.x);
+      // panels stacked inside one column of the row count once
+      const cols = [];
+      for (const it of its) if (!cols.some((c) => Math.min(c.x + c.w, it.x + it.w) - Math.max(c.x, it.x) > Math.min(c.w, it.w) * 0.5)) cols.push(it);
+      return { y: rw.y, kinds: its.map((i) => i.kind), cols: cols.length, widths: cols.map((c) => Math.round((c.w / main.w) * 100) / 100) };
+    });
+    // regions in reading order; a row of KPI tiles is one region
+    const regions = [];
+    for (const rw of rows) {
+      const kinds = rw.kinds;
+      if (kinds.filter((k) => k === 'kpi').length >= 2 && !kinds.includes('kpi-row')) {
+        regions.push('kpi-row');
+        for (const k of kinds) if (k !== 'kpi') regions.push(k);
+      } else regions.push(...kinds);
+    }
+    const columns = Math.max(0, ...rows.map((r) => r.cols));
+    const mainTexts = texts.filter((t) => centerIn(t, main) && t.y < main.y + Math.max(vh, 900));
+    const perView = Math.round((mainTexts.length / mainArea) * 100000);
+    const density = perView >= 9 ? 'high' : perView >= 4 ? 'medium' : 'low';
+    // patterns
+    const chipLike = boxes.filter((b) => b.h >= 14 && b.h <= 32 && b.w <= 180 && b.radius >= b.h / 2 - 3 && textsIn(b).length === 1 && textsIn(b)[0].text.length <= 22);
+    const statusRe = /^(aktif|active|selesai|done|completed|menunggu|waiting|pending|batal|cancel+ed|lunas|paid|unpaid|belum|overdue|terlambat|draft|open|closed|baru|new|in progress|diproses|proses|terjadwal|scheduled|hadir|dirawat|rawat inap|sukses|success|gagal|failed|rendah|low|kritis|critical|habis|menipis)/i;
+    const all = texts.map((t) => t.text);
+    const patterns = [];
+    const add = (k, ok) => ok && !patterns.includes(k) && patterns.push(k);
+    add('table', regions.includes('table'));
+    add('list', regions.includes('list'));
+    add('cards', items.filter((i) => i.kind === 'card' || i.kind === 'media').length >= 3);
+    add('chips', chipLike.length >= 2);
+    add('status-chips', chipLike.filter((b) => statusRe.test(textsIn(b)[0].text)).length >= 2);
+    add('search', sem.some((o) => o.tag === 'input' && /search|cari/i.test((o.el.getAttribute('type') || '') + (o.el.getAttribute('placeholder') || '') + (o.el.getAttribute('aria-label') || ''))) || all.some((t) => /^(cari|search)\b/i.test(t) && t.length <= 40));
+    add('filters', sem.some((o) => o.tag === 'select') || all.some((t) => /^(filter|filters|saring|urutkan|sort by|semua status|all status|semua|all)\b/i.test(t) && t.length <= 24) || boxEls.some((el) => /filter/.test(nameOf(el))));
+    add('tabs', sem.some((o) => o.role === 'tab' || o.role === 'tablist') || boxEls.some((el) => /\btab/.test(nameOf(el))));
+    add('pagination', all.some((t) => /(halaman \d|page \d|\d+\s*(dari|of)\s*\d+|sebelumnya|berikutnya|^prev(ious)?$|^next$)/i.test(t)));
+    add('empty-state', all.some((t) => /(belum ada|tidak ada data|tidak ada hasil|no (data|results|items)|nothing (here|yet)|kosong)/i.test(t)));
+    add('loading', sem.some((o) => o.el.getAttribute('aria-busy') === 'true') || boxEls.some((el) => /skeleton|loading|memuat/.test(nameOf(el))));
+    add('avatars', boxes.filter((b) => b.w >= 20 && b.w <= 56 && Math.abs(b.w - b.h) <= 2 && b.radius >= b.w / 2 - 2).length >= 3);
+    add('chart', regions.includes('chart'));
+    // landing-type pages: kinds of the full-width sections, top to bottom
+    const sectionKinds = sections.slice(0, 20).map((s, i) => {
+      const r = { x: 0, y: s.y, w: pageW, h: s.h };
+      const T = textsIn(r);
+      const big = T.some((t) => t.size >= 36);
+      const inner = items.filter((it) => centerIn(it, r));
+      const imgs = sem.filter((o) => (o.tag === 'img' || o.tag === 'svg') && centerIn(o.r, r) && o.r.h <= 64).length;
+      const cols = Math.max(0, ...rows.filter((rw) => rw.y >= s.y && rw.y < s.y + s.h).map((rw) => rw.cols));
+      if (i === 0 && big) return 'hero';
+      if (i === sections.length - 1 && T.length >= 8 && T.every((t) => t.size <= 16)) return 'footer';
+      if (imgs >= 5 && T.length <= 6) return 'logos';
+      if (cols >= 3) return 'grid-' + Math.min(cols, 4);
+      if (cols === 2 || inner.some((it) => it.kind === 'media' && it.w < pageW * 0.65)) return 'split';
+      if (s.h <= 520 && T.length <= 6) return 'cta';
+      return 'text';
+    });
+    const screen = sidebar || ((nav === 'topbar' || nav === 'none') && density !== 'low' && regions.some((k) => /table|kpi-row|chart|schedule/.test(k))) ? 'app' : 'page';
+    return { screen, nav, columns, panels: items.slice(0, 30), rows: rows.slice(0, 16).map(({ kinds, cols, widths }) => ({ kinds, cols, widths })), regions: regions.slice(0, 24), density, perView, patterns, sections: sectionKinds, navWidth: sidebar ? Math.round(sidebar.w) : 0, topbarHeight: topbar ? Math.round(topbar.h) : 0 };
+  };
   // sections: large horizontal bands directly under the root (descend through wrappers)
   const sections = [];
   const collect = (el, depth) => {
@@ -228,6 +394,12 @@ export function PROBE(opts = {}) {
     }
   };
   collect(root, 0);
+  let structure = null;
+  try {
+    structure = STRUCTURE();
+  } catch (e) {
+    structure = { error: String(e && e.message) };
+  }
   const docH = Math.min(maxY, Math.round(root.scrollHeight || rootRect.height));
   return {
     page: { w: pageW, h: docH },
@@ -242,5 +414,6 @@ export function PROBE(opts = {}) {
     gradientText,
     shadows,
     accentArea: accentLike,
+    structure,
   };
 }
