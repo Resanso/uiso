@@ -508,6 +508,16 @@ export class DesignEngine {
     const rounds = maxRounds || this.s.settings.maxRounds || 3;
     const blocks = [];
     blocks.push({ type: 'text', text: `${spec.markdown}\n\nVariabel token di atas SUDAH ditambahkan ke dokumen. Pakai variabelnya ($color.*, $font.*, $size.*, $space.*, $radius.*), jangan nilai literal.` });
+    // the owner's taste library: notes + one liked and one disliked example as images
+    const brief0 = this.s.research?.brief || '';
+    const tasteText = this.taste.text(brief0);
+    if (tasteText) {
+      blocks.push({ type: 'text', text: `${tasteText}\nIkuti yang disukai dan hindari yang tidak disukai; gambar contohnya menyusul.` });
+      for (const a of this.taste.anchors(brief0, 2)) {
+        blocks.push({ type: 'text', text: `CONTOH SELERA PEMILIK (${a.item.verdict === 'like' ? 'DISUKAI' : 'TIDAK DISUKAI'}): ${a.item.title}. ${a.item.note}. Ambil kualitasnya, jangan salin isinya.` });
+        blocks.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(a.file).toString('base64') } });
+      }
+    }
     const clone = this.s.settings.mode === 'clone';
     const main = clone ? this.s.refs.find((r) => r.id === spec.sources[0]?.id) : null;
     if (main) blocks.push(...(await this.cloneBlocks(main)));
