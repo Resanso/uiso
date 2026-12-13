@@ -241,6 +241,8 @@ export function cleanCandidates(list, { max = 8, skipHosts = [], app = false } =
     const appGallery = APP_GALLERIES.some((s) => host === s || host.endsWith('.' + s));
     if (NOT_REFS.some((s) => host === s || host.endsWith('.' + s)) && !(app && appGallery)) continue;
     if (/\/(login|signin|sign-in|signup|register|auth)\b/i.test(u.pathname)) continue;
+    // documents and downloads are not pages that can be rendered and measured
+    if (/\.(pdf|zip|docx?|pptx?|xlsx?|png|jpe?g|gif|webp|mp4|mov)$/i.test(u.pathname)) continue;
     // one per domain (local pages, e.g. mock/demo, are told apart by path)
     const key = host === 'localhost' || host === '127.0.0.1' ? u.href : host;
     if (seen.has(key)) continue;

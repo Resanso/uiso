@@ -80,6 +80,7 @@ describe('app-screen sources', () => {
     expect(cleanCandidates(list, { app: false }).map((c) => c.host)).not.toContain('saasinterface.com');
     const app = cleanCandidates(list, { app: true });
     expect(app.map((c) => c.kind)).toEqual(['gallery', 'help', 'marketing', 'changelog']);
+    expect(cleanCandidates([{ url: 'https://acme.com/wp-content/uploads/User-Guide.pdf' }], { app: true })).toEqual([]);
     expect(guessKind(new URL('https://demo.acme.io/'))).toBe('demo');
     expect(guessKind(new URL('https://docs.acme.io/calendar'))).toBe('help');
   });
