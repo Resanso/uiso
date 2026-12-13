@@ -17,6 +17,9 @@ test('riset otomatis dari brief: kandidat, skor, pilihan per peran, tukar, semat
   const ok = R.candidates.filter((c) => c.status === 'ok');
   expect(ok.length).toBeGreaterThanOrEqual(2);
   for (const c of ok) expect(c.total).toBeGreaterThan(0);
+  // landing brief: no app-UI/marketing label (it only applies to app screens)
+  for (const c of ok) expect(c.ui).toBeFalsy();
+  await expect(page.locator('[data-testid^="cand-ui-"]')).toHaveCount(0);
   // sorted by score, chosen set = selection, spec built with roles
   expect(ok.map((c) => c.total)).toEqual(ok.map((c) => c.total).slice().sort((a, b) => b - a));
   expect(d.selected).toEqual(R.chosen.ids);

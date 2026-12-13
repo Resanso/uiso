@@ -219,7 +219,8 @@ export class DesignEngine {
             const t = combineScore(c.llm, c.heur);
             const ref = this.s.refs.find((r) => r.id === c.refId);
             // app UI vs marketing, and the arrangement of the app screen it shows
-            const uc = uiClass(c, ref);
+            // app UI vs marketing only means something for app/dashboard briefs; a landing brief studies pages
+            const uc = app ? uiClass(c, ref) : { ui: null, where: 'page', by: null };
             Object.assign(c, { ui: uc.ui, uiWhere: uc.where, uiBy: uc.by, notes: c.llm?.notes || '' });
             const vision = uc.ui === 'app' && uc.where === 'image' && c.llm?.structure ? normalizeStructure({ ...c.llm.structure, screen: 'app' }) : null;
             // a screenshot on a help page: the DOM describes the article around it, so without the model's
