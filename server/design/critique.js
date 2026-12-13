@@ -173,7 +173,7 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
         { metric: 'Padding section', ours: m.spacing.sectionPad, ref: spec.spacing.sectionPad, unit: 'px' },
         { metric: 'Tinggi tombol', ours: m.button?.height ?? null, ref: spec.components.button.height, unit: 'px' },
         { metric: 'Radius kartu', ours: m.radius.card, ref: spec.radius.md, unit: 'px' },
-        { metric: 'Area aksen', ours: accentShare, ref: spec.color.accentShareMax, unit: '%' },
+        { metric: 'Area aksen (maks)', ours: accentShare, ref: spec.color.accentShareMax, unit: '%', max: true },
       ]
     : [];
   return {

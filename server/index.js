@@ -277,7 +277,7 @@ app.post('/api/chat', async (req, res) => {
 /** After a design-engine run: critique every screen the run created/changed; send failures back until pass. */
 async function critiqueLoop({ before, rounds, emit, runProvider }) {
   const de = session.designEngine;
-  const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && before.get(t.id) !== JSON.stringify(t)).map((t) => t.id);
+  const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable && !(t.children || []).every((c) => c.reusable) && before.get(t.id) !== JSON.stringify(t)).map((t) => t.id);
   const ids = touched();
   if (!ids.length) return emit({ type: 'status', text: 'Kritik otomatis: tidak ada layar baru atau berubah.' });
   const run = { at: new Date().toISOString(), screens: ids, rounds: [] };

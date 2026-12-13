@@ -170,7 +170,7 @@ function Critique({ report, editor }) {
           </thead>
           <tbody>
             {report.compare.map((c) => {
-              const off = c.ours != null && c.ref != null && Math.abs(c.ours - c.ref) / Math.max(1, Math.abs(c.ref)) > 0.15;
+              const off = c.ours != null && c.ref != null && (c.max ? c.ours > c.ref : Math.abs(c.ours - c.ref) / Math.max(1, Math.abs(c.ref)) > 0.15);
               return (
                 <tr key={c.metric} className={off ? 'off' : ''}>
                   <td>{c.metric}</td>
@@ -244,7 +244,7 @@ export function DesignEngine({ state, busy, toast, editor, client, onRun }) {
     });
   }, []);
 
-  const screens = useMemo(() => (ui.doc?.children || []).filter((t) => t.type === 'frame' && t.role !== 'reference'), [ui.doc]);
+  const screens = useMemo(() => (ui.doc?.children || []).filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable && !((t.children || []).length && t.children.every((c) => c.reusable))), [ui.doc]);
   const selTop = ui.selection.length ? screens.find((s) => s.id === ui.selection[0] || JSON.stringify(s).includes(`"id":"${ui.selection[0]}"`)) : null;
   const screenId = (target && screens.some((s) => s.id === target) ? target : '') || selTop?.id || screens[screens.length - 1]?.id || '';
   const report = ds?.critiques?.[screenId];

@@ -61,3 +61,11 @@ Data disimpan di `projects/.design/` (`state.json` atomik, `refs/<id>/{full.png,
 - Halaman marketing publik jarang menampilkan layar produk secara utuh (temuan design-lab). Spesifikasi dari beranda Linear/Vercel cocok untuk landing. Untuk dashboard, tambahkan referensi halaman produk/dokumentasi, atau screenshot layar produk sendiri.
 - Situs bergaya gelap (Linear) yang dipakai dengan tema terang hanya mewarisi hue dan proporsinya; nilai terangnya diturunkan, tidak diukur.
 - Kritik visual "rasa" (butir 13 dan 15 checklist: detail khas, "apakah ini terlihat seperti template") tetap menjadi tugas model lewat screenshot. Yang otomatis adalah yang terukur.
+
+## Demo M3 (13 Des 2026)
+- **Referensi:** linear.app + vercel.com, ditangkap langsung. Jenis layar landing, tema terang, aksen brand #e5533d.
+- **Spesifikasi:** Inter; skala 54/32/24/18/14/13/12; grid 4px; padding section 88; konten 1280; tombol 32px.
+- **Brief:** landing page "Rekap" (aplikasi absensi dan lembur untuk tim operasional). Claude Opus 5.5 lewat Claude Code (langganan): 32 giliran, sekitar 7,5 menit, estimasi API ≈ $1,92.
+- **Loop kritik:** dari panggilan `Critique` Claude sendiri skornya naik 63 → 66 → 78 → 83 → 95 (kartu bersarang, kontras "0j 00m", tepi meleset 1–3px, klise "tanpa batas", dan em-dash diperbaiki). Kritik server putaran 1 memberi 95/100 LULUS, sehingga revisi tambahan dari server tidak diperlukan.
+- **Hasil:** `docs/screenshots/m3/hasil-rekap-landing.png`. Panel ada di `m3-de-*.png`, rekaman di `rekaman-demo.webm`, dan dokumennya di `projects/design-engine-demo-rekap-2026-12-13.json`.
+- **Sisa kelemahan yang jujur:** satu warning ritme spasi (13 nilai spasi). Tabel hero memakai data contoh berlabel. Tanpa foto (Mini Pen tidak punya generator gambar).
