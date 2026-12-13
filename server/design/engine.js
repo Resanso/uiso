@@ -26,6 +26,8 @@ export class DesignEngine {
     }
   }
   save() {
+    // a critique can come before any reference was captured: the folder may not exist yet
+    fs.mkdirSync(this.dir, { recursive: true });
     writeAtomic(this.file, JSON.stringify(this.s));
   }
   publicState() {

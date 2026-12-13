@@ -1,7 +1,9 @@
 // Document model: a JSON node tree + variables + components.
 // Shared by the server (sandbox executor) and the browser (renderer/props panel).
 
-export const NODE_TYPES = ['frame', 'text', 'icon', 'image', 'ref', 'rectangle'];
+export const NODE_TYPES = ['frame', 'text', 'icon', 'image', 'ref', 'rectangle', 'path'];
+// SVG path data: commands, numbers, separators only (no markup can slip into the inline <svg>)
+export const PATH_D = /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]*$/;
 
 export function emptyDoc() {
   return {
@@ -138,6 +140,15 @@ export function validateNode(n, path = 'node') {
   if (n.type === 'text' && typeof n.content !== 'string') n.content = String(n.content ?? '');
   if (n.type === 'icon' && !n.name) throw new Error(`${path}: icon butuh "name" (nama Lucide, mis. "arrow-right")`);
   if (n.type === 'ref' && !n.ref) throw new Error(`${path}: ref butuh "ref" (id komponen)`);
+  if (n.type === 'path') {
+    const ps = n.paths || (n.d ? [{ d: n.d }] : []);
+    if (!ps.length) throw new Error(`${path}: path butuh "d" (data path SVG) atau "paths":[{d, fill, stroke}]`);
+    ps.forEach((q, i) => {
+      if (!q || typeof q.d !== 'string' || !q.d.trim()) throw new Error(`${path}.paths[${i}]: butuh "d"`);
+      if (!PATH_D.test(q.d)) throw new Error(`${path}.paths[${i}].d berisi karakter yang bukan data path SVG`);
+    });
+    if (n.viewBox !== undefined && !/^-?[\d.]+(\s+-?[\d.]+){3}$/.test(String(n.viewBox).trim())) throw new Error(`${path}.viewBox harus "minX minY w h"`);
+  }
   if (n.children && n.type !== 'frame') throw new Error(`${path}: hanya frame yang boleh punya children`);
   (n.children || []).forEach((c, i) => validateNode(c, `${path}.children[${i}]`));
   return n;

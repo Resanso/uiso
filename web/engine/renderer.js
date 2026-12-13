@@ -70,7 +70,7 @@ export class Renderer {
       el = document.createElement(spec.tag);
     }
     // attributes
-    for (const a of ['data-id', 'data-type', 'data-name', 'data-clip']) {
+    for (const a of ['data-id', 'data-type', 'data-name', 'data-clip', 'data-illus']) {
       const v = spec.attrs[a];
       if (v === undefined) {
         if (el.hasAttribute(a)) el.removeAttribute(a);

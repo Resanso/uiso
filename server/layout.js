@@ -123,6 +123,8 @@ const MEASURE_FN = () => {
       if (el.scrollWidth > el.clientWidth + 1) problems.push(`teks meluap horizontal (${el.scrollWidth}px > lebar ${el.clientWidth}px) — set width "fill_container"/angka + textGrowth "fixed-width", atau perpendek teks`);
       if (el.style.height && el.scrollHeight > el.clientHeight + 1) problems.push(`teks terpotong vertikal (${el.scrollHeight}px > tinggi ${el.clientHeight}px)`);
     }
+    // product visuals (`illustration`) may be cropped or bleed on purpose: only invisible parts are reported there
+    const illus = !!el.closest('[data-illus]');
     // nearest clipping ancestor
     let a = el.parentElement;
     while (a && a.id !== 'root' && !a.dataset.clip) a = a.parentElement;
@@ -131,12 +133,12 @@ const MEASURE_FN = () => {
       const ix = Math.min(b.right, c.right) - Math.max(b.left, c.left);
       const iy = Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top);
       if (ix <= 0 || iy <= 0) problems.push(`fully clipped oleh ${a.dataset.id} (tidak terlihat sama sekali)`);
-      else if (b.left < c.left - 1 || b.top < c.top - 1 || b.right > c.right + 1 || b.bottom > c.bottom + 1)
+      else if (!illus && (b.left < c.left - 1 || b.top < c.top - 1 || b.right > c.right + 1 || b.bottom > c.bottom + 1))
         problems.push(`partially clipped oleh ${a.dataset.id} (meluap ${Math.round(Math.max(c.left - b.left, b.right - c.right, 0))}px horizontal, ${Math.round(Math.max(c.top - b.top, b.bottom - c.bottom, 0))}px vertikal)`);
     }
     // overflow of a non-clipping parent
     const p = el.parentElement;
-    if (p && p.dataset && p.dataset.id && !p.dataset.clip && p !== a) {
+    if (!illus && p && p.dataset && p.dataset.id && !p.dataset.clip && p !== a) {
       const c = R(p);
       const over = Math.max(c.left - b.left, b.right - c.right, c.top - b.top, b.bottom - c.bottom);
       if (over > 1.5) problems.push(`meluap keluar parent ${p.dataset.id} sebesar ${Math.round(over)}px`);

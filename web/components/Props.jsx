@@ -74,7 +74,7 @@ export function Props({ editor }) {
   return (
     <div className="props" data-testid="props">
       <div className="prop-head">
-        <div className="prop-type">{single ? (single.__instanceOf ? 'Instance' : single.reusable ? 'Komponen' : single.group ? 'Grup' : { frame: 'Frame', text: 'Teks', icon: 'Ikon', image: 'Gambar', ref: 'Instance' }[single.type] || single.type) : `${nodes.length} layer`}</div>
+        <div className="prop-type">{single ? (single.__instanceOf ? 'Instance' : single.reusable ? 'Komponen' : single.group ? 'Grup' : { frame: 'Frame', text: 'Teks', icon: 'Ikon', image: 'Gambar', ref: 'Instance', path: 'Vektor' }[single.type] || single.type) : `${nodes.length} layer`}</div>
         {single && !instanceChild && <TextField value={single.name || ''} placeholder="Nama layer" onCommit={(v) => set({ name: v || null }, 'Ganti nama')} testid="prop-name" />}
         {single && parentIdOf(doc, ownerId(ids[0])) != null && (
           <button className="ghost sm" onClick={() => editor.select([parentIdOf(doc, ownerId(ids[0]))])} title="Pilih induk (⇧↵)">

@@ -22,6 +22,47 @@ export function iconSvg(name, size = 24, color = 'currentColor', strokeWidth = 2
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${esc(color)}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 }
 
+// Vector node -> inline SVG that fills its box. Fills/strokes may be colors, $variables or gradients.
+export function pathSvg(node, R) {
+  const w = typeof node.width === 'number' ? node.width : 24;
+  const h = typeof node.height === 'number' ? node.height : 24;
+  const vb = node.viewBox ? String(node.viewBox).trim() : `0 0 ${w} ${h}`;
+  const list = node.paths || [{ d: node.d, fill: node.fill, stroke: node.stroke, strokeWidth: node.strokeWidth, fillRule: node.fillRule }];
+  const uid = String(node.id || 'p').replace(/[^a-z0-9_-]/gi, '');
+  const defs = [];
+  const paint = (v, key) => {
+    if (v === undefined || v === null) return null;
+    if (typeof v === 'object' && v.type === 'gradient') {
+      const id = `mpg-${uid}-${key}`;
+      const stops = (v.stops || []).map((st) => `<stop offset="${Math.round((st.position ?? 0) * 100)}%" stop-color="${esc(R(st.color))}"/>`).join('');
+      if (v.kind === 'radial') defs.push(`<radialGradient id="${id}">${stops}</radialGradient>`);
+      else {
+        // CSS-style angle (0 = up, 90 = right, 180 = down) on the unit box
+        const a = (((v.angle ?? 180) - 90) * Math.PI) / 180;
+        const dx = Math.cos(a) / 2, dy = Math.sin(a) / 2;
+        const f = (n) => Math.round(n * 1000) / 1000;
+        defs.push(`<linearGradient id="${id}" x1="${f(0.5 - dx)}" y1="${f(0.5 - dy)}" x2="${f(0.5 + dx)}" y2="${f(0.5 + dy)}">${stops}</linearGradient>`);
+      }
+      return `url(#${id})`;
+    }
+    return esc(R(v));
+  };
+  const body = list
+    .map((q, i) => {
+      const fill = paint(q.fill === undefined && q.stroke === undefined ? '#111' : q.fill, `${i}f`) || 'none';
+      const stroke = paint(q.stroke && typeof q.stroke === 'object' && q.stroke.type !== 'gradient' ? q.stroke.color : q.stroke, `${i}s`);
+      const sw = q.strokeWidth ?? (q.stroke && typeof q.stroke === 'object' ? q.stroke.thickness : undefined) ?? 1;
+      const a = [`d="${esc(q.d)}"`, `fill="${fill}"`];
+      if (stroke) a.push(`stroke="${stroke}"`, `stroke-width="${sw}"`, 'stroke-linecap="round"', 'stroke-linejoin="round"');
+      if (q.opacity !== undefined) a.push(`opacity="${Number(q.opacity)}"`);
+      if (q.fillRule === 'evenodd') a.push('fill-rule="evenodd"');
+      return `<path ${a.join(' ')}/>`;
+    })
+    .join('');
+  const par = node.fit === 'stretch' ? 'none' : 'xMidYMid meet';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="${esc(vb)}" preserveAspectRatio="${par}" style="display:block;overflow:visible">${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${body}</svg>`;
+}
+
 export function hasIcon(name) {
   return !!lucideIcons[pascal(name)];
 }
@@ -145,6 +186,8 @@ export function nodeSpec(node, ctx, parentLayout, isTop) {
 
   const attrs = ctx.mode === 'export' || ctx.mode === 'tailwind' ? {} : { 'data-id': node.id, 'data-type': node.type };
   if (node.name && attrs['data-id']) attrs['data-name'] = node.name;
+  // product visuals / mockups: measured as one picture by the critique (like a screenshot on a real page)
+  if (node.illustration && attrs['data-id']) attrs['data-illus'] = '1';
   const spec = { node, tag: 'div', attrs, st, ctx: sub, layout: null, html: null, text: null, children: null };
 
   if (node.type === 'icon') {
@@ -166,7 +209,7 @@ export function nodeSpec(node, ctx, parentLayout, isTop) {
   if (node.cornerRadius !== undefined) {
     st['border-radius'] = Array.isArray(node.cornerRadius) ? node.cornerRadius.map((v) => px(R(v))).join(' ') : px(R(node.cornerRadius));
   }
-  if (node.stroke) {
+  if (node.stroke && node.type !== 'path') {
     const s = node.stroke;
     const c = R(s.color || s.fill || '#000');
     const t = s.thickness ?? 1;
@@ -174,9 +217,24 @@ export function nodeSpec(node, ctx, parentLayout, isTop) {
       for (const side of ['top', 'right', 'bottom', 'left']) if (t[side]) st[`border-${side}`] = `${t[side]}px ${s.style || 'solid'} ${c}`;
     } else st.border = `${t}px ${s.style || 'solid'} ${c}`;
   }
-  const sh = shadows(node.shadow || node.effect, R);
-  if (sh) st['box-shadow'] = sh;
+  const filters = [];
+  if (node.layerBlur) filters.push(`blur(${node.layerBlur}px)`);
+  if (node.type === 'path') {
+    // a vector's shadow follows its outline, not its bounding box
+    const arr = node.shadow ? (Array.isArray(node.shadow) ? node.shadow : [node.shadow]) : [];
+    for (const s of arr) filters.push(`drop-shadow(${s.x || 0}px ${s.y || 0}px ${s.blur || 0}px ${R(s.color || 'rgba(0,0,0,0.12)')})`);
+  } else {
+    const sh = shadows(node.shadow || node.effect, R);
+    if (sh) st['box-shadow'] = sh;
+  }
+  if (filters.length) st.filter = filters.join(' ');
   if (node.blur) st['backdrop-filter'] = `blur(${node.blur}px)`;
+
+  if (node.type === 'path') {
+    Object.assign(st, { 'flex-shrink': '0', display: 'block' });
+    spec.html = pathSvg(node, R);
+    return spec;
+  }
 
   if (node.type === 'text') {
     const family = R(node.fontFamily || 'Inter');

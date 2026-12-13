@@ -4,7 +4,7 @@ import { layoutOf, ownerId } from '@shared/selection.js';
 import * as C from '@shared/commands.js';
 import { Icon, useEditor } from './ui.jsx';
 
-const TYPE_ICON = { frame: 'frame', text: 'type', icon: 'smile', image: 'image', ref: 'component' };
+const TYPE_ICON = { frame: 'frame', text: 'type', icon: 'smile', image: 'image', ref: 'component', path: 'pen-tool' };
 
 function label(n) {
   if (n.name) return n.name;

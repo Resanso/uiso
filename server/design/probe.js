@@ -112,6 +112,10 @@ export function PROBE(opts = {}) {
   for (const el of all) {
     const tag = el.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'svg' || tag === 'path' || tag === 'HEAD') continue;
+    if (el instanceof SVGElement) continue;
+    // inside a product visual (Mini Pen `illustration`): the visual counts as one picture, its insides are not page UI
+    const il = el.parentElement && el.parentElement.closest('[data-illus]');
+    if (il && root.contains(il)) continue;
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     if (!visible(el, cs, r)) continue;

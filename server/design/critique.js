@@ -12,9 +12,11 @@ const LOREM = /lorem ipsum|dolor sit amet|placeholder text|teks placeholder/i;
 
 const SEV_W = { error: 12, warn: 5, info: 0 };
 
+// product visuals (`illustration: true`) are pictures, like a screenshot on a real page: their insides
+// (mockup UI, game art) are not held to the page's tokens or anti-slop rules
 function walk(node, fn, parent = null, depth = 0) {
   fn(node, parent, depth);
-  if (node.type !== 'ref') for (const c of node.children || []) walk(c, fn, node, depth + 1);
+  if (node.type !== 'ref' && !(node.illustration && parent)) for (const c of node.children || []) walk(c, fn, node, depth + 1);
 }
 const isLiteralColor = (v) => typeof v === 'string' && !v.startsWith('$') && /^(#|rgb|hsl|oklch)/i.test(v);
 
