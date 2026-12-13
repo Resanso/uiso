@@ -180,6 +180,18 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
     Components() {
       return Object.values(D.components(doc)).map((c) => ({ id: c.id, name: c.name }));
     },
+    // design engine: automatic critique of one screen (spec tokens + anti-slop + contrast + alignment)
+    async Critique(id) {
+      const de = state.designEngine;
+      if (!de) throw new Error('Critique: design engine tidak tersedia');
+      const top = D.topLevelOf(doc, String(idArg(id)).split('/')[0]);
+      if (!top) throw new Error(`Critique: node "${idArg(id)}" tidak ditemukan`);
+      yieldPoint();
+      const prev = de.s.critiques[top.id];
+      const r = await de.critique(doc, top.id, { round: (prev?.round || 0) + 1 });
+      const { critiqueText } = await import('./design/critique.js');
+      return critiqueText(r);
+    },
     // test hook only (MINI_PEN_TEST_HOOKS=1): a slow awaited call, like a real measurement
     ...(process.env.MINI_PEN_TEST_HOOKS === '1' ? { async Pause(ms = 50) { yieldPoint(); await new Promise((r) => setTimeout(r, Math.min(Number(ms) || 0, 10000))); } } : {}),
     Print(...args) {

@@ -1,0 +1,112 @@
+import { describe, it, expect } from 'vitest';
+import { contrast, toHex, hexToOklch, deltaE } from '../../server/design/color.js';
+import { mapFont, buildSpec } from '../../server/design/spec.js';
+import { summarize } from '../../server/design/metrics.js';
+import { critique, critiqueText } from '../../server/design/critique.js';
+
+const T = (o) => ({ id: o.id || null, tag: 'DIV', x: 0, y: 0, w: 400, h: 24, text: 'teks', len: 60, size: 15, weight: 400, family: 'Inter', lineHeight: 24, letterSpacing: 0, transform: 'none', align: 'left', italic: false, mono: false, tabular: false, color: '#1a1a1a', bg: '#ffffff', bgUnknown: false, link: false, decoration: 'none', lines: 1, ...o });
+function probe(extra = {}) {
+  return {
+    page: { w: 1440, h: 3000 },
+    texts: [T({ id: 'h', size: 56, weight: 600, len: 30, y: 100, lineHeight: 58, letterSpacing: -1.6 }), T({ id: 'p', size: 15, len: 400, y: 200, lines: 3 }), T({ id: 's', size: 13, len: 120, y: 260, color: '#6b6b66' }), T({ id: 'h2', size: 32, len: 40, y: 900 })],
+    boxes: [{ id: 'card', x: 100, y: 1000, w: 320, h: 200, radius: 12, bg: '#ffffff', border: [1, 1, 1, 1], shadow: false, pad: [24, 24, 24, 24] }],
+    buttons: [{ id: 'b', x: 100, y: 300, w: 140, h: 36, radius: 8, bg: '#2b59c3', border: false, padX: 16, size: 14, weight: 500, text: 'Mulai' }],
+    containers: [{ id: 'c', x: 0, y: 0, w: 1120, h: 400, dir: 'row', gap: 24, pad: [0, 32, 0, 32], n: 3, cols: 0 }],
+    sections: [{ id: 's1', y: 0, h: 800, bg: '#fbfbfa', contentW: 1056, padTop: 96, padBottom: 64 }],
+    bgAreas: [['#fbfbfa', 3000000], ['#ffffff', 200000]],
+    borders: [['#e6e6e3', 10]],
+    gradients: 0,
+    gradientText: 0,
+    shadows: 0,
+    accentArea: 5040,
+    ...extra,
+  };
+}
+
+describe('design engine: color', () => {
+  it('contrast and conversions', () => {
+    expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 0);
+    expect(toHex('oklch(1 0 0)')).toBe('#ffffff');
+    expect(toHex('rgb(43, 89, 195)')).toBe('#2b59c3');
+    expect(hexToOklch('#2b59c3').h).toBeGreaterThan(250);
+    expect(deltaE('#ffffff', '#fefefe')).toBeLessThan(1);
+  });
+  it('maps proprietary / variable fonts to loadable Google fonts', () => {
+    expect(mapFont('Inter Variable')).toBe('Inter');
+    expect(mapFont('GeistSans')).toBe('Geist');
+    expect(mapFont('Söhne')).toBe('Inter Tight');
+    expect(mapFont('Totally Unknown Grotesk', 'Manrope')).toBe('Manrope');
+  });
+});
+
+describe('design engine: metrics + spec', () => {
+  it('summarizes a probe into comparable numbers', () => {
+    const m = summarize(probe());
+    expect(m.type.body).toBe(15);
+    expect(m.type.display).toBe(56);
+    expect(m.color.text).toBe('#1a1a1a');
+    expect(m.color.muted).toBe('#6b6b66');
+    expect(m.color.theme).toBe('light');
+    expect(m.button.height).toBe(36);
+    expect(m.spacing.grid8).toBeGreaterThan(70);
+  });
+  it('builds a spec with tokens, scale and Mini Pen variables', () => {
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const spec = buildSpec(refs, { surface: 'landing' });
+    expect(spec.type.sizes).toContain(15);
+    expect(spec.type.sizes).toContain(56);
+    expect(spec.spacing.base).toBe(8);
+    expect(spec.color.tokens.accent.light).toMatch(/^oklch/);
+    expect(spec.variables['color.bg'].value.dark).toMatch(/^oklch/);
+    expect(spec.variables['size.body'].value).toBe(15);
+    expect(spec.components.button.height).toBe(36);
+    expect(spec.markdown).toContain('Skala tipe');
+    // product screens cap the display size
+    expect(buildSpec(refs, { surface: 'dashboard' }).type.display).toBeLessThanOrEqual(32);
+    // brand accent overrides the reference accent
+    const b = buildSpec(refs, { brand: { accent: '#e5533d' } });
+    expect(deltaE(toHex(b.color.tokens.accent.light), '#e5533d')).toBeLessThan(1);
+  });
+});
+
+describe('design engine: critique', () => {
+  const doc = { variables: {}, children: [] };
+  const top = {
+    id: 'S', type: 'frame', name: 'Layar', children: [
+      { id: 'h', type: 'text', content: 'Revolusioner! 🚀 Unlock produktivitas 10k+ tim' },
+      { id: 'p', type: 'text', content: 'Isi' },
+      { id: 'row', type: 'frame', gap: 13, children: [1, 2, 3].map((i) => ({ id: 'f' + i, type: 'frame', width: 300, fill: '#fff', children: [{ id: 'i' + i, type: 'icon', icon: 'star' }] })) },
+    ],
+  };
+  it('flags anti-slop, tokens and contrast with node ids', () => {
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const spec = buildSpec(refs, {});
+    const bad = probe({ gradientText: 1, texts: [...probe().texts, T({ id: 'low', color: '#d0d0d0', size: 17 })] });
+    const r = critique({ doc, top, probe: bad, problems: { p: ['teks meluap'] }, spec });
+    const by = Object.fromEntries(r.checks.map((c) => [c.id, c]));
+    expect(by['gradient-text'].pass).toBe(false);
+    expect(by.emoji.nodes).toEqual(['h']);
+    expect(by['copy-filler'].pass).toBe(false);
+    expect(by['fake-stats'].nodes).toEqual(['h']);
+    expect(by['feature-cards'].nodes).toEqual(['row']);
+    expect(by['spacing-grid'].nodes).toContain('row');
+    expect(by['color-tokens'].nodes).toEqual(expect.arrayContaining(['f1', 'f2', 'f3']));
+    expect(by.contrast.nodes).toContain('low');
+    expect(by['type-scale'].nodes).toContain('low');
+    expect(by.overflow.nodes).toEqual(['p']);
+    expect(r.pass).toBe(false);
+    expect(r.score).toBeLessThan(60);
+    expect(critiqueText(r)).toContain('BELUM LULUS');
+  });
+  it('passes a clean screen', () => {
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const spec = buildSpec(refs, {});
+    const clean = { id: 'S', type: 'frame', name: 'Bersih', children: [{ id: 'h', type: 'text', content: 'Pembukuan yang rapi', fill: '$color.text' }, { id: 'p', type: 'text', content: 'Catat transaksi harian.', fill: '$color.muted' }] };
+    const pr = probe();
+    pr.texts = pr.texts.map((t) => ({ ...t, family: spec.fonts.heading, size: spec.type.sizes.includes(t.size) ? t.size : spec.type.body }));
+    const r = critique({ doc, top: clean, probe: pr, problems: {}, spec });
+    const failed = r.checks.filter((c) => !c.pass).map((c) => c.id);
+    expect(failed.filter((id) => ['type-scale', 'fonts', 'emoji', 'contrast', 'gradient-text', 'nested-cards', 'overflow'].includes(id))).toEqual([]);
+    expect(r.score).toBeGreaterThanOrEqual(85);
+  });
+});

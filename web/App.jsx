@@ -56,7 +56,7 @@ export default function App() {
       if (evt.type === 'user') setBusy(true);
       if (evt.type === 'done' || evt.type === 'error') setBusy(false);
       if (evt.type === 'busy') return setBusy(evt.busy);
-      if (evt.type === 'design') return; // handled by the design engine panel
+      if (evt.type === 'design' || evt.type === 'design-status') return; // handled by the design engine panel
       dispatch(evt);
     });
     client.start();

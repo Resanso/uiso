@@ -1,0 +1,132 @@
+// Reference research: capture public pages (robots.txt-aware, no login, no clicks), screenshot them and
+// measure their rendered styles with the shared probe. Based on design-lab/research/capture.mjs.
+import fs from 'node:fs';
+import path from 'node:path';
+import { withContext } from '../layout.js';
+import { PROBE } from './probe.js';
+import { summarize } from './metrics.js';
+
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 mini-pen-design-research/0.1';
+
+const robotsCache = new Map();
+export async function allowedByRobots(url) {
+  const u = new URL(url);
+  if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true;
+  if (!robotsCache.has(u.origin)) {
+    let rules = [];
+    try {
+      const res = await fetch(u.origin + '/robots.txt', { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000) });
+      const txt = res.ok ? await res.text() : '';
+      let applies = false;
+      let lastWasUA = false;
+      for (const raw of txt.split('\n')) {
+        const line = raw.replace(/#.*/, '').trim();
+        if (!line) continue;
+        const [k, ...rest] = line.split(':');
+        const v = rest.join(':').trim();
+        if (/^user-agent$/i.test(k)) {
+          applies = lastWasUA ? applies || v === '*' : v === '*';
+          lastWasUA = true;
+          continue;
+        }
+        lastWasUA = false;
+        if (applies && /^disallow$/i.test(k) && v) rules.push(v);
+        else if (applies && /^allow$/i.test(k) && v) rules.push('!' + v);
+      }
+    } catch {
+      rules = [];
+    }
+    robotsCache.set(u.origin, rules);
+  }
+  const rules = robotsCache.get(u.origin);
+  let verdict = true;
+  let best = -1;
+  for (const r of rules) {
+    const allow = r.startsWith('!');
+    const pat = allow ? r.slice(1) : r;
+    const re = new RegExp('^' + pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
+    if (re.test(u.pathname) && pat.length > best) {
+      best = pat.length;
+      verdict = allow;
+    }
+  }
+  return verdict;
+}
+
+const brandName = (host) => {
+  const parts = host.replace(/^www\./, '').split('.');
+  const core = parts.length > 2 && parts[parts.length - 2].length <= 3 ? parts[parts.length - 3] : parts[parts.length - 2] || parts[0];
+  return core.charAt(0).toUpperCase() + core.slice(1);
+};
+export const slug = (s) => String(s).toLowerCase().replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+
+/**
+ * Capture one reference. Writes <dir>/<id>/{full.png, view.jpg, probe.json, ref.json}.
+ * @returns ref record { id, url, name, mobile, title, description, capturedAt, height, metrics, files }
+ */
+export async function captureReference(url, { dir, mobile = false, name = '', note = '', onStatus = () => {} }) {
+  const u = new URL(url);
+  if (!/^https?:$/.test(u.protocol)) throw new Error('URL harus http(s)');
+  onStatus(`Memeriksa robots.txt ${u.origin}…`);
+  if (!(await allowedByRobots(url))) throw new Error(`robots.txt ${u.origin} melarang halaman ini untuk perayap umum, jadi tidak ditangkap.`);
+  const id = `${slug(u.hostname.replace(/^www\./, '') + u.pathname)}-${mobile ? 'm' : 'd'}`;
+  const out = path.join(dir, id);
+  fs.mkdirSync(out, { recursive: true });
+  const width = mobile ? 390 : 1440;
+  onStatus(`Membuka ${url} (${width}px)…`);
+  const res = await withContext(
+    {
+      viewport: { width, height: mobile ? 844 : 900 },
+      deviceScaleFactor: 1,
+      userAgent: mobile ? UA.replace('Macintosh; Intel Mac OS X 10_15_7', 'iPhone; CPU iPhone OS 18_0 like Mac OS X') : UA,
+      isMobile: mobile,
+      hasTouch: mobile,
+      colorScheme: 'light',
+      locale: 'en-US',
+    },
+    async (ctx) => {
+      const page = await ctx.newPage();
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      await page.waitForTimeout(2500);
+      await page.evaluate(async () => {
+        for (let y = 0; y < Math.min(document.body.scrollHeight, 9000); y += 700) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        window.scrollTo(0, 0);
+      });
+      await page.waitForTimeout(800);
+      // hide cookie/consent overlays so they do not pollute the screenshot or the metrics
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('body *')) {
+          const cs = getComputedStyle(el);
+          if ((cs.position === 'fixed' || cs.position === 'sticky') && /cookie|consent|privacy|gdpr/i.test(el.innerText || '') && el.getBoundingClientRect().height < window.innerHeight * 0.8) el.style.display = 'none';
+        }
+      });
+      const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), 7000);
+      await page.screenshot({ path: path.join(out, 'full.png'), fullPage: true, clip: { x: 0, y: 0, width, height } });
+      await page.screenshot({ path: path.join(out, 'view.jpg'), type: 'jpeg', quality: 78, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(height, mobile ? 1700 : 2400) } });
+      const probe = await page.evaluate(PROBE, { maxY: 7000 });
+      const meta = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '' }));
+      return { probe, meta, height };
+    },
+  );
+  onStatus('Mengukur tipografi, warna, spasi, dan komponen…');
+  const metrics = summarize(res.probe);
+  fs.writeFileSync(path.join(out, 'probe.json'), JSON.stringify(res.probe));
+  const ref = {
+    id,
+    url,
+    name: name || brandName(u.hostname),
+    note,
+    mobile,
+    title: res.meta.title,
+    description: res.meta.description,
+    capturedAt: new Date().toISOString(),
+    height: res.height,
+    metrics,
+    files: { full: `full.png`, view: `view.jpg` },
+  };
+  fs.writeFileSync(path.join(out, 'ref.json'), JSON.stringify(ref, null, 1));
+  return ref;
+}

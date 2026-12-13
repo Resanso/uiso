@@ -1,0 +1,227 @@
+// Spec extraction: merge the measured metrics of several references into one design spec (type scale,
+// spacing, color tokens, radius, layout patterns, components) plus Mini Pen variables. The first reference
+// is the primary one (its palette is used; palettes of different sites are never averaged).
+import { median } from './metrics.js';
+import { hexToOklch, oklchStr, darkFor, chroma, lightness, contrast, toHex } from './color.js';
+
+const FONT_MAP = [
+  [/^geist ?mono|^geistmono/i, 'Geist Mono'],
+  [/^geist/i, 'Geist'],
+  [/^inter tight/i, 'Inter Tight'],
+  [/^inter/i, 'Inter'],
+  [/s(ö|o)hne mono|berkeley mono|sf mono|jetbrains/i, 'JetBrains Mono'],
+  [/s(ö|o)hne|suisse|neue haas|helvetica|arial/i, 'Inter Tight'],
+  [/sf pro|-apple-system|system-ui|blinkmacsystemfont|segoe/i, 'Inter'],
+  [/circular|cerebri|gt walsheim|figtree/i, 'Figtree'],
+  [/graphik|untitled sans|aeonik|basier/i, 'Manrope'],
+  [/ibm plex mono/i, 'IBM Plex Mono'],
+  [/ibm plex/i, 'IBM Plex Sans'],
+  [/manrope/i, 'Manrope'],
+  [/plus jakarta/i, 'Plus Jakarta Sans'],
+  [/instrument sans/i, 'Instrument Sans'],
+  [/dm sans/i, 'DM Sans'],
+  [/roboto mono/i, 'Roboto Mono'],
+  [/roboto/i, 'Roboto'],
+  [/source serif|tiempos|georgia|times/i, 'Source Serif 4'],
+  [/fraunces/i, 'Fraunces'],
+];
+/** Map a measured family (often proprietary or a variable-font alias) to a Google Font we can load. */
+export function mapFont(name, fallback = 'Inter') {
+  const n = String(name || '').replace(/variable|var\b|display|text\b|web\b|\b\d+\b/gi, '').trim();
+  for (const [re, f] of FONT_MAP) if (re.test(n) || re.test(name || '')) return f;
+  return fallback;
+}
+
+const LADDER = [2, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160];
+const snap = (v, base) => Math.max(base, Math.round(v / base) * base);
+const r8 = (v) => Math.round(v / 8) * 8;
+
+function lightFor(hex, role) {
+  const o = hexToOklch(hex);
+  if (!o) return hex;
+  const table = { bg: 0.99, surface: 0.975, raised: 1, border: 0.92, 'border-strong': 0.86, text: 0.2, muted: 0.47, subtle: 0.6 };
+  if (table[role] !== undefined) return oklchStr({ l: table[role], c: Math.min(o.c, 0.01), h: o.h });
+  if (role === 'accent') return oklchStr({ l: Math.min(0.58, o.l), c: o.c, h: o.h });
+  if (role === 'accent-text') return oklchStr({ l: 0.99, c: 0, h: 0 });
+  if (role === 'accent-soft') return oklchStr({ l: 0.96, c: Math.min(o.c, 0.03), h: o.h });
+  return hex;
+}
+const okl = (hex) => {
+  const o = hexToOklch(hex);
+  return o ? oklchStr(o) : hex;
+};
+const mix = (hexA, hexB, t) => {
+  const a = hexToOklch(hexA);
+  const b = hexToOklch(hexB);
+  if (!a || !b) return hexA;
+  return oklchStr({ l: a.l + (b.l - a.l) * t, c: a.c + (b.c - a.c) * t, h: a.c < 0.01 ? b.h : a.h });
+};
+
+/**
+ * @param refs [{ id, name, url, mobile, metrics }] (first = primary)
+ * @param opts { surface: 'landing'|'dashboard'|'app', theme: 'auto'|'light'|'dark', brand: { accent, heading, body } }
+ */
+export function buildSpec(refs, opts = {}) {
+  const list = refs.filter((r) => r.metrics);
+  if (!list.length) throw new Error('Belum ada referensi yang berhasil diukur.');
+  const surface = opts.surface || 'landing';
+  const M = list.map((r) => r.metrics);
+  const primary = M[0];
+  const mobile = list.every((r) => r.mobile);
+
+  // ---- typography ----
+  const body = Math.round(median(M.map((m) => m.type.body)) || 15);
+  let display = Math.round(median(M.map((m) => m.type.display)) || 48);
+  if (surface !== 'landing') display = Math.min(display, mobile ? 28 : 32); // product screens: no marketing display sizes
+  if (mobile) display = Math.min(display, 40);
+  const pool = [];
+  for (const m of M) for (const s of m.type.sizes) pool.push(s);
+  const between = pool.filter((s) => s.size > body * 1.15 && s.size < display * 0.92);
+  const clusters = [];
+  for (const s of between.sort((a, b) => b.share - a.share)) {
+    const c = clusters.find((c) => Math.abs(c.size - s.size) / c.size < 0.12);
+    if (c) c.share += s.share;
+    else clusters.push({ size: Math.round(s.size), share: s.share, weight: s.weight });
+  }
+  const heads = clusters
+    .sort((a, b) => b.share - a.share)
+    .slice(0, surface === 'landing' ? 3 : 2)
+    .map((c) => c.size)
+    .sort((a, b) => b - a);
+  const smallPool = pool.filter((s) => s.size < body && s.size >= 11 && s.share >= 0.02);
+  const small = Math.round(median(smallPool.map((s) => s.size)) || Math.max(12, body - 2));
+  const caption = Math.max(11, Math.min(small - 1, 12));
+  const dispLH = median(M.map((m) => m.type.displayLineHeight)) || 1.05;
+  const dispTrack = median(M.map((m) => m.type.displayTracking)) ?? -0.02;
+  const bodyLH = median(pool.filter((s) => Math.abs(s.size - body) <= 1).map((s) => s.lineHeight)) || 1.55;
+  const headWeight = Math.round((median(M.map((m) => m.type.displayWeight)) || 600) / 50) * 50;
+  const scale = [
+    { role: 'display', size: display, weight: headWeight, lineHeight: Math.max(1, Math.min(1.15, Math.round(dispLH * 100) / 100)), letterSpacing: Math.round(Math.min(0, dispTrack) * display * 10) / 10 },
+    ...heads.map((size, i) => ({ role: `h${i + 1}`, size, weight: Math.min(headWeight, 600), lineHeight: size >= 28 ? 1.15 : 1.3, letterSpacing: size >= 28 ? Math.round(Math.min(0, dispTrack) * size * 5) / 10 : 0 })),
+    { role: 'body', size: body, weight: 400, lineHeight: Math.round(Math.min(1.7, Math.max(1.4, bodyLH)) * 100) / 100, letterSpacing: 0 },
+    { role: 'small', size: small, weight: 500, lineHeight: 1.45, letterSpacing: 0 },
+    { role: 'caption', size: caption, weight: 500, lineHeight: 1.35, letterSpacing: 0 },
+  ].filter((s, i, a) => a.findIndex((x) => x.size === s.size) === i);
+  const brand = opts.brand || {};
+  const fontHeading = brand.heading || mapFont(primary.type.headingFamily);
+  const fontBody = brand.body || mapFont(primary.type.bodyFamily, fontHeading);
+  const monoSrc = M.flatMap((m) => m.type.families).find((f) => /mono|code/i.test(f.family));
+  const fontMono = monoSrc ? mapFont(monoSrc.family, 'JetBrains Mono') : null;
+
+  // ---- spacing ----
+  const grid4 = median(M.map((m) => m.spacing.grid4)) || 0;
+  const grid8 = median(M.map((m) => m.spacing.grid8)) || 0;
+  const base = grid8 >= 75 ? 8 : 4;
+  const seen = new Map();
+  for (const m of M) for (const v of m.spacing.values) if (v.value >= 2) seen.set(snap(v.value, base), (seen.get(snap(v.value, base)) || 0) + v.count);
+  let spaceScale = LADDER.filter((v) => v % base === 0 && (seen.get(v) || 0) >= 2);
+  for (const must of [base, 8, 16, 24, 32, 48, 64]) if (!spaceScale.includes(must) && must % base === 0) spaceScale.push(must);
+  spaceScale = [...new Set(spaceScale)].sort((a, b) => a - b).filter((v) => v <= 160);
+  const sectionPad = snap(Math.min(160, Math.max(mobile ? 32 : 48, median(M.map((m) => m.spacing.sectionPad)) || 96)), 8);
+
+  // ---- color ----
+  const refTheme = primary.color.theme || 'light';
+  const theme = opts.theme && opts.theme !== 'auto' ? opts.theme : refTheme;
+  const p = primary.color;
+  const accentHex = toHex(brand.accent) || p.accent || M.map((m) => m.color.accent).find(Boolean) || null;
+  const accentOk = accentHex && chroma(accentHex) > 0.04;
+  // light + dark values for every token; the side that matches the reference keeps the measured colors
+  const measured = {
+    bg: p.bg,
+    surface: p.surface || mix(p.bg, p.text, 0.03),
+    raised: refTheme === 'light' ? '#ffffff' : mix(p.bg, p.text, 0.06),
+    text: p.text,
+    muted: p.muted || mix(p.text, p.bg, 0.38),
+    subtle: mix(p.muted || mix(p.text, p.bg, 0.38), p.bg, 0.3),
+    border: p.border || mix(p.bg, p.text, 0.1),
+    'border-strong': mix(p.border || mix(p.bg, p.text, 0.1), p.text, 0.12),
+    accent: accentOk ? accentHex : p.text,
+  };
+  measured['accent-text'] = contrast(toHex(measured.accent) || '#000', '#ffffff') >= 4.5 ? '#ffffff' : toHex(p.bg) || '#000000';
+  measured['accent-soft'] = mix(p.bg, toHex(measured.accent) || p.text, 0.1);
+  const tokens = {};
+  for (const [k, v] of Object.entries(measured)) {
+    const hex = toHex(v) || v;
+    const same = okl(hex);
+    tokens[k] = refTheme === 'light' ? { light: same, dark: darkFor(hex, k) } : { light: lightFor(hex, k), dark: same };
+  }
+  const accentShareMax = Math.min(10, Math.max(5, Math.round((median(M.map((m) => m.color.accentShare)) || 3) * 1.5)));
+
+  // ---- radius ----
+  const radVals = M.flatMap((m) => m.radius.values).filter((r) => r.radius > 0 && r.radius < 999);
+  const cardR = Math.round(median(M.map((m) => m.radius.card).filter((v) => v > 0)) || 10);
+  const smallR = Math.round(median(radVals.filter((r) => r.radius < cardR).map((r) => r.radius)) || Math.max(4, cardR - 4));
+  const largeR = Math.round(median(radVals.filter((r) => r.radius > cardR && r.radius <= 32).map((r) => r.radius)) || cardR + 4);
+  const pill = M.filter((m) => m.button?.pill).length > M.length / 2;
+  const ev = (v) => Math.max(2, Math.round(v / 2) * 2);
+  const radius = { sm: ev(Math.min(smallR, cardR)), md: ev(cardR), lg: ev(Math.max(largeR, cardR)), pill };
+
+  // ---- layout ----
+  const contentWidth = mobile ? 390 : Math.max(960, Math.min(1280, r8(median(M.map((m) => m.layout.contentWidth)) || 1200)));
+  const cols = M.flatMap((m) => m.layout.gridColumns);
+  const gridColumns = [...new Set(cols)].slice(0, 3);
+  const buttons = M.map((m) => m.button).filter(Boolean);
+  const btnH = Math.round(median(buttons.map((b) => b.height)) || 40);
+  const button = {
+    height: mobile ? Math.max(44, btnH) : Math.max(32, Math.min(48, btnH)),
+    radius: pill ? 999 : Math.round(median(buttons.map((b) => (b.radius >= 999 ? cardR : b.radius))) || radius.sm),
+    padX: Math.max(12, Math.round(median(buttons.map((b) => b.padX)) || 16)),
+    size: Math.round(median(buttons.map((b) => b.size)) || 14),
+    weight: Math.round((median(buttons.map((b) => b.weight)) || 500) / 100) * 100,
+    style: accentOk ? 'accent' : (median(buttons.map((b) => (b.style === 'dark' ? 1 : 0))) || 0) >= 0.5 ? 'dark' : 'accent',
+  };
+  const shadowsPerCard = median(M.map((m) => (m.layout.cards ? m.layout.shadows / m.layout.cards : 0))) || 0;
+
+  const spec = {
+    createdAt: new Date().toISOString(),
+    surface,
+    mobile,
+    theme,
+    sources: list.map((r) => ({ id: r.id, name: r.name, url: r.url })),
+    fonts: { heading: fontHeading, body: fontBody, mono: fontMono, measured: { heading: primary.type.headingFamily, body: primary.type.bodyFamily } },
+    type: { scale, sizes: scale.map((s) => s.size), body, display, maxSizes: scale.length },
+    spacing: { base, scale: spaceScale, sectionPad, grid4: Math.round(grid4), grid8: Math.round(grid8) },
+    color: { tokens, accentShareMax, accentIsBrand: !!brand.accent, refTheme },
+    radius,
+    layout: { contentWidth, gridColumns, sectionPad, columns: 12 },
+    components: {
+      button,
+      card: { radius: radius.md, border: true, shadow: shadowsPerCard > 0.6 ? 'soft' : 'none', padding: spaceScale.find((v) => v >= 20) || 24 },
+      input: { height: Math.max(button.height, mobile ? 44 : 36), radius: Math.min(radius.sm, button.radius) },
+    },
+  };
+  spec.variables = specVariables(spec);
+  spec.markdown = specMarkdown(spec, list);
+  return spec;
+}
+
+export function specVariables(spec) {
+  const v = {};
+  for (const [k, val] of Object.entries(spec.color.tokens)) v[`color.${k}`] = { type: 'color', value: val };
+  v['font.heading'] = { type: 'string', value: spec.fonts.heading };
+  v['font.body'] = { type: 'string', value: spec.fonts.body };
+  if (spec.fonts.mono) v['font.mono'] = { type: 'string', value: spec.fonts.mono };
+  v['radius.sm'] = { type: 'number', value: spec.radius.sm };
+  v['radius.md'] = { type: 'number', value: spec.radius.md };
+  v['radius.lg'] = { type: 'number', value: spec.radius.lg };
+  for (const s of spec.type.scale) v[`size.${s.role}`] = { type: 'number', value: s.size };
+  spec.spacing.scale.forEach((s, i) => (v[`space.${i + 1}`] = { type: 'number', value: s }));
+  v['space.section'] = { type: 'number', value: spec.spacing.sectionPad };
+  return v;
+}
+
+function specMarkdown(spec, refs) {
+  const t = spec.type.scale.map((s) => `${s.role} ${s.size}/${Math.round(s.size * s.lineHeight)} w${s.weight}${s.letterSpacing ? ` ls ${s.letterSpacing}` : ''}`).join(' · ');
+  const c = Object.entries(spec.color.tokens).map(([k, v]) => `${k} ${spec.theme === 'dark' ? v.dark : v.light}`).join(' · ');
+  const b = spec.components.button;
+  return [
+    `DESIGN SPEC (diekstrak dari ${refs.length} referensi: ${refs.map((r) => r.name).join(', ')}; ukuran ${spec.mobile ? 'mobile 390' : 'desktop 1440'}; tema ${spec.theme})`,
+    `- Font: heading "${spec.fonts.heading}", body "${spec.fonts.body}"${spec.fonts.mono ? `, mono "${spec.fonts.mono}" (hanya data/kode)` : ''}. Terukur di referensi: ${spec.fonts.measured.heading} / ${spec.fonts.measured.body}.`,
+    `- Skala tipe (HANYA ukuran ini): ${t}. Variabel $size.<role>.`,
+    `- Spasi: grid ${spec.spacing.base}px; skala ${spec.spacing.scale.join('/')}; padding section ${spec.spacing.sectionPad}. Variabel $space.1..${spec.spacing.scale.length}, $space.section.`,
+    `- Warna (variabel $color.*): ${c}. Aksen maksimal ${spec.color.accentShareMax}% area layar.`,
+    `- Radius: sm ${spec.radius.sm}, md ${spec.radius.md}, lg ${spec.radius.lg}${spec.radius.pill ? ', tombol pill' : ''} ($radius.*).`,
+    `- Layout: lebar konten ${spec.layout.contentWidth}, 12 kolom${spec.layout.gridColumns.length ? `, grid yang umum di referensi: ${spec.layout.gridColumns.join('/')} kolom` : ''}.`,
+    `- Tombol: tinggi ${b.height}, radius ${b.radius >= 999 ? 'pill' : b.radius}, padding-x ${b.padX}, teks ${b.size}/${b.weight}, primer ${b.style === 'accent' ? 'warna aksen' : 'gelap netral'}. Kartu: radius ${spec.components.card.radius}, garis tipis $color.border, bayangan ${spec.components.card.shadow}. Input: tinggi ${spec.components.input.height}.`,
+  ].join('\n');
+}

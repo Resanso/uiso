@@ -14,6 +14,7 @@ import { exportNodes } from './executor.js';
 import { setBaseUrl, captureUrl, sliceImage, imageSize, closeBrowser } from './layout.js';
 import { DocStore, writeAtomic } from './docstore.js';
 import { mountDesignEngine } from './design/routes.js';
+import { critiqueText } from './design/critique.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -235,27 +236,33 @@ app.post('/api/chat', async (req, res) => {
       seeded = true;
     }
     const content = await buildUserContent(text, p, seeded);
-    // Design engine (reference-first): spec + rules + critique loop instructions
+    // Design engine (reference-first): seed the spec's tokens, add spec + rules + reference images, and
+    // run the automatic critique → revise loop after the model finishes.
     let engineText = '';
+    let eng = null;
     if (engine) {
-      const { engineBriefing } = await import('./design/engine.js');
-      const b = await engineBriefing(engine, { projectsDir: PROJECTS, baseUrl: BASE });
-      engineText = b.system;
-      content.unshift(...b.blocks);
-      emit({ type: 'status', text: b.status });
+      const de = session.designEngine;
+      eng = de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
+      await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables));
+      engineText = eng.system;
+      content.unshift(...eng.blocks);
+      emit({ type: 'status', text: eng.status });
     }
     const skillText = (skill ? loadSkillText(skill, surface) : '') + engineText;
     if (skill && skillText) emit({ type: 'status', text: `Skill aktif: ${skill}${surface ? ' · playbook ' + surface : ''} (${Math.round(skillText.length / 1000)} rb karakter)` });
     if (designDoc && String(designDoc).trim()) content.unshift({ type: 'text', text: `DESIGN.md PROYEK (sumber kebenaran untuk token, komponen, dan aturan brand; ikuti persis):\n${String(designDoc).slice(0, 30000)}` });
     const m = MODELS.includes(model) ? model : DEFAULT_MODEL;
-    if (provider.id === 'api') {
-      await runAgent(session, content, { model: m, effort, emit, skillText });
-    } else if (provider.id === 'claude-code') {
-      await runClaudeCode(session, content, { model: m, effort, emit, skillText });
-    } else {
-      emit({ type: 'status', text: 'Mode mock: tidak ada API key maupun login Claude Code, memakai skrip contoh.' });
-      await runMock(session, text, { emit, preset: p?.id || 'editorial-hangat' });
-    }
+    const runProvider = async (blocks, userText) => {
+      if (provider.id === 'api') await runAgent(session, blocks, { model: m, effort, emit, skillText });
+      else if (provider.id === 'claude-code') await runClaudeCode(session, blocks, { model: m, effort, emit, skillText });
+      else {
+        emit({ type: 'status', text: 'Mode mock: tidak ada API key maupun login Claude Code, memakai skrip contoh.' });
+        await runMock(session, userText, { emit, preset: p?.id || 'editorial-hangat' });
+      }
+    };
+    const before = new Map(store.doc.children.map((t) => [t.id, JSON.stringify(t)]));
+    await runProvider(content, text);
+    if (eng) await critiqueLoop({ before, rounds: eng.rounds, emit, runProvider });
     emit({ type: 'done' });
   } catch (e) {
     emit({ type: 'error', text: String(e?.message || e) });
@@ -266,6 +273,36 @@ app.post('/api/chat', async (req, res) => {
     broadcast({ type: 'busy', busy: false });
   }
 });
+
+/** After a design-engine run: critique every screen the run created/changed; send failures back until pass. */
+async function critiqueLoop({ before, rounds, emit, runProvider }) {
+  const de = session.designEngine;
+  const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && before.get(t.id) !== JSON.stringify(t)).map((t) => t.id);
+  const ids = touched();
+  if (!ids.length) return emit({ type: 'status', text: 'Kritik otomatis: tidak ada layar baru atau berubah.' });
+  const run = { at: new Date().toISOString(), screens: ids, rounds: [] };
+  for (let round = 1; round <= rounds; round++) {
+    if (session.abort?.signal.aborted) break;
+    const reports = [];
+    for (const id of touched().length ? touched() : ids) reports.push(await de.critique(store.doc, id, { round }));
+    run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
+    const failing = reports.filter((r) => !r.pass);
+    emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.pass ? ' ✓' : ''}`).join(' · ')}` });
+    if (!failing.length) break;
+    if (round === rounds) {
+      emit({ type: 'status', text: `Batas ${rounds} putaran tercapai; sisa masalah tercatat di tab Design engine.` });
+      break;
+    }
+    if (provider.id === 'mock') {
+      emit({ type: 'status', text: 'Mode mock: revisi otomatis butuh Claude, jadi loop berhenti di sini.' });
+      break;
+    }
+    const text = failing.map(critiqueText).join('\n\n') + '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.';
+    emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
+    await runProvider([{ type: 'text', text }], text);
+  }
+  de.recordRun(run);
+}
 
 // ---- skill toggle ----
 // Reads <skillsDir>/<skill>/SKILL.md (+ references/checklist.md + references/<surface>.md) as plain text. Never executes anything.

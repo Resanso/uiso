@@ -1,6 +1,429 @@
-import React from 'react';
+// Design engine panel: reference board → extracted spec → generate → automatic critique results.
+import React, { useEffect, useMemo, useState } from 'react';
+import { Icon, api, useEditor, Segmented } from './ui.jsx';
 
-// Filled in by milestone 3 (reference board, extracted spec, critique results).
-export function DesignEngine() {
-  return <div className="muted pad">Design engine sedang disiapkan.</div>;
+const QUICK = ['https://linear.app', 'https://vercel.com', 'https://stripe.com'];
+const GROUPS = ['Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
+
+function host(u) {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return u;
+  }
+}
+
+function RefCard({ r, on, onToggle, onRemove }) {
+  const m = r.metrics || {};
+  const chips = [
+    m.type?.body && `body ${m.type.body}`,
+    m.type?.display && `display ${Math.round(m.type.display)}`,
+    m.spacing && `grid ${m.spacing.grid8 >= 75 ? 8 : 4}px`,
+    m.layout?.contentWidth && `konten ${Math.round(m.layout.contentWidth)}`,
+    m.button?.height && `tombol ${m.button.height}${m.button.pill ? ' pill' : ''}`,
+  ].filter(Boolean);
+  const sw = [m.color?.bg, m.color?.text, m.color?.muted, m.color?.border, m.color?.accent].filter(Boolean);
+  return (
+    <div className={`de-ref ${on ? 'on' : ''}`} data-testid={`ref-${r.id}`}>
+      <a className="de-thumb" href={`/api/design/ref-file/${r.id}/full.png`} target="_blank" rel="noreferrer" title="Buka screenshot penuh">
+        <img src={`/api/design/ref-file/${r.id}/view.jpg`} alt={`Screenshot ${r.name}`} loading="lazy" />
+      </a>
+      <div className="de-ref-body">
+        <div className="de-ref-head">
+          <label className="check">
+            <input type="checkbox" checked={on} onChange={onToggle} /> <strong>{r.name}</strong>
+          </label>
+          <button className="iconbtn" title="Hapus referensi" aria-label={`Hapus ${r.name}`} onClick={onRemove}>
+            <Icon name="trash-2" size={13} />
+          </button>
+        </div>
+        <div className="de-meta">
+          {host(r.url)}
+          {r.mobile ? ' · mobile' : ''} · {m.type?.headingFamily || '?'}
+        </div>
+        <div className="de-swatches">
+          {sw.map((c, i) => (
+            <span key={i} className="de-sw" style={{ background: c }} title={c} />
+          ))}
+        </div>
+        <div className="de-chips">
+          {chips.map((c) => (
+            <span key={c} className="tag">
+              {c}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SpecView({ spec, onApply }) {
+  const theme = spec.theme === 'dark' ? 'dark' : 'light';
+  const tok = spec.color.tokens;
+  const b = spec.components.button;
+  return (
+    <div className="de-spec" data-testid="spec">
+      <div className="de-sub">Tipografi</div>
+      <div className="de-type">
+        {spec.type.scale.map((s) => (
+          <div key={s.role} className="de-type-row">
+            <span className="de-type-sample" style={{ fontFamily: `"${spec.fonts.heading}", system-ui`, fontSize: Math.min(s.size, 34), fontWeight: s.weight }}>
+              Ag
+            </span>
+            <span className="de-type-meta">
+              <strong>{s.role}</strong> {s.size}/{Math.round(s.size * s.lineHeight)} · {s.weight}
+              {s.letterSpacing ? ` · ${s.letterSpacing}` : ''}
+            </span>
+          </div>
+        ))}
+        <div className="de-meta">
+          {spec.fonts.heading} + {spec.fonts.body}
+          {spec.fonts.mono ? ` + ${spec.fonts.mono}` : ''} · terukur: {spec.fonts.measured.heading}
+        </div>
+      </div>
+      <div className="de-sub">Spasi · grid {spec.spacing.base}px</div>
+      <div className="de-space">
+        {spec.spacing.scale.map((v) => (
+          <span key={v} className="de-space-item" title={`${v}px`}>
+            <span className="de-space-bar" style={{ width: Math.min(v, 120) }} />
+            <span className="de-type-meta">{v}</span>
+          </span>
+        ))}
+      </div>
+      <div className="de-meta">
+        Padding section {spec.spacing.sectionPad} · lebar konten {spec.layout.contentWidth}
+        {spec.layout.gridColumns.length ? ` · grid ${spec.layout.gridColumns.join('/')} kolom` : ''}
+      </div>
+      <div className="de-sub">Warna ({theme === 'dark' ? 'gelap' : 'terang'})</div>
+      <div className="de-colors">
+        {Object.entries(tok).map(([k, v]) => (
+          <div key={k} className="de-color" title={`${v.light}  ·  gelap: ${v.dark}`}>
+            <span className="de-sw lg" style={{ background: v[theme] }} />
+            <span>{k}</span>
+          </div>
+        ))}
+      </div>
+      <div className="de-meta">Aksen maksimal {spec.color.accentShareMax}% area layar</div>
+      <div className="de-sub">Komponen</div>
+      <div className="de-comp" style={{ background: tok.bg[theme], color: tok.text[theme], fontFamily: `"${spec.fonts.body}", system-ui` }}>
+        <span className="de-btn" style={{ height: b.height, borderRadius: b.radius, padding: `0 ${b.padX}px`, fontSize: b.size, fontWeight: b.weight, background: b.style === 'accent' ? tok.accent[theme] : tok.text[theme], color: b.style === 'accent' ? tok['accent-text'][theme] : tok.bg[theme] }}>
+          Tombol utama
+        </span>
+        <span className="de-btn" style={{ height: b.height, borderRadius: b.radius, padding: `0 ${b.padX}px`, fontSize: b.size, fontWeight: b.weight, color: tok.text[theme], boxShadow: `inset 0 0 0 1px ${tok.border[theme]}` }}>
+          Sekunder
+        </span>
+        <div className="de-card" style={{ borderRadius: spec.radius.md, border: `1px solid ${tok.border[theme]}`, background: tok.raised[theme], boxShadow: spec.components.card.shadow === 'soft' ? '0 1px 2px rgba(0,0,0,.06)' : 'none' }}>
+          <div style={{ fontSize: 12, color: tok.muted[theme] }}>Kartu · radius {spec.radius.md}</div>
+          <div style={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>1.284</div>
+        </div>
+      </div>
+      <div className="de-meta">
+        Tombol {b.height}px, radius {b.radius >= 999 ? 'pill' : b.radius}, primer {b.style === 'accent' ? 'aksen' : 'gelap'} · radius {spec.radius.sm}/{spec.radius.md}/{spec.radius.lg} · input {spec.components.input.height}px
+      </div>
+      <button className="ghost" onClick={onApply} data-testid="apply-tokens">
+        <Icon name="paintbrush" size={14} /> Terapkan token ke dokumen
+      </button>
+    </div>
+  );
+}
+
+function Critique({ report, editor }) {
+  const [open, setOpen] = useState(null);
+  const failed = report.checks.filter((c) => !c.pass);
+  const pick = (ids) => {
+    const doc = editor.client.doc;
+    const s = JSON.stringify(doc);
+    const real = [...new Set(ids.map((id) => id.split('/')[0]))].filter((id) => s.includes(`"id":"${id}"`));
+    if (!real.length) return;
+    editor.select(real);
+    editor.zoomToSelection();
+  };
+  return (
+    <div className="de-crit" data-testid="critique">
+      <div className="de-score">
+        <span className={`de-score-num ${report.pass ? 'pass' : 'fail'}`} data-testid="score">
+          {report.score}
+        </span>
+        <div className="grow">
+          <div className={`de-pill ${report.pass ? 'ok' : 'bad'}`}>{report.pass ? 'Lulus' : 'Belum lulus'}</div>
+          <div className="de-meta">
+            {report.name} · putaran {report.round} · {report.errors} error · {report.warnings} warning
+          </div>
+        </div>
+        {report.history?.length > 1 && (
+          <div className="de-hist" title="Skor per putaran">
+            {report.history.map((h, i) => (
+              <span key={i} className={h.pass ? 'pass' : ''} style={{ height: 4 + (h.score / 100) * 24 }} title={`Putaran ${h.round}: ${h.score}`} />
+            ))}
+          </div>
+        )}
+      </div>
+      {report.compare?.length > 0 && (
+        <table className="de-compare">
+          <thead>
+            <tr>
+              <th>Ukuran</th>
+              <th>Desain</th>
+              <th>Spek</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.compare.map((c) => {
+              const off = c.ours != null && c.ref != null && Math.abs(c.ours - c.ref) / Math.max(1, Math.abs(c.ref)) > 0.15;
+              return (
+                <tr key={c.metric} className={off ? 'off' : ''}>
+                  <td>{c.metric}</td>
+                  <td>
+                    {c.ours ?? '—'}
+                    {c.ours != null ? c.unit || '' : ''}
+                  </td>
+                  <td>
+                    {c.ref}
+                    {c.unit || ''}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {GROUPS.map((g) => {
+        const cs = report.checks.filter((c) => c.group === g);
+        if (!cs.length) return null;
+        const bad = cs.filter((c) => !c.pass).length;
+        return (
+          <div key={g} className="de-group">
+            <div className="de-sub">
+              {g} <span className="de-meta">{bad ? `${bad} gagal` : 'semua lulus'}</span>
+            </div>
+            {cs.map((c) => (
+              <div key={c.id} className={`de-check ${c.pass ? 'ok' : c.severity}`} data-testid={`check-${c.id}`}>
+                <button className="de-check-head" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
+                  <Icon name={c.pass ? 'check' : c.severity === 'error' ? 'circle-x' : 'triangle-alert'} size={13} />
+                  <span>{c.label}</span>
+                </button>
+                {(open === c.id || (!c.pass && failed.length <= 6)) && (
+                  <div className="de-check-body">
+                    <div>{c.detail}</div>
+                    {!c.pass && c.fix && <div className="de-meta">Perbaikan: {c.fix}</div>}
+                    {c.nodes?.length > 0 && (
+                      <button className="linkbtn" onClick={() => pick(c.nodes)}>
+                        Pilih {c.nodes.length} node di kanvas
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function DesignEngine({ state, busy, toast, editor, client, onRun }) {
+  const ui = useEditor(editor);
+  const [ds, setDs] = useState(null);
+  const [url, setUrl] = useState('');
+  const [mobile, setMobile] = useState(false);
+  const [status, setStatus] = useState('');
+  const [work, setWork] = useState(null);
+  const [brief, setBrief] = useState('');
+  const [rounds, setRounds] = useState(3);
+  const [model, setModel] = useState(state.defaultModel);
+  const [target, setTarget] = useState('');
+
+  useEffect(() => {
+    api('/api/design').then(setDs).catch(() => {});
+    return client.onEvent((evt) => {
+      if (evt.type === 'design') setDs(evt.state);
+      if (evt.type === 'design-status') setStatus(evt.text);
+      if (evt.type === '__state') api('/api/design').then(setDs).catch(() => {});
+    });
+  }, []);
+
+  const screens = useMemo(() => (ui.doc?.children || []).filter((t) => t.type === 'frame' && t.role !== 'reference'), [ui.doc]);
+  const selTop = ui.selection.length ? screens.find((s) => s.id === ui.selection[0] || JSON.stringify(s).includes(`"id":"${ui.selection[0]}"`)) : null;
+  const screenId = (target && screens.some((s) => s.id === target) ? target : '') || selTop?.id || screens[screens.length - 1]?.id || '';
+  const report = ds?.critiques?.[screenId];
+
+  const run = async (label, fn) => {
+    setWork(label);
+    try {
+      return await fn();
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setWork(null);
+      setStatus('');
+    }
+  };
+  const addRef = (u) =>
+    run('Menangkap referensi…', async () => {
+      await api('/api/design/refs', { body: { url: u, mobile } });
+      setUrl('');
+    });
+  if (!ds) return <div className="pad muted">Memuat design engine…</div>;
+  const settings = ds.settings;
+  const setSettings = (patch) => api('/api/design/settings', { body: patch }).catch((e) => toast(e.message));
+  const selected = new Set(ds.selected);
+
+  return (
+    <div className="de" data-testid="design-engine">
+      <section className="de-section">
+        <div className="de-title">
+          <span className="de-step">1</span> Referensi
+        </div>
+        <p className="de-help">Tangkap halaman publik (robots.txt dihormati, tanpa login). Engine mengukur tipografi, warna, spasi, dan komponen dari style yang benar-benar dirender.</p>
+        <form
+          className="row gap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (url.trim()) addRef(url.trim());
+          }}
+        >
+          <input className="grow de-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://linear.app" aria-label="URL referensi" data-testid="ref-url" />
+          <button className="primary sm" disabled={!!work || !url.trim()} data-testid="ref-add">
+            Tangkap
+          </button>
+        </form>
+        <div className="row gap wrap">
+          <label className="check">
+            <input type="checkbox" checked={mobile} onChange={(e) => setMobile(e.target.checked)} /> Mobile (390px)
+          </label>
+          {QUICK.filter((q) => !ds.refs.some((r) => r.url === q)).map((q) => (
+            <button key={q} className="chip" disabled={!!work} onClick={() => addRef(q)}>
+              + {host(q)}
+            </button>
+          ))}
+        </div>
+        {(work || ds.busy) && (
+          <div className="de-status" role="status">
+            <Icon name="loader" size={13} /> {status || work || ds.busy}
+          </div>
+        )}
+        <div className="de-board" data-testid="ref-board">
+          {ds.refs.length === 0 && <div className="de-empty">Belum ada referensi. Mulai dari 2–3 produk yang kualitasnya ingin ditiru.</div>}
+          {ds.refs.map((r) => (
+            <RefCard
+              key={r.id}
+              r={r}
+              on={selected.has(r.id)}
+              onToggle={() => api('/api/design/select', { body: { ids: selected.has(r.id) ? ds.selected.filter((x) => x !== r.id) : [...ds.selected, r.id] } })}
+              onRemove={() => api(`/api/design/refs/${encodeURIComponent(r.id)}`, { method: 'DELETE' })}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="de-section">
+        <div className="de-title">
+          <span className="de-step">2</span> Spesifikasi
+        </div>
+        <div className="de-field">
+          <span>Jenis layar</span>
+          <Segmented value={settings.surface} onChange={(v) => setSettings({ surface: v })} options={[{ value: 'landing', label: 'Landing' }, { value: 'dashboard', label: 'Dashboard' }, { value: 'app', label: 'Aplikasi' }]} />
+        </div>
+        <div className="de-field">
+          <span>Tema</span>
+          <Segmented value={settings.theme} onChange={(v) => setSettings({ theme: v })} options={[{ value: 'auto', label: 'Ikut ref' }, { value: 'light', label: 'Terang' }, { value: 'dark', label: 'Gelap' }]} />
+        </div>
+        <div className="de-field">
+          <span>Aksen brand</span>
+          <input type="color" value={settings.brand?.accent || '#5b5bd6'} onChange={(e) => setSettings({ brand: { accent: e.target.value } })} aria-label="Warna aksen brand" />
+          {settings.brand?.accent ? (
+            <button className="linkbtn" onClick={() => setSettings({ brand: { accent: '' } })}>
+              pakai aksen referensi
+            </button>
+          ) : (
+            <span className="de-meta">dari referensi utama</span>
+          )}
+        </div>
+        <button className="primary" disabled={!!work || !ds.selected.length} onClick={() => run('Mengekstrak…', () => api('/api/design/spec', { body: {} }))} data-testid="spec-build">
+          <Icon name="ruler" size={14} /> Ekstrak spesifikasi dari {ds.selected.length} referensi
+        </button>
+        {ds.spec && (
+          <SpecView
+            spec={ds.spec}
+            onApply={() =>
+              run('Menerapkan…', async () => {
+                const r = await api('/api/design/apply-tokens', { body: {} });
+                toast(`${r.count} token ditambahkan ke dokumen (bisa di-undo).`);
+              })
+            }
+          />
+        )}
+      </section>
+
+      <section className="de-section">
+        <div className="de-title">
+          <span className="de-step">3</span> Generate + kritik otomatis
+        </div>
+        <textarea className="de-input" rows={4} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Brief: produk, pengguna, bagian yang dibutuhkan, batasan." aria-label="Brief untuk design engine" data-testid="engine-brief" />
+        <div className="row gap">
+          <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))} aria-label="Putaran kritik maksimal">
+            {[1, 2, 3, 4].map((n) => (
+              <option key={n} value={n}>
+                maks {n} putaran
+              </option>
+            ))}
+          </select>
+          <select value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+            {state.models.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </div>
+        <button
+          className="primary"
+          disabled={busy || !ds.spec || !brief.trim()}
+          data-testid="engine-run"
+          onClick={() =>
+            run('Mengirim…', async () => {
+              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds }, model, effort: 'high', preset: 'auto' } });
+              onRun?.();
+            })
+          }
+        >
+          <Icon name="sparkles" size={14} /> Generate dengan design engine
+        </button>
+        {!ds.spec && <div className="de-meta">Ekstrak spesifikasi dulu.</div>}
+      </section>
+
+      <section className="de-section">
+        <div className="de-title">
+          <span className="de-step">4</span> Hasil kritik
+        </div>
+        <div className="row gap">
+          <select className="grow" value={screenId} onChange={(e) => setTarget(e.target.value)} aria-label="Layar yang dikritik" data-testid="critique-target">
+            {screens.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name || s.id}
+              </option>
+            ))}
+          </select>
+          <button className="ghost sm" disabled={!!work || !screenId} onClick={() => run('Mengkritik…', () => api('/api/design/critique', { body: { topId: screenId } }))} data-testid="critique-run">
+            Kritik
+          </button>
+        </div>
+        {report ? <Critique report={report} editor={editor} /> : <div className="de-empty">Belum ada hasil kritik untuk layar ini.</div>}
+        {ds.runs?.length > 0 && (
+          <div className="de-runs">
+            <div className="de-sub">Run terakhir</div>
+            {ds.runs
+              .slice()
+              .reverse()
+              .slice(0, 4)
+              .map((r, i) => (
+                <div key={i} className="de-meta">
+                  {new Date(r.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {r.rounds.map((rd, k) => `P${k + 1}: ${rd.map((x) => x.score).join('/')}`).join(' → ')}
+                </div>
+              ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }

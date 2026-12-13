@@ -1,2 +1,54 @@
-// Design engine HTTP routes (filled in by milestone 3).
-export function mountDesignEngine() {}
+// Design engine HTTP API.
+//   GET  /api/design                 state (refs, selected, spec, settings, critiques, runs)
+//   POST /api/design/refs            { url, mobile, name, note }   capture + measure a reference
+//   DELETE /api/design/refs/:id
+//   POST /api/design/select          { ids }
+//   POST /api/design/settings        { surface, theme, brand:{accent,heading,body}, maxRounds }
+//   POST /api/design/spec            extract the spec from the selected references
+//   POST /api/design/apply-tokens    write the spec's variables into the document (one undoable transaction)
+//   POST /api/design/critique        { topId }  automatic critique of one screen
+//   GET  /api/design/ref-file/:id/:file   reference screenshots
+import path from 'node:path';
+import fs from 'node:fs';
+import { DesignEngine } from './engine.js';
+import * as D from '../../shared/doc.js';
+
+export function mountDesignEngine(app, { session, store, projectsDir, broadcast, mutate }) {
+  const engine = new DesignEngine({ dir: path.join(projectsDir, '.design'), broadcast, log: (m) => console.log('  ' + m) });
+  session.designEngine = engine;
+  const wrap = (fn) => async (req, res) => {
+    try {
+      res.json({ ok: true, ...(await fn(req)) });
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  };
+  app.get('/api/design', (_req, res) => res.json(engine.publicState()));
+  app.post('/api/design/refs', wrap(async (req) => {
+    const { url, mobile = false, name = '', note = '' } = req.body || {};
+    if (!url) throw new Error('Isi URL referensi.');
+    const ref = await engine.addReference({ url: String(url).trim(), mobile: !!mobile, name, note });
+    return { ref };
+  }));
+  app.delete('/api/design/refs/:id', wrap(async (req) => engine.removeReference(req.params.id) || {}));
+  app.post('/api/design/select', wrap(async (req) => engine.select(req.body?.ids || []) || {}));
+  app.post('/api/design/settings', wrap(async (req) => engine.settings(req.body || {}) || {}));
+  app.post('/api/design/spec', wrap(async () => ({ spec: engine.buildSpec() })));
+  app.post('/api/design/apply-tokens', wrap(async () => {
+    const spec = engine.s.spec;
+    if (!spec) throw new Error('Belum ada spesifikasi.');
+    await mutate('Design engine: terapkan token', (d) => D.setVariables(d, spec.variables));
+    return { count: Object.keys(spec.variables).length };
+  }));
+  app.post('/api/design/critique', wrap(async (req) => {
+    const topId = req.body?.topId;
+    const report = await engine.critique(store.doc, topId, { round: req.body?.round || (engine.s.critiques[topId]?.round || 0) + 1 });
+    return { report };
+  }));
+  app.get('/api/design/ref-file/:id/:file', (req, res) => {
+    const f = path.join(engine.refsDir, path.basename(req.params.id), path.basename(req.params.file));
+    if (!fs.existsSync(f)) return res.status(404).end();
+    res.sendFile(f);
+  });
+  return engine;
+}

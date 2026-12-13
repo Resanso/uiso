@@ -1,0 +1,200 @@
+// Automatic critique: lint one rendered screen against the spec (tokens) and the anti-slop rules.
+// Inputs are measured (the shared probe on the real render) plus the document JSON, so every finding
+// points at node ids that the canvas can select.
+import { resolveValue } from '../../shared/doc.js';
+import { summarize, median } from './metrics.js';
+import { contrast, chroma, toHex, deltaE } from './color.js';
+
+const BUZZ = ['elevate', 'seamless', 'unleash', 'leverage', 'delve', 'crucial', 'pivotal', 'revolutioni', 'next-gen', 'cutting-edge', 'game-changer', 'game changer', 'supercharge', 'unlock', 'empower', 'effortless', 'world-class', 'state-of-the-art', 'tingkatkan produktivitas', 'revolusioner', 'tanpa batas', 'solusi terbaik', 'terdepan', 'canggih', 'mulus', 'transformasi digital', 'all-in-one', 'satu platform untuk semua'];
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
+const FAKE_STAT = /\b\d{1,3}(?:[.,]\d+)?\s?(?:k|rb|ribu|jt|juta|m)\+|\b99[.,]9+\s?%|\b24\/7\b|\b10x\b/i;
+const LOREM = /lorem ipsum|dolor sit amet|placeholder text|teks placeholder/i;
+
+const SEV_W = { error: 12, warn: 5, info: 0 };
+
+function walk(node, fn, parent = null, depth = 0) {
+  fn(node, parent, depth);
+  if (node.type !== 'ref') for (const c of node.children || []) walk(c, fn, node, depth + 1);
+}
+const isLiteralColor = (v) => typeof v === 'string' && !v.startsWith('$') && /^(#|rgb|hsl|oklch)/i.test(v);
+
+/**
+ * @param doc design document
+ * @param top top-level frame node
+ * @param probe raw probe of the rendered frame (server/design/probe.js)
+ * @param problems measure() problems { id: [text] }
+ * @param spec design spec or null (then only generic rules apply)
+ */
+export function critique({ doc, top, probe, problems = {}, spec = null, round = 1 }) {
+  const theme = top.theme || 'light';
+  const R = (v) => resolveValue(doc, v, theme);
+  const m = summarize(probe);
+  const checks = [];
+  const add = (c) => checks.push({ severity: 'warn', nodes: [], detail: '', ...c, pass: c.pass ?? !c.nodes?.length });
+  const texts = probe.texts.filter((t) => t.id);
+  const uniq = (a) => [...new Set(a.filter(Boolean))].slice(0, 40);
+  const pageArea = Math.max(1, probe.page.w * probe.page.h);
+
+  // ---------- doc facts ----------
+  const nodes = [];
+  walk(top, (n, parent, depth) => nodes.push({ n, parent, depth }));
+  const textNodes = nodes.filter((x) => x.n.type === 'text');
+  const allCopy = textNodes.map((x) => String(x.n.content || '')).join('\n');
+
+  // ---------- spec / tokens ----------
+  if (spec) {
+    const allowed = spec.type.sizes;
+    const off = texts.filter((t) => !allowed.some((s) => Math.abs(s - t.size) <= 0.5));
+    add({ id: 'type-scale', group: 'Token & spesifikasi', label: 'Ukuran huruf hanya dari skala tipe', severity: 'error', nodes: uniq(off.map((t) => t.id)), detail: off.length ? `Ukuran di luar skala: ${[...new Set(off.map((t) => t.size))].sort((a, b) => b - a).join(', ')} (skala: ${allowed.join('/')})` : `Semua ukuran ada di skala ${allowed.join('/')}`, fix: 'Ganti fontSize ke $size.<role> terdekat.' });
+    const fams = [...new Set(texts.filter((t) => !t.mono).map((t) => t.family))];
+    const want = [spec.fonts.heading, spec.fonts.body].map((f) => f.toLowerCase());
+    const badFam = fams.filter((f) => !want.includes(f.toLowerCase()));
+    add({ id: 'fonts', group: 'Token & spesifikasi', label: 'Font sesuai spesifikasi (maks 2 keluarga)', severity: 'error', pass: !badFam.length && fams.length <= 2, nodes: uniq(texts.filter((t) => badFam.includes(t.family)).map((t) => t.id)), detail: badFam.length ? `Font di luar spesifikasi: ${badFam.join(', ')}` : `Font: ${fams.join(', ')}`, fix: 'Pakai $font.heading / $font.body.' });
+    const base = spec.spacing.base;
+    const offGrid = [];
+    for (const { n } of nodes) {
+      const vals = [];
+      if (n.gap !== undefined) vals.push(...[].concat(R(n.gap)));
+      if (n.padding !== undefined) vals.push(...[].concat(Array.isArray(n.padding) ? n.padding.map(R) : R(n.padding)));
+      if (vals.some((v) => typeof v === 'number' && v > 0 && v % base !== 0 && v !== 1 && v !== 2)) offGrid.push(n.id);
+    }
+    add({ id: 'spacing-grid', group: 'Token & spesifikasi', label: `Spasi di grid ${base}px`, nodes: uniq(offGrid), detail: offGrid.length ? `${offGrid.length} node memakai gap/padding di luar kelipatan ${base}` : `Semua gap/padding kelipatan ${base}`, fix: `Bulatkan ke skala ${spec.spacing.scale.join('/')} ($space.*).` });
+    const literal = [];
+    for (const { n } of nodes) {
+      const vals = [n.fill, n.stroke?.color, n.color].concat(Array.isArray(n.fill) ? n.fill : []);
+      for (const v of vals) if (isLiteralColor(v)) literal.push(n.id);
+    }
+    add({ id: 'color-tokens', group: 'Token & spesifikasi', label: 'Warna lewat token $color.*', nodes: uniq(literal), detail: literal.length ? `${uniq(literal).length} node memakai warna literal, bukan token` : 'Semua warna memakai token', fix: 'Ganti nilai warna dengan $color.* yang sesuai.' });
+    const radii = [0, spec.radius.sm, spec.radius.md, spec.radius.lg, 999];
+    const badR = nodes.filter(({ n }) => typeof R(n.cornerRadius) === 'number' && R(n.cornerRadius) > 0 && !radii.includes(R(n.cornerRadius)) && R(n.cornerRadius) < 500).map(({ n }) => n.id);
+    add({ id: 'radius', group: 'Token & spesifikasi', label: 'Radius dari skala', nodes: uniq(badR), detail: badR.length ? `Radius di luar ${radii.slice(1, 4).join('/')}: ${[...new Set(nodes.filter(({ n }) => badR.includes(n.id)).map(({ n }) => R(n.cornerRadius)))].join(', ')}` : 'Radius konsisten', fix: 'Pakai $radius.sm/md/lg (atau radius dalam = luar − padding).' });
+    const bh = spec.components.button.height;
+    const badBtn = probe.buttons.filter((b) => b.h < bh - 4 || b.h > bh + 8);
+    add({ id: 'button-size', group: 'Token & spesifikasi', label: `Tinggi tombol ≈ ${bh}px`, nodes: uniq(badBtn.map((b) => b.id)), detail: badBtn.length ? `Tinggi tombol: ${[...new Set(badBtn.map((b) => b.h))].join(', ')}px` : `${probe.buttons.length} tombol sesuai`, fix: `Set tinggi/padding tombol supaya ${bh}px.` });
+    if (!spec.mobile && m.layout.contentWidth) {
+      const cw = m.layout.contentWidth;
+      const want2 = spec.layout.contentWidth;
+      add({ id: 'content-width', group: 'Token & spesifikasi', label: `Lebar konten ≈ ${want2}px`, pass: Math.abs(cw - want2) / want2 <= 0.15, detail: `Lebar konten terukur ${Math.round(cw)}px, spesifikasi ${want2}px`, fix: `Batasi kontainer konten ke ${want2}px dan pusatkan.` });
+    }
+  }
+
+  // ---------- anti-slop ----------
+  add({ id: 'gradient-text', group: 'Anti-slop', label: 'Tanpa teks gradien', severity: 'error', pass: probe.gradientText === 0, detail: probe.gradientText ? `${probe.gradientText} teks bergradien` : 'Tidak ada' });
+  add({ id: 'gradients', group: 'Anti-slop', label: 'Gradien dekoratif minimal (≤ 1)', pass: probe.gradients <= 1, detail: `${probe.gradients} gradien`, fix: 'Hapus gradien yang tidak membawa informasi.' });
+  const emo = textNodes.filter(({ n }) => EMOJI.test(String(n.content || '')));
+  add({ id: 'emoji', group: 'Anti-slop', label: 'Tanpa emoji sebagai ikon/hiasan', severity: 'error', nodes: emo.map(({ n }) => n.id), detail: emo.length ? `Emoji di: ${emo.slice(0, 3).map(({ n }) => `"${String(n.content).slice(0, 30)}"`).join(', ')}` : 'Tidak ada', fix: 'Pakai ikon Lucide atau hapus.' });
+  const buzzHits = [];
+  for (const { n } of textNodes) {
+    const t = String(n.content || '').toLowerCase();
+    const w = BUZZ.filter((b) => t.includes(b));
+    if (w.length || /!\s*$|!\s/.test(t)) buzzHits.push({ id: n.id, w: w.length ? w : ['tanda seru'] });
+  }
+  add({ id: 'copy-filler', group: 'Anti-slop', label: 'Copy spesifik, tanpa kata klise / tanda seru', nodes: buzzHits.map((b) => b.id), detail: buzzHits.length ? `Klise: ${[...new Set(buzzHits.flatMap((b) => b.w))].join(', ')}` : 'Tidak ada', fix: 'Tulis ulang dengan kata benda dan angka spesifik produk.' });
+  const fake = textNodes.filter(({ n }) => FAKE_STAT.test(String(n.content || '')));
+  add({ id: 'fake-stats', group: 'Anti-slop', label: 'Tanpa statistik karangan (10k+, 99.9%, 24/7)', nodes: fake.map(({ n }) => n.id), detail: fake.length ? fake.slice(0, 3).map(({ n }) => `"${String(n.content).slice(0, 40)}"`).join(', ') : 'Tidak ada', fix: 'Pakai angka nyata atau beri label "data contoh".' });
+  const lorem = textNodes.filter(({ n }) => LOREM.test(String(n.content || '')));
+  add({ id: 'lorem', group: 'Anti-slop', label: 'Tanpa lorem ipsum', severity: 'error', nodes: lorem.map(({ n }) => n.id), detail: lorem.length ? `${lorem.length} teks placeholder` : 'Tidak ada' });
+  const dashes = (allCopy.match(/—/g) || []).length;
+  add({ id: 'em-dash', group: 'Anti-slop', label: 'Tidak kebiasaan em-dash (≤ 2)', pass: dashes <= 2, detail: `${dashes} em-dash`, fix: 'Pecah kalimat atau pakai titik/koma.' });
+  const kick = probe.texts.filter((t) => t.transform === 'uppercase' && t.len < 40 && t.size <= 14);
+  const maxKick = Math.max(1, Math.floor((m.layout.sections || 3) / 3));
+  add({ id: 'kickers', group: 'Anti-slop', label: `Label kapital kecil dibatasi (≤ ${maxKick})`, pass: kick.length <= maxKick, nodes: uniq(kick.map((t) => t.id)), detail: `${kick.length} label kapital`, fix: 'Hapus kicker yang tidak menambah dimensi baru.' });
+  add({ id: 'nested-cards', group: 'Anti-slop', label: 'Tanpa kartu di dalam kartu', severity: 'error', pass: m.layout.nestedCards === 0, detail: `${m.layout.nestedCards} kartu bersarang`, fix: 'Ganti kotak dalam dengan spasi atau garis pemisah.' });
+  // icon tiles: icon inside a small tinted rounded frame
+  const tiles = nodes.filter(({ n, parent }) => n.type === 'icon' && parent && parent.type === 'frame' && typeof R(parent.width) === 'number' && R(parent.width) <= 64 && parent.fill && R(parent.cornerRadius) > 0 && (parent.children || []).length === 1);
+  add({ id: 'icon-tiles', group: 'Anti-slop', label: 'Tanpa ubin ikon berwarna berulang', pass: tiles.length < 3, nodes: tiles.map(({ parent }) => parent.id), detail: `${tiles.length} ubin ikon`, fix: 'Ikon polos 16–20px warna muted, atau hapus.' });
+  // generic "3 equal feature cards with an icon"
+  const triple = [];
+  for (const { n } of nodes) {
+    const kids = (n.children || []).filter((k) => k.type === 'frame');
+    if (kids.length < 3 || kids.length > 4) continue;
+    const ws = kids.map((k) => JSON.stringify(k.width));
+    const withIcon = kids.filter((k) => JSON.stringify(k).includes('"type":"icon"'));
+    if (new Set(ws).size === 1 && withIcon.length === kids.length && kids.every((k) => k.fill || k.stroke)) triple.push(n.id);
+  }
+  add({ id: 'feature-cards', group: 'Anti-slop', label: 'Bukan template "3 kartu fitur ber-ikon"', pass: !triple.length, nodes: triple, detail: triple.length ? `${triple.length} baris kartu identik dengan ikon` : 'Tidak ada', fix: 'Ubah bentuk section: daftar bergaris, split dengan visual produk, atau tabel.' });
+  const centered = texts.filter((t) => t.align === 'center' && t.lines >= 3 && t.size <= 20);
+  add({ id: 'centered-body', group: 'Anti-slop', label: 'Paragraf panjang tidak rata tengah', nodes: uniq(centered.map((t) => t.id)), detail: centered.length ? `${centered.length} paragraf ≥3 baris rata tengah` : 'Tidak ada', fix: 'Rata kiri untuk teks lebih dari 2 baris.' });
+
+  // ---------- hierarchy & rhythm ----------
+  const sizes = [...new Set(texts.map((t) => Math.round(t.size)))];
+  add({ id: 'size-count', group: 'Hierarki & ritme', label: 'Jumlah ukuran huruf 3–7', pass: sizes.length >= 3 && sizes.length <= 7, detail: `${sizes.length} ukuran: ${sizes.sort((a, b) => b - a).join(', ')}`, fix: sizes.length > 7 ? 'Gabungkan ukuran yang berdekatan.' : 'Tambahkan kontras ukuran untuk hierarki.' });
+  const body = m.type.body || 16;
+  const maxSize = Math.max(...texts.map((t) => t.size), 0);
+  const ratioWant = spec?.surface === 'landing' || (!spec && maxSize >= 40) ? 2.2 : 1.5;
+  add({ id: 'hierarchy', group: 'Hierarki & ritme', label: `Judul utama ≥ ${ratioWant}× body`, pass: maxSize / body >= ratioWant, detail: `Terbesar ${maxSize}px, body ${body}px (rasio ${(maxSize / body).toFixed(2)})`, fix: 'Perbesar judul utama atau kecilkan elemen pesaing.' });
+  const spaceVals = [];
+  for (const { n } of nodes) {
+    if (typeof R(n.gap) === 'number' && R(n.gap) > 0) spaceVals.push(R(n.gap));
+    const pads = n.padding === undefined ? [] : [].concat(Array.isArray(n.padding) ? n.padding.map(R) : R(n.padding));
+    for (const v of pads) if (typeof v === 'number' && v > 0) spaceVals.push(v);
+  }
+  const distinct = new Set(spaceVals).size;
+  const top1 = spaceVals.length ? Math.max(...[...new Set(spaceVals)].map((v) => spaceVals.filter((x) => x === v).length)) / spaceVals.length : 0;
+  add({ id: 'spacing-rhythm', group: 'Hierarki & ritme', label: 'Ritme spasi: sedikit nilai, berbeda menurut hubungan', pass: distinct <= 10 && (spaceVals.length < 6 || top1 < 0.7), detail: `${distinct} nilai spasi berbeda; nilai terbanyak dipakai ${Math.round(top1 * 100)}%`, fix: distinct > 10 ? 'Kurangi variasi spasi ke skala.' : 'Bedakan jarak dalam-grup (kecil) dan antar-grup (besar).' });
+
+  // ---------- alignment ----------
+  const near = [];
+  const lefts = texts.filter((t) => t.w > 40).map((t) => ({ id: t.id, x: Math.round(t.x), y: t.y }));
+  for (let i = 0; i < lefts.length; i++) {
+    for (let j = i + 1; j < lefts.length; j++) {
+      const d = Math.abs(lefts[i].x - lefts[j].x);
+      if (d >= 1 && d <= 3 && Math.abs(lefts[i].y - lefts[j].y) < 400 && lefts[i].id !== lefts[j].id) near.push(lefts[i].id, lefts[j].id);
+    }
+  }
+  add({ id: 'alignment', group: 'Perataan', label: 'Tepi kiri sejajar (tanpa selisih 1–3px)', nodes: uniq(near), detail: near.length ? `${uniq(near).length} teks hampir sejajar tapi meleset 1–3px` : 'Tepi rapi', fix: 'Samakan x/padding supaya teks berbagi satu tepi.' });
+  const prob = Object.entries(problems).filter(([, p]) => p.length);
+  add({ id: 'overflow', group: 'Perataan', label: 'Tidak ada teks meluap / terpotong', severity: 'error', nodes: prob.map(([id]) => id).slice(0, 40), detail: prob.length ? prob.slice(0, 3).map(([id, p]) => `${id}: ${p[0]}`).join(' · ') : 'Tidak ada', fix: 'Atur lebar/tinggi atau perpendek teks.' });
+
+  // ---------- contrast & a11y ----------
+  const low = texts.filter((t) => !t.bgUnknown && contrast(t.color, t.bg) < (t.size >= 24 || (t.size >= 18.5 && t.weight >= 700) ? 3 : 4.5));
+  add({ id: 'contrast', group: 'Kontras & aksesibilitas', label: 'Kontras teks (4.5:1, besar 3:1)', severity: 'error', nodes: uniq(low.map((t) => t.id)), detail: low.length ? low.slice(0, 3).map((t) => `"${t.text.slice(0, 24)}" ${contrast(t.color, t.bg).toFixed(2)}:1`).join(' · ') : 'Semua lulus', fix: 'Gelapkan teks ($color.text / $color.muted) atau ganti latar.' });
+  const tiny = texts.filter((t) => t.size < 12);
+  add({ id: 'min-size', group: 'Kontras & aksesibilitas', label: 'Teks minimal 12px', nodes: uniq(tiny.map((t) => t.id)), detail: tiny.length ? `${tiny.length} teks < 12px` : 'Semua ≥ 12px' });
+  const longLines = texts.filter((t) => t.lines >= 2 && t.size <= 20 && t.w / (t.size * 0.5) > 85);
+  add({ id: 'line-length', group: 'Kontras & aksesibilitas', label: 'Panjang baris ≤ ~80 karakter', nodes: uniq(longLines.map((t) => t.id)), detail: longLines.length ? `${longLines.length} paragraf terlalu lebar` : 'Rapi', fix: 'Batasi lebar paragraf (mis. 560–680px).' });
+  let accentArea = 0;
+  for (const b of [...probe.boxes, ...probe.buttons]) if (b.bg && chroma(b.bg) > 0.06) accentArea += b.w * b.h;
+  const accentShare = Math.round((accentArea / pageArea) * 1000) / 10;
+  const maxShare = spec?.color.accentShareMax || 5;
+  add({ id: 'accent-share', group: 'Kontras & aksesibilitas', label: `Area aksen ≤ ${maxShare}%`, pass: accentShare <= maxShare, detail: `Aksen ${accentShare}% layar`, fix: 'Kurangi blok berwarna; aksen hanya untuk aksi utama dan status.' });
+
+  // ---------- score ----------
+  let score = 100;
+  for (const c of checks) if (!c.pass) score -= SEV_W[c.severity] ?? 5;
+  score = Math.max(0, score);
+  const errors = checks.filter((c) => !c.pass && c.severity === 'error').length;
+  const compare = spec
+    ? [
+        { metric: 'Body', ours: m.type.body, ref: spec.type.body, unit: 'px' },
+        { metric: 'Judul terbesar', ours: maxSize, ref: spec.type.display, unit: 'px' },
+        { metric: 'Jumlah ukuran huruf', ours: sizes.length, ref: spec.type.sizes.length },
+        { metric: 'Lebar konten', ours: m.layout.contentWidth ? Math.round(m.layout.contentWidth) : null, ref: spec.layout.contentWidth, unit: 'px' },
+        { metric: 'Padding section', ours: m.spacing.sectionPad, ref: spec.spacing.sectionPad, unit: 'px' },
+        { metric: 'Tinggi tombol', ours: m.button?.height ?? null, ref: spec.components.button.height, unit: 'px' },
+        { metric: 'Radius kartu', ours: m.radius.card, ref: spec.radius.md, unit: 'px' },
+        { metric: 'Area aksen', ours: accentShare, ref: spec.color.accentShareMax, unit: '%' },
+      ]
+    : [];
+  return {
+    topId: top.id,
+    name: top.name,
+    round,
+    at: new Date().toISOString(),
+    score,
+    pass: score >= 85 && errors === 0,
+    errors,
+    warnings: checks.filter((c) => !c.pass && c.severity !== 'error').length,
+    checks,
+    compare,
+  };
+}
+
+/** Compact text for the model (only what failed, with node ids and fixes). */
+export function critiqueText(r) {
+  const failed = r.checks.filter((c) => !c.pass);
+  const lines = [`KRITIK OTOMATIS "${r.name}" (putaran ${r.round}): skor ${r.score}/100 — ${r.pass ? 'LULUS' : 'BELUM LULUS (butuh ≥ 85 dan 0 error)'}`];
+  for (const c of failed) lines.push(`- [${c.severity === 'error' ? 'ERROR' : 'warn'}] ${c.label}: ${c.detail}${c.nodes.length ? ` · node: ${c.nodes.slice(0, 12).join(', ')}` : ''}${c.fix ? ` · perbaikan: ${c.fix}` : ''}`);
+  if (r.compare?.length) lines.push('Dibanding spesifikasi: ' + r.compare.filter((c) => c.ours != null).map((c) => `${c.metric} ${c.ours}${c.unit || ''} (spek ${c.ref}${c.unit || ''})`).join(' · '));
+  return lines.join('\n');
+}

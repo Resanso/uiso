@@ -2,6 +2,7 @@
 import { chromium } from 'playwright';
 import { makeCtx, renderTop, fontLinks, BASE_CSS } from '../shared/render.js';
 import { findNode, topLevelOf, clone } from '../shared/doc.js';
+import { PROBE } from './design/probe.js';
 
 let browserP = null;
 let pageP = null;
@@ -186,6 +187,37 @@ export function screenshot(doc, ids, { scale = 1, theme = 'light', maxPx = 8000 
       }
     }
     return shots;
+  });
+}
+
+/** Run the style probe on one rendered top-level frame (design engine critique). */
+export function probeDoc(doc, topId, { theme } = {}) {
+  return serial(async () => {
+    const top = topLevelOf(doc, topId);
+    if (!top) throw new Error(`node "${topId}" tidak ditemukan`);
+    const b = await browser();
+    const ctx = await b.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+    try {
+      const p = await ctx.newPage();
+      await p.goto(`${baseUrl}/__blank`).catch(() => {});
+      await mount(p, doc, [top], { theme: theme || top.theme || 'light', zeroOrigin: true });
+      return await p.evaluate(PROBE, { rootSelector: `[data-id="${CSS_escape(top.id)}"]`, maxY: 20000 });
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+
+/** A fresh browser context for one task (reference capture). Serialized with the other browser work. */
+export function withContext(opts, fn) {
+  return serial(async () => {
+    const b = await browser();
+    const ctx = await b.newContext(opts);
+    try {
+      return await fn(ctx);
+    } finally {
+      await ctx.close();
+    }
   });
 }
 
