@@ -1,13 +1,19 @@
-// Mini Pen server: Express API + SSE + Vite (dev middleware) in one process.
+// Mini Pen server: Express API + sequenced SSE + Vite (dev middleware) in one process.
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as D from '../shared/doc.js';
+import { diffDocs, clone } from '../shared/ops.js';
 import { PRESETS, presetById, presetVariables, presetPrompt } from '../shared/presets.js';
 import { runAgent, hasCredentials } from './agent.js';
 import { runMock } from './mock.js';
 import { runClaudeCode, detectClaudeCode } from './agent-claude-code.js';
+import { exportNodes } from './executor.js';
+import { setBaseUrl, captureUrl, sliceImage, imageSize, closeBrowser } from './layout.js';
+import { DocStore, writeAtomic } from './docstore.js';
+import { mountDesignEngine } from './design/routes.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -21,15 +27,14 @@ export async function detectProvider() {
   }
   return Object.assign(provider, { id: 'mock', label: 'Mode mock' });
 }
-import { exportNodes } from './executor.js';
-import { setBaseUrl, captureUrl, sliceImage, imageSize, closeBrowser } from './layout.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const PROJECTS = path.join(ROOT, 'projects');
+const PROJECTS = process.env.MINI_PEN_PROJECTS_DIR ? path.resolve(process.env.MINI_PEN_PROJECTS_DIR) : path.join(ROOT, 'projects');
 const ASSETS = path.join(PROJECTS, 'assets');
 const EXPORTS = path.join(PROJECTS, 'exports');
-for (const d of [PROJECTS, ASSETS, EXPORTS]) fs.mkdirSync(d, { recursive: true });
+const AUTOSAVE = path.join(PROJECTS, '.autosave');
+for (const d of [PROJECTS, ASSETS, EXPORTS, AUTOSAVE]) fs.mkdirSync(d, { recursive: true });
 
 const PORT = Number(process.env.PORT || 5178);
 const BASE = `http://localhost:${PORT}`;
@@ -37,10 +42,36 @@ setBaseUrl(BASE);
 
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5'];
 const DEFAULT_MODEL = process.env.MINI_PEN_MODEL || 'claude-opus-5-5';
+const SERVER_ID = crypto.randomBytes(6).toString('hex'); // changes on every restart: clients resync
+
+// ---- sequenced event stream ----
+// Every event gets a sequence number. The last RING events are kept so a client that reconnects with
+// Last-Event-ID gets exactly what it missed; if that is no longer available it is told to resync.
+const clients = new Set();
+const RING = 1500;
+const ring = [];
+let seq = 0;
+function broadcast(evt) {
+  seq++;
+  const msg = { ...evt, seq };
+  const data = `id: ${SERVER_ID}:${seq}\ndata: ${JSON.stringify(msg)}\n\n`;
+  ring.push({ seq, data });
+  if (ring.length > RING) ring.splice(0, ring.length - RING);
+  for (const c of clients) c.write(data);
+}
+
+// ---- the document ----
+const store = new DocStore({ dir: AUTOSAVE, initialDoc: D.emptyDoc(), broadcast, log: (m) => console.log('  ' + m) });
 
 // ---- single local session ----
 export const session = {
-  doc: D.emptyDoc(),
+  get doc() {
+    return store.doc;
+  },
+  set doc(d) {
+    store.setDoc(d);
+  },
+  store,
   messages: [],
   exportsDir: EXPORTS,
   baseUrl: BASE,
@@ -48,14 +79,44 @@ export const session = {
   abort: null,
   reference: null, // { nodeId, info, imageUrl }
   pendingReferences: [],
-  projectFile: null,
-  log: [], // chat transcript for the UI (survives reload)
+  get projectFile() {
+    return store.projectFile;
+  },
+  set projectFile(f) {
+    store.projectFile = f;
+  },
+  log: [], // chat transcript for the UI (survives reload and restart)
+  ccSessionId: null,
+  ccModel: null,
 };
 
-const clients = new Set();
-function broadcast(evt) {
-  const data = `data: ${JSON.stringify(evt)}\n\n`;
-  for (const res of clients) res.write(data);
+// chat log persistence
+const LOG_FILE = path.join(AUTOSAVE, 'chat.json');
+try {
+  if (fs.existsSync(LOG_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(LOG_FILE, 'utf8'));
+    session.log = Array.isArray(saved.log) ? saved.log : [];
+    session.ccSessionId = saved.ccSessionId || null;
+    session.ccModel = saved.ccModel || null;
+    session.pendingReferences = Array.isArray(saved.pendingReferences) ? saved.pendingReferences : [];
+    const last = [...session.log].reverse().find((e) => ['user', 'done', 'error'].includes(e.type));
+    if (last?.type === 'user') session.log.push({ type: 'error', text: 'Server dimulai ulang saat AI bekerja. Perubahan yang sudah tampil di kanvas tersimpan; kirim instruksi lagi untuk melanjutkan.' });
+  }
+} catch (e) {
+  console.log('  Riwayat chat tidak bisa dibaca:', e.message);
+}
+let logTimer = null;
+function saveLogSoon() {
+  clearTimeout(logTimer);
+  logTimer = setTimeout(saveLogNow, 1000);
+}
+function saveLogNow() {
+  clearTimeout(logTimer);
+  try {
+    writeAtomic(LOG_FILE, JSON.stringify({ log: session.log.slice(-4000), ccSessionId: session.ccSessionId, ccModel: session.ccModel, pendingReferences: session.pendingReferences }));
+  } catch (e) {
+    console.log('  Gagal menyimpan chat:', e.message);
+  }
 }
 
 const app = express();
@@ -65,63 +126,124 @@ app.use('/exports', express.static(EXPORTS));
 app.use('/demo', express.static(path.join(ROOT, 'demo')));
 app.get('/__blank', (_req, res) => res.type('html').send('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>'));
 
-app.get('/api/state', (_req, res) => {
-  res.json({
-    doc: session.doc,
+function publicState() {
+  const s = store.state();
+  return {
+    ...s,
+    seq,
+    serverId: SERVER_ID,
     presets: PRESETS.map(({ id, name, description, fonts, defaultTheme }) => ({ id, name, description, fonts, defaultTheme })),
     models: MODELS,
     defaultModel: DEFAULT_MODEL,
     mock: provider.id === 'mock',
     provider: { id: provider.id, label: provider.label, detail: provider.detail },
     busy: session.busy,
-    projectFile: session.projectFile,
     log: session.log,
     pendingReference: session.pendingReferences.length ? { nodeId: session.pendingReferences[0].nodeId, title: session.pendingReferences.map((r) => (r.kind === 'style' ? 'gaya: ' : '') + (r.info?.title || r.url || r.nodeId)).join(' + ') } : null,
-  });
-});
+  };
+}
+app.get('/api/state', (_req, res) => res.json(publicState()));
 
 app.get('/api/events', (req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-  res.write(': ok\n\n');
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders?.();
+  const last = String(req.headers['last-event-id'] || req.query.since || '');
+  const [sid, n] = last.includes(':') ? last.split(':') : [SERVER_ID, last];
+  const since = Number(n);
+  // hello tells the client which server instance and versions it is talking to
+  res.write(`data: ${JSON.stringify({ type: 'hello', serverId: SERVER_ID, seq, docVersion: store.version })}\n\n`);
+  if (last && sid === SERVER_ID && Number.isFinite(since)) {
+    const missed = ring.filter((e) => e.seq > since);
+    if (since < seq && (!missed.length || missed[0].seq !== since + 1)) res.write(`data: ${JSON.stringify({ type: 'resync', reason: 'gap' })}\n\n`);
+    else for (const e of missed) res.write(e.data);
+  } else if (last) {
+    res.write(`data: ${JSON.stringify({ type: 'resync', reason: 'server-restart' })}\n\n`);
+  }
   clients.add(res);
-  const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+  const ping = setInterval(() => res.write(`data: ${JSON.stringify({ type: 'tick', seq, docVersion: store.version })}\n\n`), 10000);
   req.on('close', () => {
     clearInterval(ping);
     clients.delete(res);
   });
 });
 
-function emitDoc() {
-  broadcast({ type: 'doc', doc: session.doc });
+// test hook: drop every open event stream (simulates a flaky network)
+app.post('/api/debug/drop-connections', (_req, res) => {
+  for (const c of clients) c.destroy();
+  clients.clear();
+  res.json({ ok: true });
+});
+
+// ---- document transactions (canvas, panels, shortcuts) ----
+app.post('/api/tx', async (req, res) => {
+  const { ops, label = 'Edit', txId = null, clientId = null } = req.body || {};
+  try {
+    const r = await store.transact(ops, { label, origin: 'user', txId, clientId });
+    res.json({ ok: true, ...r });
+  } catch (e) {
+    res.status(409).json({ error: e.message, docVersion: store.version });
+  }
+});
+app.post('/api/undo', async (_req, res) => {
+  try {
+    res.json({ ok: true, ...(await store.undo()) });
+  } catch (e) {
+    res.status(409).json({ error: e.message });
+  }
+});
+app.post('/api/redo', async (_req, res) => {
+  try {
+    res.json({ ok: true, ...(await store.redo()) });
+  } catch (e) {
+    res.status(409).json({ error: e.message });
+  }
+});
+
+/** Run a mutation on a copy of the document and commit the difference as one transaction. */
+async function mutate(label, fn, origin = 'user') {
+  const tmp = clone(store.doc);
+  const result = fn(tmp);
+  const ops = diffDocs(store.doc, tmp);
+  await store.transact(ops, { label, origin });
+  return result;
 }
 
 // ---- chat ----
 app.post('/api/chat', async (req, res) => {
   if (session.busy) return res.status(409).json({ error: 'Masih memproses permintaan sebelumnya.' });
-  const { text = '', preset = 'auto', model = DEFAULT_MODEL, effort = 'high', skill = process.env.MINI_PEN_SKILL || '', surface = '', designDoc = '' } = req.body || {};
+  const { text = '', preset = 'auto', model = DEFAULT_MODEL, effort = 'high', skill = process.env.MINI_PEN_SKILL || '', surface = '', designDoc = '', engine = null } = req.body || {};
   if (!text.trim() && !session.pendingReferences.length) return res.status(400).json({ error: 'Tulis brief dulu.' });
   session.busy = true;
   session.abort = new AbortController();
   res.json({ ok: true, provider: provider.id });
 
   const emit = (evt) => {
-    session.log.push(evt.type === 'doc' ? { type: 'doc' } : evt);
+    if (evt.type === 'doc') return; // document changes travel as sequenced ops from the DocStore
+    session.log.push(evt);
     if (session.log.length > 20000) session.log.splice(0, 5000);
     broadcast(evt);
+    saveLogSoon();
   };
   emit({ type: 'user', text, preset, model, skill: skill || undefined, surface: surface || undefined });
   try {
     const p = preset !== 'auto' ? presetById(preset) : null;
     let seeded = false;
-    if (p && !session.doc.variables['color.bg']) {
-      D.setVariables(session.doc, presetVariables(p));
+    if (p && !store.doc.variables['color.bg']) {
+      await mutate(`Gaya: ${p.name}`, (d) => D.setVariables(d, presetVariables(p)));
       seeded = true;
-      emitDoc();
     }
     const content = await buildUserContent(text, p, seeded);
-    // Optional skill layer (toggle): skill:"premium-ui" appends the skill text to the system prompt; designDoc goes in the user turn.
-    const skillText = skill ? loadSkillText(skill, surface) : '';
-    if (skillText) emit({ type: 'status', text: `Skill aktif: ${skill}${surface ? ' · playbook ' + surface : ''} (${Math.round(skillText.length / 1000)} rb karakter)` });
+    // Design engine (reference-first): spec + rules + critique loop instructions
+    let engineText = '';
+    if (engine) {
+      const { engineBriefing } = await import('./design/engine.js');
+      const b = await engineBriefing(engine, { projectsDir: PROJECTS, baseUrl: BASE });
+      engineText = b.system;
+      content.unshift(...b.blocks);
+      emit({ type: 'status', text: b.status });
+    }
+    const skillText = (skill ? loadSkillText(skill, surface) : '') + engineText;
+    if (skill && skillText) emit({ type: 'status', text: `Skill aktif: ${skill}${surface ? ' · playbook ' + surface : ''} (${Math.round(skillText.length / 1000)} rb karakter)` });
     if (designDoc && String(designDoc).trim()) content.unshift({ type: 'text', text: `DESIGN.md PROYEK (sumber kebenaran untuk token, komponen, dan aturan brand; ikuti persis):\n${String(designDoc).slice(0, 30000)}` });
     const m = MODELS.includes(model) ? model : DEFAULT_MODEL;
     if (provider.id === 'api') {
@@ -138,7 +260,8 @@ app.post('/api/chat', async (req, res) => {
   } finally {
     session.busy = false;
     session.abort = null;
-    emitDoc();
+    saveLogNow();
+    broadcast({ type: 'busy', busy: false });
   }
 });
 
@@ -168,12 +291,13 @@ function loadSkillText(skill, surface) {
 async function buildUserContent(text, preset, seeded) {
   const blocks = [];
   const refs = session.pendingReferences.splice(0);
-  const targets = refs.filter((r) => r.kind !== 'style');
+  saveLogSoon();
+  const targets = refs.filter((r) => r.kind === 'target');
   const styles = refs.filter((r) => r.kind === 'style');
   const previous = refs.filter((r) => r.kind === 'previous');
   const sketches = refs.filter((r) => r.kind === 'sketch');
   for (const ref of targets) {
-    const node = D.findNode(session.doc, ref.nodeId);
+    const node = D.findNode(store.doc, ref.nodeId);
     blocks.push({
       type: 'text',
       text: `MODE REDESIGN. Halaman asli (target redesign) ada di kanvas sebagai node ${ref.nodeId} ("${node?.name || 'Referensi'}", x=${node?.x}, y=${node?.y}, ${node?.width}x${node?.height}). Jangan ubah node referensi. Buat layar redesign baru di ruang kosong sebelah kanan semua referensi (FindEmptySpace).
@@ -183,7 +307,7 @@ Langkah pertama: analisis halaman asli (konten nyata, hierarki, masalah desain) 
     await pushSlices(blocks, ref, 'Screenshot halaman asli', 6);
   }
   for (const ref of styles) {
-    const node = D.findNode(session.doc, ref.nodeId);
+    const node = D.findNode(store.doc, ref.nodeId);
     blocks.push({
       type: 'text',
       text: `REFERENSI GAYA: ${ref.url || node?.name} (node ${ref.nodeId}, hanya untuk dilihat). Ambil KUALITASNYA saja (tipografi, palet & penggunaan aksen, permukaan, garis tipis, glow/gradient, grid & ritme spasi, densitas, cara menampilkan UI/data). Jangan salin logo, copy, ilustrasi, atau layout persisnya.`,
@@ -195,7 +319,7 @@ Langkah pertama: analisis halaman asli (konten nyata, hierarki, masalah desain) 
     await pushSlices(blocks, ref, 'Sketsa pemilik', 1);
   }
   for (const ref of previous) {
-    const node = D.findNode(session.doc, ref.nodeId);
+    const node = D.findNode(store.doc, ref.nodeId);
     blocks.push({
       type: 'text',
       text: `VERSI SEBELUMNYA (node ${ref.nodeId}, "${node?.name || ''}", hanya untuk dilihat): desain yang sudah ada dan harus dikritik lalu dilampaui. Pertahankan yang sudah benar, perbaiki kelemahannya. Jangan menyalinnya mentah-mentah.`,
@@ -228,95 +352,99 @@ app.post('/api/reset-chat', (_req, res) => {
   session.ccSessionId = null;
   session.log = [];
   session.mockBuilt = false;
+  saveLogNow();
   broadcast({ type: 'reset' });
   res.json({ ok: true });
 });
 
-// ---- direct edits from the properties panel ----
-app.patch('/api/node/:id', (req, res) => {
-  if (session.busy) return res.status(409).json({ error: 'AI sedang mengedit; tunggu selesai.' });
-  const backup = D.clone(session.doc);
-  try {
-    D.update(session.doc, req.params.id, req.body || {});
-    emitDoc();
-    res.json({ ok: true });
-  } catch (e) {
-    session.doc = backup;
-    res.status(400).json({ error: e.message });
+// ---- legacy direct-edit endpoints (scripts); they go through the same transactions ----
+function updateOps(id, props) {
+  // "<instance>/<child>" writes the instance's overrides
+  if (String(id).includes('/')) {
+    const tmp = clone(store.doc);
+    D.update(tmp, id, props);
+    return diffDocs(store.doc, tmp);
   }
-});
-
-app.post('/api/node/:id/replace', (req, res) => {
-  if (session.busy) return res.status(409).json({ error: 'AI sedang mengedit; tunggu selesai.' });
-  const backup = D.clone(session.doc);
+  const tmp = clone(store.doc);
+  D.update(tmp, id, props); // validates
+  return diffDocs(store.doc, tmp);
+}
+app.patch('/api/node/:id', async (req, res) => {
   try {
-    D.replace(session.doc, req.params.id, req.body);
-    emitDoc();
-    res.json({ ok: true });
-  } catch (e) {
-    session.doc = backup;
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.delete('/api/node/:id', (req, res) => {
-  if (session.busy) return res.status(409).json({ error: 'AI sedang mengedit; tunggu selesai.' });
-  try {
-    D.remove(session.doc, req.params.id);
-    emitDoc();
+    await store.transact(updateOps(req.params.id, req.body || {}), { label: 'Ubah properti' });
     res.json({ ok: true });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
-
-app.post('/api/move-top/:id', (req, res) => {
-  const n = D.findNode(session.doc, req.params.id);
-  if (!n) return res.status(404).json({ error: 'tidak ditemukan' });
-  n.x = Math.round(req.body.x);
-  n.y = Math.round(req.body.y);
-  emitDoc();
-  res.json({ ok: true });
+app.post('/api/node/:id/replace', async (req, res) => {
+  try {
+    await mutate('Ganti node', (d) => D.replace(d, req.params.id, req.body));
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
-
-app.post('/api/preset/:id', (req, res) => {
+app.delete('/api/node/:id', async (req, res) => {
+  try {
+    await store.transact([{ op: 'delete', id: req.params.id }], { label: 'Hapus' });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.post('/api/move-top/:id', async (req, res) => {
+  try {
+    await store.transact([{ op: 'set', id: req.params.id, props: { x: Math.round(req.body.x), y: Math.round(req.body.y) } }], { label: 'Geser layar' });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(404).json({ error: e.message });
+  }
+});
+app.post('/api/preset/:id', async (req, res) => {
   const p = presetById(req.params.id);
   if (!p) return res.status(404).json({ error: 'preset tidak ada' });
-  D.setVariables(session.doc, presetVariables(p));
-  emitDoc();
+  await mutate(`Gaya: ${p.name}`, (d) => D.setVariables(d, presetVariables(p)));
   res.json({ ok: true });
 });
 
 // ---- reference (redesign input) ----
 app.post('/api/reference', async (req, res) => {
-  if (session.busy) return res.status(409).json({ error: 'Sedang memproses.' });
   const { url, image, name, kind = 'target' } = req.body || {};
   try {
-    let file, info = null, width, height;
-    const id = Date.now().toString(36);
-    if (image) {
-      const m = String(image).match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
-      if (!m) throw new Error('Format gambar harus PNG/JPG/WEBP');
-      file = `ref-${id}.${m[1].replace('jpeg', 'jpg')}`;
-      fs.writeFileSync(path.join(ASSETS, file), Buffer.from(m[2], 'base64'));
-      ({ width, height } = await imageSize(`${BASE}/assets/${file}`));
+    const { nodeId, info } = await addReference({ url, image, name, kind });
+    res.json({ ok: true, nodeId, info: info ? { title: info.title, headings: info.headings.slice(0, 8) } : null });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+export async function addReference({ url, image, name, kind = 'target', pending = true, at = null }) {
+  let file, info = null, width, height;
+  const id = Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
+  if (image) {
+    const m = String(image).match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
+    if (!m) throw new Error('Format gambar harus PNG/JPG/WEBP');
+    file = `ref-${id}.${m[1].replace('jpeg', 'jpg')}`;
+    fs.writeFileSync(path.join(ASSETS, file), Buffer.from(m[2], 'base64'));
+    ({ width, height } = await imageSize(`${BASE}/assets/${file}`));
+  }
+  if (url) {
+    if (!/^https?:\/\//i.test(url)) throw new Error('URL harus diawali http:// atau https://');
+    const cap = await captureUrl(url);
+    info = cap.info;
+    if (!file) {
+      file = `ref-${id}.png`;
+      fs.writeFileSync(path.join(ASSETS, file), cap.png);
+      width = cap.width;
+      height = cap.height;
     }
-    if (url) {
-      if (!/^https?:\/\//i.test(url)) throw new Error('URL harus diawali http:// atau https://');
-      const cap = await captureUrl(url);
-      info = cap.info;
-      if (!file) {
-        file = `ref-${id}.png`;
-        fs.writeFileSync(path.join(ASSETS, file), cap.png);
-        width = cap.width;
-        height = cap.height;
-      }
-    }
-    if (!file) throw new Error('Kirim screenshot dan/atau URL.');
-    // show reference at 1440 wide (or natural size if smaller)
-    const scale = width > 1440 ? 1440 / width : 1;
-    const pos = D.findEmptySpace(session.doc, 1440, 900);
-    const nodeId = D.insert(session.doc, null, {
+  }
+  if (!file) throw new Error('Kirim screenshot dan/atau URL.');
+  const scale = width > 1440 ? 1440 / width : 1;
+  const nodeId = await mutate('Tambah referensi', (d) => {
+    const pos = at || D.findEmptySpace(d, 1440, 900);
+    return D.insert(d, null, {
       type: 'frame',
       name: `${kind === 'style' ? 'Referensi gaya' : kind === 'previous' ? 'Versi sebelumnya' : kind === 'sketch' ? 'Sketsa pemilik' : 'Referensi'} — ${(name || info?.title || url || 'gambar').slice(0, 60)}`,
       role: 'reference',
@@ -327,15 +455,13 @@ app.post('/api/reference', async (req, res) => {
       layout: 'none',
       fill: { type: 'image', url: `/assets/${file}`, mode: 'fill' },
     });
-    const ref = { nodeId, info, imageUrl: `/assets/${file}`, url, kind: ['style', 'previous', 'sketch'].includes(kind) ? kind : 'target' };
-    if (ref.kind === 'target') session.reference = ref;
-    session.pendingReferences.push(ref);
-    emitDoc();
-    res.json({ ok: true, nodeId, info: info ? { title: info.title, headings: info.headings.slice(0, 8) } : null });
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
+  });
+  const ref = { nodeId, info, imageUrl: `/assets/${file}`, url, kind: ['style', 'previous', 'sketch'].includes(kind) ? kind : 'target' };
+  if (ref.kind === 'target') session.reference = ref;
+  if (pending) session.pendingReferences.push(ref);
+  saveLogSoon();
+  return { nodeId, info, imageUrl: ref.imageUrl, file, width, height };
+}
 
 // ---- export ----
 app.post('/api/export', async (req, res) => {
@@ -358,18 +484,19 @@ app.get('/api/projects', (_req, res) => {
   res.json(files);
 });
 
-app.post('/api/projects/save', (req, res) => {
-  const name = String(req.body?.name || session.doc.name || 'desain').trim();
+app.post('/api/projects/save', async (req, res) => {
+  const name = String(req.body?.name || store.doc.name || 'desain').trim();
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'desain';
   const file = `${slug}.json`;
-  session.doc.name = name;
-  fs.writeFileSync(path.join(PROJECTS, file), JSON.stringify(session.doc, null, 2));
-  session.projectFile = file;
+  if (store.doc.name !== name) await store.transact([{ op: 'doc', props: { name } }], { label: 'Ganti nama dokumen' });
+  writeAtomic(path.join(PROJECTS, file), JSON.stringify(store.doc, null, 2));
+  store.projectFile = file;
+  store.scheduleSave();
   res.json({ ok: true, file: `projects/${file}` });
 });
 
-app.post('/api/projects/load', (req, res) => {
-  if (session.busy) return res.status(409).json({ error: 'Sedang memproses.' });
+app.post('/api/projects/load', async (req, res) => {
+  if (session.busy) return res.status(409).json({ error: 'AI sedang bekerja. Hentikan dulu sebelum membuka proyek lain.' });
   const file = path.basename(String(req.body?.file || ''));
   const p = path.join(PROJECTS, file);
   if (!file.endsWith('.json') || !fs.existsSync(p)) return res.status(404).json({ error: 'File tidak ditemukan' });
@@ -377,42 +504,44 @@ app.post('/api/projects/load', (req, res) => {
     const doc = JSON.parse(fs.readFileSync(p, 'utf8'));
     if (!Array.isArray(doc.children)) throw new Error('Bukan dokumen Mini Pen');
     doc.variables = doc.variables || {};
-    session.doc = doc;
-    session.messages = [];
-  session.ccSessionId = null;
-    session.log = [];
-    broadcast({ type: "reset" });
-    session.reference = null;
-    session.pendingReferences = [];
-    session.projectFile = file;
-    emitDoc();
+    await store.replace(doc, { reason: 'buka-' + file.replace(/\.json$/, ''), projectFile: file });
+    resetChat();
     res.json({ ok: true });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 
-app.post('/api/new', (_req, res) => {
-  if (session.busy) return res.status(409).json({ error: 'Sedang memproses.' });
-  session.doc = D.emptyDoc();
+app.post('/api/new', async (_req, res) => {
+  if (session.busy) return res.status(409).json({ error: 'AI sedang bekerja. Hentikan dulu sebelum membuat dokumen baru.' });
+  await store.replace(D.emptyDoc(), { reason: 'baru' });
+  resetChat();
+  res.json({ ok: true });
+});
+
+function resetChat() {
   session.messages = [];
   session.ccSessionId = null;
   session.log = [];
-  broadcast({ type: "reset" });
   session.reference = null;
-    session.pendingReferences = [];
-  session.projectFile = null;
+  session.pendingReferences = [];
   session.mockBuilt = false;
-  emitDoc();
-  res.json({ ok: true });
-});
+  saveLogNow();
+  broadcast({ type: 'reset' });
+}
+
+// ---- design engine (research -> spec -> generate -> critique) ----
+mountDesignEngine(app, { session, store, projectsDir: PROJECTS, baseUrl: BASE, addReference, broadcast, mutate });
 
 // ---- frontend ----
 export async function start({ withVite = true } = {}) {
   await detectProvider();
   if (withVite) {
     const { createServer } = await import('vite');
-    const vite = await createServer({ root: path.join(ROOT, 'web'), configFile: path.join(ROOT, 'vite.config.js'), server: { middlewareMode: true }, appType: 'spa' });
+    // HMR is off by default: an open design tab must never reload by itself (a reload loop happens when a
+    // second Mini Pen instance cannot bind the HMR port). MINI_PEN_HMR=1 turns it on for UI development.
+    const hmr = process.env.MINI_PEN_HMR === '1' ? { port: Number(process.env.MINI_PEN_HMR_PORT || 24678) } : false;
+    const vite = await createServer({ root: path.join(ROOT, 'web'), configFile: path.join(ROOT, 'vite.config.js'), server: { middlewareMode: true, hmr }, appType: 'spa' });
     app.use(vite.middlewares);
   }
   return new Promise((resolve) => {
@@ -424,8 +553,16 @@ export async function start({ withVite = true } = {}) {
   });
 }
 
+function shutdown() {
+  try {
+    store.saveNow();
+    saveLogNow();
+  } catch {}
+}
+process.on('exit', shutdown);
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
+    shutdown();
     await closeBrowser().catch(() => {});
     process.exit(0);
   });

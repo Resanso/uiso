@@ -192,7 +192,7 @@ async function runSteps(session, emit, list) {
     const toolId = `mock_${Date.now()}_${i}`;
     emit({ type: 'tool_start', toolId, title: s.title });
     emit({ type: 'tool_run', toolId, title: s.title, code: s.code });
-    const res = await execute(session, s.code);
+    const res = await execute(session, s.code, { title: s.title });
     emit(resultEvent(toolId, res));
     if (res.ok) emit({ type: 'doc', doc: session.doc });
     else emit({ type: 'status', text: `Error di langkah "${s.title}": ${res.error}` });

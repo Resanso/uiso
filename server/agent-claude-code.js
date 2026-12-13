@@ -67,7 +67,7 @@ export async function runClaudeCode(session, userContent, { model, effort = 'hig
           }
           emit({ type: 'tool_start', toolId, title: args.title || 'execute' });
           emit({ type: 'tool_run', toolId, title: args.title || 'execute', code: args.code });
-          const res = await execute(session, args.code);
+          const res = await execute(session, args.code, { title: args.title || 'execute' });
           emit(resultEvent(toolId, res));
           if (res.ok) emit({ type: 'doc', doc: session.doc });
           return { content: toMcpContent(res), isError: !res.ok };

@@ -22,8 +22,12 @@ function safeJson(v) {
  * @param state { doc, exportsDir, theme }
  * @returns { ok, error?, result, logs, images:[{id,png}], problems:[], touched:[], exports:[] }
  */
-export async function execute(state, code, { autoCheck = true } = {}) {
-  const backup = D.clone(state.doc);
+export async function execute(state, code, { autoCheck = true, title = 'execute' } = {}) {
+  // With a DocStore the snippet gets exclusive, streamed access (see server/docstore.js); without one
+  // (unit tests, scripts) it falls back to snapshot + rollback.
+  const store = state.store || null;
+  if (store) await store.beginSnippet({ label: title });
+  const backup = store ? null : D.clone(state.doc);
   const doc = state.doc;
   const logs = [];
   const images = [];
@@ -38,7 +42,11 @@ export async function execute(state, code, { autoCheck = true } = {}) {
   };
   const themeOf = (topId) => D.findNode(doc, topId)?.theme || state.theme || 'light';
 
+  // Stream the edits so far to open canvases and let queued user edits in before any slow awaited call.
+  const yieldPoint = () => store?.flush(focus);
+
   async function measureFor(ids) {
+    yieldPoint();
     const tops = new Set();
     for (const id of ids) {
       const t = D.topLevelOf(doc, String(id).split('/')[0]);
@@ -178,12 +186,14 @@ export async function execute(state, code, { autoCheck = true } = {}) {
     async TakeScreenshot(ids, opts = {}) {
       const list = (Array.isArray(ids) ? ids : [ids]).map(idArg);
       if (list.length > 4) throw new Error('TakeScreenshot: maksimal 4 node per panggilan');
+      yieldPoint();
       const shots = await screenshot(doc, list, { scale: opts.scale || 1, theme: themeOf(list[0]) });
       for (const s of shots) images.push(s);
       return shots.map((s) => `${s.id}: ${s.width}x${s.height}${s.truncated ? ' (dipotong)' : ''} — gambar dilampirkan`);
     },
     async Export(ids, format = 'html-tailwind') {
       const list = (Array.isArray(ids) ? ids : [ids]).map(idArg);
+      yieldPoint();
       const res = await exportNodes(state, list, format);
       exportsOut.push(res);
       if (format === 'png') res.shots.forEach((s) => images.push(s));
@@ -225,14 +235,17 @@ export async function execute(state, code, { autoCheck = true } = {}) {
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout: snippet berjalan > 180 detik. Pecah menjadi snippet lebih kecil, dan ambil screenshot per bagian.')), 180000)),
     ]);
     let problems = [];
+    yieldPoint();
     if (autoCheck && touched.size) {
       const { bounds, warnings } = await measure(doc, [...touched], 'light');
       problems = [...new Set(warnings)];
       for (const [id, bb] of Object.entries(bounds)) for (const pr of bb.problems) problems.push(`${id}: ${pr}`);
     }
+    store?.finishSnippet(true, focus);
     return { ok: true, result: result === undefined ? undefined : safeJson(result), logs, images, problems: problems.slice(0, 30), problemCount: problems.length, touched: [...touched], exports: exportsOut, focus };
   } catch (e) {
-    state.doc = backup; // atomic rollback
+    if (store) store.finishSnippet(false);
+    else state.doc = backup; // atomic rollback
     const msg = (e && e.stack ? e.stack.split('\n').slice(0, 3).join('\n') : String(e)).replace(/\(file:.*?\)/g, '');
     return { ok: false, error: msg, logs, images: [], problems: [], touched: [], exports: [] };
   }

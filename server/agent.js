@@ -119,7 +119,7 @@ export async function runAgent(session, userContent, { model, effort = 'high', e
         continue;
       }
       emit({ type: 'tool_run', toolId: t.id, title: input.title || 'execute', code: input.code });
-      const res = await execute(session, input.code);
+      const res = await execute(session, input.code, { title: input.title || 'execute' });
       emit(resultEvent(t.id, res));
       if (res.ok) emit({ type: 'doc', doc: session.doc });
       results.push({ type: 'tool_result', tool_use_id: t.id, is_error: !res.ok, content: toolResultContent(res) });
