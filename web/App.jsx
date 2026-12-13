@@ -6,6 +6,8 @@ import { Layers } from './components/Layers.jsx';
 import { Props } from './components/Props.jsx';
 import { Chat, chatReducer } from './components/Chat.jsx';
 import { DesignEngine } from './components/DesignEngine.jsx';
+import { RunProgress, useDesignState } from './components/RunProgress.jsx';
+import { progressReducer, emptyProgress } from '@shared/progress.js';
 import { Icon, useEditor, api } from './components/ui.jsx';
 import { getNode, parentIdOf } from '@shared/ops.js';
 import { ownerId } from '@shared/selection.js';
@@ -23,6 +25,8 @@ function topOf(doc, id) {
 export default function App() {
   const [state, setState] = useState(null);
   const [items, dispatch] = useReducer(chatReducer, []);
+  const [progress, pdispatch] = useReducer(progressReducer, null, emptyProgress);
+  const ds = useDesignState(client);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [projects, setProjects] = useState(null);
@@ -55,7 +59,13 @@ export default function App() {
         setState(s);
         setBusy(s.busy);
         dispatch({ type: 'reset' });
+        pdispatch({ type: 'reset' });
         for (const e of s.log) dispatch(e);
+        // rebuild the progress of a run that is still going (finished runs stay closed after a reload)
+        if (s.busy) {
+          const from = s.log.map((e) => e.type === 'user' && !e.auto).lastIndexOf(true);
+          for (const e of s.log.slice(Math.max(0, from))) pdispatch(e);
+        }
         if (evt.initial) setTimeout(() => editor.zoomToFit(), 250);
         return;
       }
@@ -70,6 +80,7 @@ export default function App() {
       if (evt.type === 'done' || evt.type === 'error') setBusy(false);
       if (evt.type === 'busy') return setBusy(evt.busy);
       if (evt.type === 'design' || evt.type === 'design-status') return; // handled by the design engine panel
+      pdispatch(evt);
       dispatch(evt);
     });
     client.start();
@@ -209,7 +220,9 @@ export default function App() {
             <DesignEngine state={state} busy={busy} toast={toast} editor={editor} client={client} activity={busy ? activityOf(items) : null} onOpenChat={() => setTab('chat')} />
           </div>
         </div>
-        <CanvasView editor={editor} />
+        <CanvasView editor={editor} busy={busy}>
+          <RunProgress progress={progress} ds={ds} activity={busy ? activityOf(items) : null} />
+        </CanvasView>
         <aside className="side">
           <div className="side-title">Layer</div>
           <Layers editor={editor} />

@@ -139,6 +139,10 @@ export class Editor {
     } else this.emit();
   }
   onEvent(evt) {
+    if (evt.type === 'critique') {
+      this.lastFailNodes = evt.pass ? [] : evt.failNodes || [];
+      if (this.lastFailNodes.length) this.overlay?.setFlash(this.lastFailNodes);
+    } else if (evt.type === 'phase' && evt.phase === 'revisi' && this.lastFailNodes?.length) this.overlay?.setFlash(this.lastFailNodes, { color: '#d9734a', ms: 4000 });
     if (evt.type === 'tool_run') this.overlay?.setAi({ active: true, title: evt.title });
     else if (evt.type === 'done' || evt.type === 'error') this.overlay?.setAi({ active: false });
     else if (evt.type === '__conflict') this.toast('Sebagian editmu bentrok dengan perubahan AI dan dibatalkan.');

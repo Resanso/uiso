@@ -16,6 +16,7 @@ export class Overlay {
     this.dirty = true;
     this.labels = []; // [{id, x, y, w, h}] screen rects of top-level frame labels (for hit testing)
     this.ai = { active: false, x: 0, y: 0, tx: 0, ty: 0, box: null, title: '', shown: false };
+    this.flash = null; // { ids, start, color }: nodes a critique flagged / that are being fixed
     this.raf = null;
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
@@ -28,7 +29,7 @@ export class Overlay {
   }
   loop() {
     this.raf = requestAnimationFrame(this.loop);
-    const animating = this.stepAi();
+    const animating = this.stepAi() | this.stepFlash();
     if (!this.dirty && !animating) return;
     this.dirty = false;
     this.draw();
@@ -172,7 +173,8 @@ export class Overlay {
     for (const gd of ed.guides || []) this.drawGuide(gd, RED);
     for (const m of ed.measure || []) this.drawGuide({ type: 'gap', ...m }, RED);
 
-    // AI cursor
+    // critique findings, then the AI cursor on top
+    if (this.flash) this.drawFlash();
     if (this.ai.shown) this.drawAi();
   }
 
@@ -293,8 +295,10 @@ export class Overlay {
     const a = this.ai;
     if (!a.shown) return false;
     const box = a.targetId ? this.editor.geometry.box(a.targetId) : null;
+    const reduceBox = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (box) {
-      a.box = box;
+      // the outline glides to the node being built (eased), instead of jumping
+      a.box = !a.box || reduceBox || a.box.rotation !== box.rotation ? box : easeBox(a.box, box, 0.22);
       a.tx = box.x + Math.min(box.w * 0.35, 48 / this.editor.view.z);
       a.ty = box.y + Math.min(box.h * 0.5, 28 / this.editor.view.z);
     }
@@ -311,12 +315,61 @@ export class Overlay {
       a.y += dy * k;
     }
     if (!a.active && performance.now() - (a.since || 0) > 2500) a.shown = false;
-    return Math.abs(dx) + Math.abs(dy) > 0.2 || a.shown;
+    return Math.abs(dx) + Math.abs(dy) > 0.2 || a.shown || !!a.box?.moving;
+  }
+
+  // ---- critique findings: flagged nodes pulse briefly on the canvas ----
+  setFlash(ids, { color = '#d9483b', ms = 2600 } = {}) {
+    const list = (ids || []).filter(Boolean);
+    this.flash = list.length ? { ids: list, start: performance.now(), color, ms } : null;
+    this.dirty = true;
+  }
+  stepFlash() {
+    if (!this.flash) return false;
+    if (performance.now() - this.flash.start > this.flash.ms) {
+      this.flash = null;
+      this.dirty = true;
+      return true;
+    }
+    return true;
+  }
+  drawFlash() {
+    const f = this.flash;
+    const c = this.ctx;
+    const t = (performance.now() - f.start) / f.ms;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // calm: fade in, two soft pulses, fade out (static outline with reduced motion)
+    const env = Math.min(1, t * 6, (1 - t) * 4);
+    const alpha = reduce ? 0.9 : env * (0.55 + 0.45 * Math.cos(t * Math.PI * 4));
+    c.save();
+    c.globalAlpha = Math.max(0, alpha);
+    for (const id of f.ids) {
+      const b = this.editor.geometry.box(id);
+      if (!b) continue;
+      const pts = this.poly(b);
+      c.fillStyle = 'rgba(217, 72, 59, 0.08)';
+      c.beginPath();
+      pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.closePath();
+      c.fill();
+      this.strokePoly(pts, f.color, 1.5);
+    }
+    c.restore();
   }
   drawAi() {
     const c = this.ctx;
     const a = this.ai;
-    if (a.box) this.strokePoly(this.poly(a.box), ORANGE, 1.5, [5, 3]);
+    if (a.box) {
+      const pts = this.poly(a.box);
+      c.save();
+      c.fillStyle = 'rgba(217, 115, 74, 0.07)';
+      c.beginPath();
+      pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.closePath();
+      c.fill();
+      c.restore();
+      this.strokePoly(pts, ORANGE, 1.5, [5, 3]);
+    }
     const x = this.sx(a.x);
     const y = this.sy(a.y);
     c.save();
@@ -343,6 +396,18 @@ export class Overlay {
     c.fillText(fit(c, label, 248), 20, 26.5);
     c.restore();
   }
+}
+
+function easeBox(a, b, k) {
+  const out = { ...b };
+  let moving = false;
+  for (const key of ['x', 'y', 'w', 'h']) {
+    const d = b[key] - a[key];
+    if (Math.abs(d) > 0.5) moving = true;
+    out[key] = Math.abs(d) > 0.5 ? a[key] + d * k : b[key];
+  }
+  out.moving = moving;
+  return out;
 }
 
 function fmt(v) {

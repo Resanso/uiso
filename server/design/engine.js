@@ -128,7 +128,7 @@ export class DesignEngine {
     this.busy = 'riset referensi';
     const t0 = Date.now();
     const prevForced = {};
-    const R = (this.s.research = { v: CACHE_VERSION, brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
+    const R = (this.s.research = { v: CACHE_VERSION, brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], queries: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
     const step = (text) => {
       R.steps.push({ ms: Date.now() - t0, text });
       this.status(text);
@@ -136,7 +136,15 @@ export class DesignEngine {
       this.emit();
     };
     const call = async (opts) => {
-      const r = await this.llm({ ...opts, signal });
+      const r = await this.llm({
+        ...opts,
+        signal,
+        onTool: (t) => {
+          R.queries.push({ ms: Date.now() - t0, ...t });
+          if (R.queries.length > 40) R.queries.shift();
+          this.emit();
+        },
+      });
       R.cost.usd += r.cost || 0;
       R.cost.searches += r.searches || 0;
       R.cost.calls += 1;
@@ -252,7 +260,12 @@ export class DesignEngine {
           step(app ? 'Mencari layar aplikasi nyata (pusat bantuan, docs, changelog, demo publik, galeri layar aplikasi, tur produk) via pencarian web…' : `Mencari UI nyata yang sudah rilis (galeri situs nyata + situs produk sekategori) via pencarian web…`);
           list = parseJson((await call({ prompt: app ? discoverAppPrompt(cls) : discoverPrompt(cls), model: RESEARCH_MODELS.judge, web: true, maxTurns: 16 })).text)?.candidates;
         }
-        if (!list && this.mockCandidates) list = this.mockCandidates(cls);
+        if (!list && this.mockCandidates) {
+          // mock mode searches the local demo pages; the feed still shows what is being looked for
+          R.queries.push({ ms: Date.now() - t0, kind: 'search', text: `${cls.productType} ${cls.screenType} (halaman demo lokal)` });
+          this.emit();
+          list = this.mockCandidates(cls);
+        }
         const found = cleanCandidates(list || [], { max: 8, app });
         if (!found.length) throw new Error('Riset tidak menemukan kandidat UI nyata. Tambahkan referensi sendiri atau ulangi dengan brief yang lebih spesifik.');
         R.candidates = found.map((c) => ({ ...c, status: 'antre' }));
@@ -361,6 +374,7 @@ export class DesignEngine {
     this.s.critiques[top.id] = report;
     this.save();
     this.emit({ critique: top.id });
+    this.onCritique?.(report, top);
     return report;
   }
 

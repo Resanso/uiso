@@ -17,7 +17,7 @@ export function makeLlm(provider) {
   return null;
 }
 
-async function ccCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web = false, maxTurns = 3, signal }) {
+async function ccCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web = false, maxTurns = 3, signal, onTool }) {
   const t0 = Date.now();
   const content = [{ type: 'text', text: prompt }, ...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }))];
   async function* input() {
@@ -43,7 +43,14 @@ async function ccCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web 
       env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: 'mini-pen/0.1 research' },
     },
   })) {
-    if (msg.type === 'assistant') for (const b of msg.message?.content || []) if (b.type === 'tool_use' && /search/i.test(b.name)) searches++;
+    if (msg.type === 'assistant')
+      for (const b of msg.message?.content || []) {
+        if (b.type !== 'tool_use') continue;
+        if (/search/i.test(b.name)) searches++;
+        // live feed: the query being searched / the page being checked
+        const text = b.input?.query || b.input?.url || '';
+        if (text) onTool?.({ kind: /search/i.test(b.name) ? 'search' : 'fetch', text: String(text).slice(0, 200) });
+      }
     if (msg.type === 'result') {
       result = msg;
       break;
@@ -55,7 +62,7 @@ async function ccCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web 
 }
 
 let client = null;
-async function apiCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web = false, signal }) {
+async function apiCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web = false, signal, onTool }) {
   const t0 = Date.now();
   client ||= new Anthropic();
   const content = [{ type: 'text', text: prompt }, ...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }))];
@@ -63,6 +70,7 @@ async function apiCall({ prompt, images = [], model = RESEARCH_MODELS.judge, web
     { model, max_tokens: 4000, messages: [{ role: 'user', content }], ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6 }] } : {}) },
     { signal },
   );
+  for (const b of res.content) if (b.type === 'server_tool_use' && b.input?.query) onTool?.({ kind: 'search', text: String(b.input.query).slice(0, 200) });
   const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const u = res.usage || {};
   const searches = u.server_tool_use?.web_search_requests || 0;

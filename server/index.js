@@ -76,6 +76,8 @@ export const session = {
   },
   store,
   messages: [],
+  // rough per-phase durations (ms) for the progress estimate; learned from finished runs (in memory)
+  phaseStats: { riset: 100000, spec: 3000, desain: 300000, kritik: 60000 },
   exportsDir: EXPORTS,
   baseUrl: BASE,
   busy: false,
@@ -224,12 +226,20 @@ app.post('/api/chat', async (req, res) => {
 
   const emit = (evt) => {
     if (evt.type === 'doc') return; // document changes travel as sequenced ops from the DocStore
+    // timestamps let the progress overlay rebuild elapsed times exactly after a reload (deltas excluded: they merge)
+    if (!/_delta$/.test(evt.type) && !evt.at) evt = { ...evt, at: Date.now() };
     pushCompact(session.log, evt);
     broadcast(evt);
     if (evt.type === 'user') saveLogNow();
     else saveLogSoon();
   };
   emit({ type: 'user', text, preset, model, skill: skill || undefined, surface: surface || undefined });
+  // progress: phase events (riset → spec → desain → kritik) with a rough per-phase estimate in ms
+  const est = session.phaseStats;
+  const phase = (ph, extra = {}) => emit({ type: 'phase', phase: ph, at: Date.now(), ...extra });
+  const t = {};
+  const mark = (ph) => (t[ph] = Date.now());
+  const learn = (ph, ms) => (est[ph] = Math.round(est[ph] * 0.6 + ms * 0.4));
   // the AI's edits of this whole run (incl. tokens and critique revisions) become one undo step
   store.beginRun(String(text).split('\n')[0].trim() || 'run');
   try {
@@ -249,11 +259,18 @@ app.post('/api/chat', async (req, res) => {
       // automatic research: real shipped UIs for this brief → chosen references with roles → spec
       const wantResearch = engine.research !== false && de.s.settings.research !== 'off';
       const R = de.s.research;
-      if (wantResearch && !(R && R.status === 'selesai' && R.brief === String(text).trim() && (R.v || 1) >= CACHE_VERSION && de.s.spec)) {
+      const needResearch = wantResearch && !(R && R.status === 'selesai' && R.brief === String(text).trim() && (R.v || 1) >= CACHE_VERSION && de.s.spec);
+      const estimate = { riset: needResearch ? est.riset : 0, spec: est.spec, desain: est.desain, kritik: est.kritik };
+      if (needResearch) {
+        phase('riset', { label: 'Mencari UI nyata untuk brief ini', estimate });
+        mark('riset');
         await de.research(text, { onStep: (t) => emit({ type: 'status', text: t }), signal: session.abort?.signal });
+        if (!de.s.research.cached) learn('riset', Date.now() - t.riset);
         const c = de.s.research.cost;
         emit({ type: 'status', text: `Riset selesai dalam ${Math.round(de.s.research.ms / 1000)} dtk${de.s.research.cached ? ' (dari cache kategori)' : ''}: ${c.calls} panggilan model, ${c.searches} pencarian web, estimasi ≈ $${c.usd.toFixed(2)}.` });
       }
+      else phase('riset', { skipped: true, label: wantResearch ? 'Memakai riset sebelumnya' : 'Riset dilewati', estimate });
+      phase('spec', { label: 'Menyusun token spesifikasi dari referensi', estimate });
       eng = await de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
       await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');
       engineText = eng.system;
@@ -274,12 +291,35 @@ app.post('/api/chat', async (req, res) => {
     };
     const before = new Map(store.doc.children.map((t) => [t.id, JSON.stringify(t)]));
     const startedAt = Date.now();
+    // every critique pass (server rounds and Claude's own Critique calls) is shown live
+    if (eng)
+      session.designEngine.onCritique = (r, top) =>
+        emit({
+        type: 'critique',
+        id: top.id,
+        name: top.name || r.name,
+        score: r.score,
+        pass: r.pass,
+        round: r.round || 1,
+        source: r.source,
+        checks: r.checks.map((c) => ({ id: c.id, label: c.label, group: c.group, pass: c.pass, severity: c.severity })),
+        failNodes: [...new Set(r.checks.filter((c) => !c.pass).flatMap((c) => c.nodes || []))].slice(0, 24),
+      });
+    phase('desain', { label: 'Claude mendesain di kanvas', estimate: eng ? undefined : { riset: 0, spec: 0, desain: est.desain, kritik: 0 } });
+    mark('desain');
     await runProvider(content, text);
-    if (eng) await critiqueLoop({ before, startedAt, rounds: eng.rounds, emit, runProvider });
+    if (provider.id !== 'mock') learn('desain', Date.now() - t.desain);
+    if (eng) {
+      mark('kritik');
+      await critiqueLoop({ before, startedAt, rounds: eng.rounds, emit, runProvider, phase });
+      if (provider.id !== 'mock') learn('kritik', Date.now() - t.kritik);
+    }
+    phase('selesai', { label: 'Selesai' });
     emit({ type: 'done' });
   } catch (e) {
     emit({ type: 'error', text: String(e?.message || e) });
   } finally {
+    if (session.designEngine) session.designEngine.onCritique = null;
     store.endRun();
     session.busy = false;
     session.abort = null;
@@ -289,15 +329,19 @@ app.post('/api/chat', async (req, res) => {
 });
 
 /** After a design-engine run: critique every screen the run created/changed; send failures back until pass. */
-async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider }) {
+async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, phase = () => {} }) {
   const de = session.designEngine;
   const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable && !(t.children || []).every((c) => c.reusable) && before.get(t.id) !== JSON.stringify(t)).map((t) => t.id);
   const ids = touched();
-  if (!ids.length) return emit({ type: 'status', text: 'Kritik otomatis: tidak ada layar baru atau berubah.' });
+  if (!ids.length) {
+    phase('kritik', { skipped: true, label: 'Tidak ada layar baru' });
+    return emit({ type: 'status', text: 'Kritik otomatis: tidak ada layar baru atau berubah.' });
+  }
   const run = { at: new Date().toISOString(), screens: ids, rounds: [] };
   for (let round = 1; round <= rounds; round++) {
     if (session.abort?.signal.aborted) break;
     const reports = [];
+    phase('kritik', { round, label: `Kritik otomatis putaran ${round}` });
     for (const id of touched().length ? touched() : ids) reports.push(await de.critique(store.doc, id, { round }));
     run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
     const failing = reports.filter((r) => !r.pass);
@@ -312,6 +356,7 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider }
       break;
     }
     const text = failing.map(critiqueText).join('\n\n') + '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.';
+    phase('revisi', { round, label: `Memperbaiki ${failing.reduce((n, r) => n + r.errors + r.warnings, 0)} temuan putaran ${round}` });
     emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
     await runProvider([{ type: 'text', text }], text);
   }
