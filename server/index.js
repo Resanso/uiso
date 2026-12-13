@@ -13,6 +13,7 @@ import { runClaudeCode, detectClaudeCode } from './agent-claude-code.js';
 import { exportNodes } from './executor.js';
 import { setBaseUrl, captureUrl, sliceImage, imageSize, closeBrowser } from './layout.js';
 import { DocStore, writeAtomic } from './docstore.js';
+import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
 import { critiqueText } from './design/critique.js';
 
@@ -92,11 +93,12 @@ export const session = {
 };
 
 // chat log persistence
-const LOG_FILE = path.join(AUTOSAVE, 'chat.json');
+// full log, compacted (streaming deltas merged) and saved in immutable segments + a small tail
+const chatLog = new ChatLogFile(AUTOSAVE);
 try {
-  if (fs.existsSync(LOG_FILE)) {
-    const saved = JSON.parse(fs.readFileSync(LOG_FILE, 'utf8'));
-    session.log = Array.isArray(saved.log) ? saved.log : [];
+  if (fs.existsSync(chatLog.file)) {
+    const { log, meta: saved } = chatLog.load();
+    session.log = log;
     session.ccSessionId = saved.ccSessionId || null;
     session.ccModel = saved.ccModel || null;
     session.pendingReferences = Array.isArray(saved.pendingReferences) ? saved.pendingReferences : [];
@@ -115,7 +117,7 @@ function saveLogNow() {
   clearTimeout(logTimer);
   logTimer = null;
   try {
-    writeAtomic(LOG_FILE, JSON.stringify({ log: session.log.slice(-4000), ccSessionId: session.ccSessionId, ccModel: session.ccModel, pendingReferences: session.pendingReferences }));
+    chatLog.save(session.log, { ccSessionId: session.ccSessionId, ccModel: session.ccModel, pendingReferences: session.pendingReferences });
   } catch (e) {
     console.log('  Gagal menyimpan chat:', e.message);
   }
@@ -221,18 +223,19 @@ app.post('/api/chat', async (req, res) => {
 
   const emit = (evt) => {
     if (evt.type === 'doc') return; // document changes travel as sequenced ops from the DocStore
-    session.log.push(evt);
-    if (session.log.length > 20000) session.log.splice(0, 5000);
+    pushCompact(session.log, evt);
     broadcast(evt);
     if (evt.type === 'user') saveLogNow();
     else saveLogSoon();
   };
   emit({ type: 'user', text, preset, model, skill: skill || undefined, surface: surface || undefined });
+  // the AI's edits of this whole run (incl. tokens and critique revisions) become one undo step
+  store.beginRun(String(text).split('\n')[0].trim() || 'run');
   try {
     const p = preset !== 'auto' ? presetById(preset) : null;
     let seeded = false;
     if (p && !store.doc.variables['color.bg']) {
-      await mutate(`Gaya: ${p.name}`, (d) => D.setVariables(d, presetVariables(p)));
+      await mutate(`Gaya: ${p.name}`, (d) => D.setVariables(d, presetVariables(p)), 'ai');
       seeded = true;
     }
     const content = await buildUserContent(text, p, seeded);
@@ -243,7 +246,7 @@ app.post('/api/chat', async (req, res) => {
     if (engine) {
       const de = session.designEngine;
       eng = de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
-      await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables));
+      await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');
       engineText = eng.system;
       content.unshift(...eng.blocks);
       emit({ type: 'status', text: eng.status });
@@ -268,6 +271,7 @@ app.post('/api/chat', async (req, res) => {
   } catch (e) {
     emit({ type: 'error', text: String(e?.message || e) });
   } finally {
+    store.endRun();
     session.busy = false;
     session.abort = null;
     saveLogNow();
@@ -446,7 +450,7 @@ app.post('/api/move-top/:id', async (req, res) => {
 app.post('/api/preset/:id', async (req, res) => {
   const p = presetById(req.params.id);
   if (!p) return res.status(404).json({ error: 'preset tidak ada' });
-  await mutate(`Gaya: ${p.name}`, (d) => D.setVariables(d, presetVariables(p)));
+  await mutate(`Gaya: ${p.name}`, (d) => D.setVariables(d, presetVariables(p)), 'ai');
   res.json({ ok: true });
 });
 

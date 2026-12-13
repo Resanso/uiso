@@ -142,4 +142,34 @@ describe('design engine: coba-design fixes', () => {
     expect(dash.spacing.sectionPad).toBeLessThanOrEqual(40);
     expect(dash.variables['space.section'].value).toBe(dash.spacing.sectionPad);
   });
+  it('type-roles: body below the spec body (12 vs 14) fails and names the nodes; literal sizes warn', () => {
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const spec = buildSpec(refs, { surface: 'dashboard' });
+    const body = spec.type.body;
+    const fam = spec.fonts.body;
+    const pr = probe();
+    pr.texts = [
+      T({ id: 'title', size: spec.type.display, len: 20, family: fam }),
+      T({ id: 'desc', size: 12, len: 120, family: fam }),
+      T({ id: 'cell1', size: 12, len: 60, family: fam }),
+      T({ id: 'cell2', size: 12, len: 50, family: fam }),
+      T({ id: 'tiny', size: 9, len: 6, family: fam }),
+    ];
+    const top = { id: 'S', type: 'frame', name: 'Dash', children: [{ id: 'desc', type: 'text', content: 'Kunci lisensi terkirim', fontSize: 12 }, { id: 'title', type: 'text', content: 'Ringkasan', fontSize: '$size.h1' }] };
+    const r = critique({ doc: { variables: {}, children: [] }, top, probe: pr, problems: {}, spec });
+    const c = r.checks.find((x) => x.id === 'type-roles');
+    expect(body).toBeGreaterThan(12);
+    expect(c.pass).toBe(false);
+    expect(c.severity).toBe('error');
+    expect(c.nodes).toEqual(expect.arrayContaining(['desc', 'cell1', 'cell2', 'tiny']));
+    expect(c.nodes).not.toContain('title');
+    expect(c.detail).toContain(`body 12px < spek body ${body}px`);
+    expect(r.pass).toBe(false);
+    const st = r.checks.find((x) => x.id === 'size-tokens');
+    expect(st.nodes).toEqual(['desc']);
+    // the same screen at the spec body passes the role check
+    pr.texts = pr.texts.filter((t) => t.id !== 'tiny').map((t) => (t.id === 'title' ? t : { ...t, size: body }));
+    const ok = critique({ doc: { variables: {}, children: [] }, top, probe: pr, problems: {}, spec });
+    expect(ok.checks.find((x) => x.id === 'type-roles').pass).toBe(true);
+  });
 });

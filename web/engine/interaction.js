@@ -294,6 +294,17 @@ export class Interaction {
     if (label) return this.ed.renameRequest(label);
     const chain = this.chain(e);
     const sel = this.ed.selection;
+    // a text layer under the pointer is edited right away, however deep it is nested (Figma: double-click
+    // on text = edit); anything else drills one level into the selected container as before
+    const deepest = chain[chain.length - 1];
+    if (deepest != null) {
+      const dn = String(deepest).includes('/') ? this.ed.expandedNode(deepest) : getNode(this.doc, deepest);
+      const locked = chain.some((id) => getNode(this.doc, ownerId(id))?.locked);
+      if (dn?.type === 'text' && !locked) {
+        this.ed.select([deepest]);
+        return this.ed.startTextEdit(deepest);
+      }
+    }
     // text: edit in place
     const target = pickTarget(this.doc, chain, sel, { deep: this.keys.meta });
     const tNode = target && getNode(this.doc, ownerId(target));

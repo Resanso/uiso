@@ -82,3 +82,10 @@ Diuji end-to-end lewat UI di server pemilik (:5178) dengan Playwright headed + r
   - **Ringkasan "Run terakhir" hanya memuat putaran server.** Kini menampilkan seluruh progres (`Claude 51 → 76 → 88 → 100 · server 100`), dan riwayat menyimpan sumber serta 40 entri.
   - **Spesifikasi Dashboard mewarisi padding section landing (88).** Kini memakai padding konten 24–40.
 - Screenshot ada di `docs/screenshots/coba-padmob/`.
+
+## Rough edge pasca-padmob (diperbaiki)
+1. **Undo saat AI bekerja.** Selama run (`beginRun`/`endRun` di DocStore), langkah AI dikumpulkan menjadi satu grup. ⌘Z/⌘⇧Z hanya menjangkau perubahan user selama run itu; kalau tidak ada, muncul pesan "AI sedang bekerja…" dan langkah AI tidak disentuh. Setelah run, seluruh run AI menjadi satu langkah undo ("AI: <brief> (N langkah)"). Undo grup bersifat toleran: op yang tidak lagi berlaku karena edit user dilewati, sehingga klien, server, dan autosave tetap sama.
+2. **Ukuran per peran.** Cek `type-roles` (error) membandingkan body terukur dengan spek body, kalimat/deskripsi (≥ 40 karakter) dengan spek small, dan semua teks dengan spek caption, lalu menyebut node-nya. Cek `size-tokens` (warning) menandai fontSize angka yang tidak memakai `$size.*`.
+3. **Tab panel tidak berpindah sendiri.** Generate tidak lagi melompat ke Chat; tab Design engine menampilkan aktivitas AI dan tautan "Lihat di Chat". Pilihan tab diingat (localStorage).
+4. **Edit teks bersarang.** Klik ganda pada teks langsung mengedit, sedalam apa pun letaknya. Klik ganda pada frame tetap masuk satu tingkat. Enter pada teks terpilih juga mulai mengedit.
+5. **Log chat penuh.** Delta streaming digabung (`server/chatlog.js`), dan log disimpan utuh sebagai segmen yang tidak diubah lagi (`.autosave/chat-log/seg-*.json`) ditambah ekor kecil di `chat.json`. Tidak ada lagi pemotongan 4000/20000 entri. `chat.json` lama tetap terbaca.

@@ -224,7 +224,7 @@ function Critique({ report, editor }) {
   );
 }
 
-export function DesignEngine({ state, busy, toast, editor, client, onRun }) {
+export function DesignEngine({ state, busy, toast, editor, client, activity, onOpenChat }) {
   const ui = useEditor(editor);
   const [ds, setDs] = useState(null);
   const [url, setUrl] = useState('');
@@ -384,13 +384,20 @@ export function DesignEngine({ state, busy, toast, editor, client, onRun }) {
           onClick={() =>
             run('Mengirim…', async () => {
               await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds }, model, effort: 'high', preset: 'auto' } });
-              onRun?.();
             })
           }
         >
           <Icon name="sparkles" size={14} /> Generate dengan design engine
         </button>
         {!ds.spec && <div className="de-meta">Ekstrak spesifikasi dulu.</div>}
+        {busy && (
+          <div className="de-status" role="status" data-testid="engine-activity">
+            <Icon name="loader" size={13} /> <span className="grow">{activity || 'AI sedang bekerja…'}</span>
+            <button className="linkbtn" onClick={onOpenChat}>
+              Lihat di Chat
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="de-section">

@@ -3,7 +3,9 @@
 // - Every change (user transaction, AI snippet, undo/redo, load/new) goes through here and bumps docVersion.
 // - Every change is broadcast as a sequenced event ({type:'ops', docVersion, ops} or {type:'doc', docVersion, doc})
 //   so open canvases apply exactly the same edits in the same order and can detect gaps.
-// - User and AI edits share one undo history.
+// - User and AI edits share one undo history. During an AI run (beginRun/endRun) the AI's edits are collected
+//   into one group: the user's ⌘Z reaches only their own edits made during the run, and after the run the
+//   whole AI run is one undo step.
 // - AI snippets run with exclusive access, but yield at every awaited API call (Get/Check/TakeScreenshot/Export):
 //   at a yield point the AI's edits so far are streamed to the canvas and queued user transactions are applied,
 //   so the user can keep editing while Claude works. If the snippet fails, only the AI's own edits are reverted.
@@ -27,6 +29,7 @@ export class DocStore {
     this.snippet = null; // active AI snippet state
     this.snippetChain = Promise.resolve(); // serializes snippets
     this.queue = []; // user work queued while a snippet holds the document
+    this.run = null; // active AI run: { id, label, ops, inverses } (AI edits grouped into one undo step)
     this.saveTimer = null;
     this.dirty = false;
     fs.mkdirSync(path.join(dir, 'archive'), { recursive: true });
@@ -105,7 +108,7 @@ export class DocStore {
     invalidateIndex(this.doc);
     const r = applyOps(this.doc, ops); // throws -> rejected, doc untouched
     this.setDoc(r.doc);
-    this.history.push({ label, ops, inverse: r.inverse, origin });
+    this.record({ label, ops, inverse: r.inverse, origin });
     if (txId) {
       this.appliedTx.push(txId);
       if (this.appliedTx.length > 500) this.appliedTx.splice(0, 250);
@@ -120,6 +123,38 @@ export class DocStore {
   redo() {
     return this.runOrQueue(() => this.step('redo'));
   }
+  // ---------- AI run grouping ----------
+  /** Start an AI run: from now on AI edits are grouped and undo/redo reach only edits made during the run. */
+  beginRun(label = 'run') {
+    if (this.run) this.endRun();
+    this.run = { id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label, ops: [], inverses: [], labels: [] };
+    this.history.scope = { id: this.run.id };
+    this.broadcast({ type: 'history', history: this.history.summary() });
+  }
+  /** End the run: the AI's edits become one undoable entry on top of the history. */
+  endRun() {
+    const run = this.run;
+    if (!run) return;
+    this.run = null;
+    this.history.scope = null;
+    if (run.ops.length) {
+      const inverse = run.inverses.slice().reverse().flat();
+      const one = run.labels.length === 1 ? run.labels[0] : `AI: ${String(run.label).slice(0, 60)} (${run.labels.length} langkah)`;
+      this.history.push({ label: one, ops: run.ops, inverse, origin: 'ai', tolerant: true, steps: run.labels.slice() });
+    }
+    this.broadcast({ type: 'history', history: this.history.summary() });
+  }
+  /** Add a finished change to the history, or to the active run's AI group. */
+  record(entry) {
+    if (this.run && entry.origin === 'ai') {
+      this.run.ops.push(...clone(entry.ops));
+      this.run.inverses.push(clone(entry.inverse));
+      this.run.labels.push(entry.label);
+      return;
+    }
+    this.history.push(entry);
+  }
+
   step(kind) {
     invalidateIndex(this.doc);
     let r;
@@ -131,7 +166,16 @@ export class DocStore {
       throw new Error(`Tidak bisa ${kind === 'undo' ? 'membatalkan' : 'mengulang'}: ${e.message}`);
     }
     if (!r) return { docVersion: this.version, empty: true };
+    if (r.blocked) {
+      const e = new Error(kind === 'undo' ? 'AI sedang bekerja: ⌘Z hanya membatalkan perubahanmu sendiri selama run. Langkah AI bisa di-undo sekaligus setelah run selesai.' : 'Tidak ada perubahanmu selama run ini yang bisa diulang.');
+      e.blocked = true;
+      throw e;
+    }
     this.setDoc(r.doc);
+    if (!r.ops.length) {
+      this.broadcast({ type: 'history', history: this.history.summary() });
+      return { docVersion: this.version, label: r.entry.label };
+    }
     this.emitOps(r.ops, { origin: kind, label: r.entry.label, history: this.history.summary() });
     return { docVersion: this.version, label: r.entry.label };
   }
@@ -142,6 +186,12 @@ export class DocStore {
       this.setDoc(doc);
       this.projectFile = projectFile;
       this.history = new History(300);
+      if (this.run) {
+        // edits before a wholesale replace cannot be undone: the run's group restarts on the new document
+        this.run.ops = [];
+        this.run.inverses = [];
+        this.history.scope = { id: this.run.id };
+      }
       this.emitDoc(reason);
       return { docVersion: this.version };
     });
@@ -211,7 +261,7 @@ export class DocStore {
         const ops = s.segments.flatMap((g) => g.ops);
         const inverse = s.segments.slice().reverse().flatMap((g) => g.inverse);
         if (ops.length) {
-          this.history.push({ label: `AI: ${s.label}`, ops, inverse, origin: 'ai' });
+          this.record({ label: `AI: ${s.label}`, ops, inverse, origin: 'ai' });
           this.broadcast({ type: 'history', history: this.history.summary() });
         }
       } else {

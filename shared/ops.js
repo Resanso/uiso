@@ -368,36 +368,71 @@ export function diffDocs(a, b) {
 }
 
 // ---------- history ----------
-/** Linear undo/redo stack of transactions. Used by the server: user and AI edits share it. */
+/** Apply ops one by one, skipping those that no longer apply. Returns the ops that did apply and their inverse. */
+export function applyOpsTolerant(doc, ops) {
+  let cur = doc;
+  const applied = [];
+  const inv = [];
+  for (const op of ops) {
+    try {
+      const r = applyOp(cur, op);
+      cur = r.doc;
+      applied.push(op);
+      inv.push(r.inverse);
+    } catch {}
+  }
+  return { doc: cur, ops: applied, inverse: inv.reverse() };
+}
+
+/**
+ * Linear undo/redo stack of transactions. Used by the server: user and AI edits share it.
+ * While an AI run is active (`scope` set), undo/redo reach only the entries made during that run (the
+ * user's own edits: the AI's edits are collected by the DocStore and pushed as one grouped entry at the end).
+ * Entries with `tolerant: true` (a grouped AI run) skip ops that the user's later edits made impossible.
+ */
 export class History {
   constructor(limit = 300) {
     this.limit = limit;
     this.undoStack = [];
     this.redoStack = [];
+    this.scope = null; // { id } while an AI run is active
   }
   push(entry) {
     // entry: { label, ops, inverse, origin }. Stored as copies: later in-place edits must not leak in.
-    this.undoStack.push({ ...entry, ops: clone(entry.ops), inverse: clone(entry.inverse), at: Date.now() });
+    this.undoStack.push({ ...entry, ops: clone(entry.ops), inverse: clone(entry.inverse), at: Date.now(), scope: this.scope?.id ?? null });
     if (this.undoStack.length > this.limit) this.undoStack.shift();
     this.redoStack = [];
   }
+  inScope(entry) {
+    return !!entry && (!this.scope || entry.scope === this.scope.id);
+  }
   canUndo() {
-    return this.undoStack.length > 0;
+    return this.inScope(this.undoStack[this.undoStack.length - 1]);
   }
   canRedo() {
-    return this.redoStack.length > 0;
+    return this.inScope(this.redoStack[this.redoStack.length - 1]);
   }
-  /** Returns { doc, ops, entry } or null. On failure the entry is dropped and the error rethrown. */
+  /** Returns { doc, ops, entry }, null when empty, or { blocked: true } when the top entry is outside the run scope. */
   undo(doc) {
+    if (!this.canUndo()) return this.scope ? { blocked: true } : null;
     const entry = this.undoStack.pop();
-    if (!entry) return null;
+    if (entry.tolerant) {
+      const r = applyOpsTolerant(doc, entry.inverse);
+      this.redoStack.push(entry);
+      return { doc: r.doc, ops: r.ops, entry };
+    }
     const r = applyOps(doc, entry.inverse);
     this.redoStack.push(entry);
     return { doc: r.doc, ops: entry.inverse, entry };
   }
   redo(doc) {
+    if (!this.canRedo()) return this.scope ? { blocked: true } : null;
     const entry = this.redoStack.pop();
-    if (!entry) return null;
+    if (entry.tolerant) {
+      const r = applyOpsTolerant(doc, entry.ops);
+      this.undoStack.push({ ...entry, inverse: r.inverse });
+      return { doc: r.doc, ops: r.ops, entry };
+    }
     const r = applyOps(doc, entry.ops);
     this.undoStack.push({ ...entry, inverse: r.inverse });
     return { doc: r.doc, ops: entry.ops, entry };
@@ -406,8 +441,9 @@ export class History {
     return {
       canUndo: this.canUndo(),
       canRedo: this.canRedo(),
-      undoLabel: this.undoStack[this.undoStack.length - 1]?.label || null,
-      redoLabel: this.redoStack[this.redoStack.length - 1]?.label || null,
+      scoped: !!this.scope,
+      undoLabel: this.canUndo() ? this.undoStack[this.undoStack.length - 1].label : null,
+      redoLabel: this.canRedo() ? this.redoStack[this.redoStack.length - 1].label : null,
       entries: this.undoStack.slice(-30).map((e) => ({ label: e.label, origin: e.origin })),
     };
   }

@@ -46,6 +46,40 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     const allowed = spec.type.sizes;
     const off = texts.filter((t) => !allowed.some((s) => Math.abs(s - t.size) <= 0.5));
     add({ id: 'type-scale', group: 'Token & spesifikasi', label: 'Ukuran huruf hanya dari skala tipe', severity: 'error', nodes: uniq(off.map((t) => t.id)), detail: off.length ? `Ukuran di luar skala: ${[...new Set(off.map((t) => t.size))].sort((a, b) => b - a).join(', ')} (skala: ${allowed.join('/')})` : `Semua ukuran ada di skala ${allowed.join('/')}`, fix: 'Ganti fontSize ke $size.<role> terdekat.' });
+    // roles: running copy must be set at the spec's body size, secondary copy at least at `small`, nothing below `caption`
+    const role = (r) => spec.type.scale.find((x) => x.role === r)?.size;
+    const sBody = spec.type.body;
+    const sSmall = role('small') || sBody - 1;
+    const sCaption = role('caption') || Math.min(sSmall, 12);
+    const roleBad = [];
+    const why = [];
+    const bodyNow = m.type.body;
+    if (bodyNow && bodyNow < sBody - 0.5) {
+      const at = texts.filter((t) => t.len >= 40 && Math.abs(t.size - bodyNow) <= 0.5);
+      roleBad.push(...at.map((t) => t.id));
+      why.push(`body ${bodyNow}px < spek body ${sBody}px (${at.length} teks)`);
+    }
+    const longSmall = texts.filter((t) => t.len >= 40 && t.size < sSmall - 0.5);
+    if (longSmall.length) {
+      roleBad.push(...longSmall.map((t) => t.id));
+      why.push(`${longSmall.length} kalimat/deskripsi di bawah spek small ${sSmall}px (${[...new Set(longSmall.map((t) => t.size))].join(', ')}px)`);
+    }
+    const tiny = texts.filter((t) => t.size < sCaption - 0.5);
+    if (tiny.length) {
+      roleBad.push(...tiny.map((t) => t.id));
+      why.push(`${tiny.length} teks di bawah spek caption ${sCaption}px`);
+    }
+    add({
+      id: 'type-roles',
+      group: 'Token & spesifikasi',
+      label: `Ukuran per peran sesuai spek (body ${sBody} · small ${sSmall} · caption ${sCaption})`,
+      severity: 'error',
+      nodes: uniq(roleBad),
+      detail: why.length ? why.join('; ') : `Body ${bodyNow ?? '—'}px, teks panjang ≥ ${sSmall}px, tidak ada yang < ${sCaption}px`,
+      fix: `Teks isi/kalimat pakai $size.body (${sBody}px); label dan sel tabel minimal $size.small (${sSmall}px); jangan di bawah $size.caption (${sCaption}px).`,
+    });
+    const literalSize = textNodes.filter(({ n }) => typeof n.fontSize === 'number').map(({ n }) => n.id);
+    add({ id: 'size-tokens', group: 'Token & spesifikasi', label: 'Ukuran huruf lewat token $size.*', nodes: uniq(literalSize), detail: literalSize.length ? `${literalSize.length} teks memakai ukuran literal, bukan token` : 'Semua ukuran memakai token', fix: 'Ganti fontSize angka dengan $size.<role>.' });
     const fams = [...new Set(texts.filter((t) => !t.mono).map((t) => t.family))];
     const want = [spec.fonts.heading, spec.fonts.body].map((f) => f.toLowerCase());
     const badFam = fams.filter((f) => !want.includes(f.toLowerCase()));

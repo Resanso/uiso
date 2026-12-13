@@ -136,4 +136,65 @@ describe('DocStore', () => {
     expect(s2.doc.children).toEqual([]);
     expect(fs.readdirSync(path.join(dir, 'archive')).some((f) => f.startsWith('rusak-'))).toBe(true);
   });
+
+  describe('AI run grouping', () => {
+    async function aiStep(store, label, fn) {
+      await store.beginSnippet({ label });
+      fn();
+      store.finishSnippet(true);
+    }
+    it('during a run ⌘Z undoes only the user\'s own edits; after the run the AI run is one undo step', async () => {
+      const { store, client, sync } = setup();
+      await store.transact([{ op: 'set', id: 'f', props: { fill: '#111' } }], { label: 'sebelum run' });
+      store.beginRun('Dashboard padmob');
+      await aiStep(store, 'Sidebar', () => D.insert(store.doc, 'f', { id: 'a', type: 'text', content: 'A' }));
+      await store.transact([{ op: 'set', id: 'f', props: { x: 50 } }], { label: 'Geser' });
+      await aiStep(store, 'KPI', () => D.insert(store.doc, 'f', { id: 'b', type: 'text', content: 'B' }));
+      expect(store.history.summary()).toMatchObject({ canUndo: true, undoLabel: 'Geser', scoped: true });
+      await store.undo(); // the user's move, not the AI's KPI step
+      sync();
+      expect(client.doc.children[0].x).toBe(0);
+      expect(client.doc.children[0].children.map((c) => c.id)).toEqual(['a', 'b']);
+      // nothing else of the user's in this run: the AI's steps and pre-run edits are out of reach
+      expect(store.history.canUndo()).toBe(false);
+      await expect(store.undo()).rejects.toThrow(/AI sedang bekerja/);
+      await store.redo();
+      sync();
+      expect(client.doc.children[0].x).toBe(50);
+      // an AI step finishing does not wipe the user's redo
+      await store.undo();
+      await aiStep(store, 'Tabel', () => D.insert(store.doc, 'f', { id: 'c', type: 'text', content: 'C' }));
+      expect(store.history.canRedo()).toBe(true);
+      await store.redo();
+      store.endRun();
+      sync();
+      const labels = store.history.undoStack.map((e) => e.label);
+      expect(labels).toEqual(['sebelum run', 'Geser', 'AI: Dashboard padmob (3 langkah)']);
+      // one ⌘Z removes the whole AI run and keeps the user's move
+      await store.undo();
+      sync();
+      expect(client.doc.children[0].children).toEqual([]);
+      expect(client.doc.children[0].x).toBe(50);
+      expect(deepEqual(client.doc, store.doc)).toBe(true);
+      await store.redo();
+      sync();
+      expect(client.doc.children[0].children.map((c) => c.id)).toEqual(['a', 'b', 'c']);
+      expect(deepEqual(client.doc, store.doc)).toBe(true);
+    });
+    it('undoing a grouped run skips ops the user made impossible (user deleted an AI node)', async () => {
+      const { store, client, sync } = setup();
+      store.beginRun('x');
+      await aiStep(store, 'Satu', () => D.insert(store.doc, 'f', { id: 'a', type: 'text', content: 'A' }));
+      await aiStep(store, 'Dua', () => D.update(store.doc, 'a', { content: 'A2' }));
+      await store.transact([{ op: 'delete', id: 'a' }], { label: 'Hapus' });
+      store.endRun();
+      await store.undo(); // AI group: delete 'a' and the update no longer apply
+      sync();
+      expect(deepEqual(client.doc, store.doc)).toBe(true);
+      await store.undo(); // the user's delete
+      sync();
+      expect(getNode(store.doc, 'a')?.content).toBe('A2');
+      expect(deepEqual(client.doc, store.doc)).toBe(true);
+    });
+  });
 });

@@ -14,8 +14,10 @@ test('teks diganti frame dengan id sama: tidak ada elemen hantu, render ulang ti
     { title: 'Label', code: `Insert("S", {id:"lbl", type:"text", content:"Kanal", fontSize:12}); Insert("S", {type:"text", content:"Di bawah", fontSize:12}); return 1;` },
     { title: 'Jadi frame', code: `Replace("lbl", {type:"frame", layout:"vertical", padding:[8,8,4,8], children:[{type:"text", content:"Kanal penjualan", fontSize:12}]}); return 1;` },
     { title: 'Ubah lagi', code: `for (let i = 0; i < 4; i++) { Update("lbl", {padding:[8 + i * 4, 8, 4, 8]}); await Pause(60); } return 1;` },
-    { title: 'Kembali jadi teks', code: `Replace("lbl", {type:"text", content:"Kanal akhir", fontSize:12}); return 1;` },
   ]);
+  await server.waitIdle();
+  // a second run (one undo step per run) turns it back into text
+  await server.script([{ title: 'Kembali jadi teks', code: `Replace("lbl", {type:"text", content:"Kanal akhir", fontSize:12}); return 1;` }]);
   await server.waitIdle();
   await app.settled();
   const dom = () => page.evaluate(() => ({ ids: [...document.querySelectorAll('[data-testid=world] [data-id="lbl"]')].length, texts: [...document.querySelectorAll('[data-testid=world] [data-type=text]')].map((e) => e.textContent) }));

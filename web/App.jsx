@@ -26,7 +26,20 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [projects, setProjects] = useState(null);
-  const [tab, setTab] = useState('chat');
+  // the panel tab is the user's choice: remembered, never switched by a run
+  const [tab, setTabState] = useState(() => {
+    try {
+      return localStorage.getItem('minipen.tab') === 'design' ? 'design' : 'chat';
+    } catch {
+      return 'chat';
+    }
+  });
+  const setTab = (t) => {
+    setTabState(t);
+    try {
+      localStorage.setItem('minipen.tab', t);
+    } catch {}
+  };
   const ui = useEditor(editor);
 
   const toast = useCallback((m) => {
@@ -193,7 +206,7 @@ export default function App() {
             <Chat state={state} items={items} busy={busy} toast={toast} />
           </div>
           <div className={`tabpanel ${tab === 'design' ? '' : 'hidden'}`}>
-            <DesignEngine state={state} busy={busy} toast={toast} editor={editor} client={client} onRun={() => setTab('chat')} />
+            <DesignEngine state={state} busy={busy} toast={toast} editor={editor} client={client} activity={busy ? activityOf(items) : null} onOpenChat={() => setTab('chat')} />
           </div>
         </div>
         <CanvasView editor={editor} />
@@ -213,4 +226,16 @@ export default function App() {
       )}
     </div>
   );
+}
+
+/** One line for what the AI is doing now (shown in the design engine tab while a run is active). */
+export function activityOf(items) {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === 'tool') return `${it.status === 'running' ? 'Menjalankan' : it.status === 'writing' ? 'Menulis' : 'Selesai'}: ${it.title}`;
+    if (it.kind === 'status') return it.text;
+    if (it.kind === 'thinking') return 'Berpikir…';
+    if (it.kind === 'assistant') return 'Menulis jawaban…';
+  }
+  return 'Mengirim…';
 }

@@ -13,7 +13,7 @@ export function RULES_TEXT(spec) {
   const sizes = spec.type.scale.map((s) => `${s.role} ${s.size}`).join(', ');
   return [
     'ATURAN KETAT (diperiksa otomatis; pelanggaran = error/warning di kritik):',
-    `1. Ukuran huruf HANYA: ${sizes} (pakai $size.<role>). Maks 2 keluarga font: $font.heading dan $font.body${spec.fonts.mono ? ' (+ $font.mono khusus data/kode)' : ''}.`,
+    `1. Ukuran huruf HANYA: ${sizes} (pakai $size.<role>, bukan angka). Peran: teks isi/kalimat = body ${spec.type.body}px; label, sel tabel, metadata ≥ small${(spec.type.scale.find((x) => x.role === 'small') || {}).size ? ' ' + spec.type.scale.find((x) => x.role === 'small').size + 'px' : ''}; tidak ada yang di bawah caption. Maks 2 keluarga font: $font.heading dan $font.body${spec.fonts.mono ? ' (+ $font.mono khusus data/kode)' : ''}.`,
     `2. Semua gap/padding kelipatan ${spec.spacing.base}px dari skala ${spec.spacing.scale.join('/')}; jarak dalam-grup kecil, antar-grup besar; padding section ${spec.spacing.sectionPad}.`,
     `3. Semua warna lewat $color.* (tidak ada hex literal). Aksen ($color.accent) maksimal ${spec.color.accentShareMax}% area: aksi utama, state aktif, satu sorotan.`,
     `4. Radius hanya ${spec.radius.sm}/${spec.radius.md}/${spec.radius.lg}${spec.radius.pill ? ' atau pill untuk tombol' : ''}. Tombol ${spec.components.button.height}px. Lebar konten ${spec.layout.contentWidth}px.`,
