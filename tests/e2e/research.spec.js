@@ -105,6 +105,32 @@ function dashboardDoc() {
           },
         ],
       },
+      // the same arrangement drawn flat: titled sections without boxes, table rows as bordered strips
+      {
+        type: 'frame', id: 'flat', name: 'Klinik — Dasbor datar', x: 0, y: 1000, width: 1440, height: 900, layout: 'horizontal', alignItems: 'stretch', fill: '#ffffff',
+        children: [
+          { type: 'frame', name: 'Sidebar', width: 232, height: 'fill_container', layout: 'vertical', gap: 4, padding: [20, 14], fill: '#f7f7f8', stroke: { color: '#e4e7ec', thickness: { right: 1 } }, children: ['Klinik', 'Dasbor', 'Janji temu', 'Pasien', 'Rekam medis', 'Kasir', 'Stok obat'].map((s) => ({ type: 'frame', padding: [8, 10], width: 'fill_container', children: [T(s)] })) },
+          {
+            type: 'frame', name: 'Main', width: 'fill_container', layout: 'vertical',
+            children: [
+              { type: 'frame', name: 'Topbar', width: 'fill_container', height: 60, layout: 'horizontal', alignItems: 'center', gap: 16, padding: [0, 24], stroke: { color: '#e4e7ec', thickness: { bottom: 1 } }, children: [{ type: 'frame', name: 'Pencarian', width: 320, height: 34, padding: [0, 10], layout: 'horizontal', alignItems: 'center', stroke: { color: '#d0d5dd', thickness: 1 }, cornerRadius: 6, children: [T('Cari pasien, pemilik…', { fill: '#667085' })] }, T('drh. Sari · Kemang')] },
+              {
+                type: 'frame', name: 'Konten', width: 'fill_container', layout: 'vertical', gap: 32, padding: 24,
+                children: [
+                  { type: 'frame', name: 'Ringkasan', width: 'fill_container', layout: 'vertical', gap: 12, children: [T('Ringkasan hari ini', { size: 20, weight: 600 }), { type: 'frame', layout: 'horizontal', gap: 48, children: [['Janji temu', '38'], ['Antrean', '7'], ['Pendapatan', 'Rp 12,4 jt'], ['Stok menipis', '5 item']].map(([l, v]) => ({ type: 'frame', layout: 'vertical', gap: 4, children: [T(l, { size: 13, fill: '#667085' }), T(v, { size: 26, weight: 700 })] })) }] },
+                  {
+                    type: 'frame', name: 'Baris utama', width: 'fill_container', layout: 'horizontal', gap: 40, alignItems: 'start',
+                    children: [
+                      { type: 'frame', name: 'Bagian janji temu', width: 'fill_container', layout: 'vertical', gap: 8, children: [T('Janji temu hari ini', { size: 20, weight: 600 }), ...[['08.30', 'Milo', 'Rina A.', 'drh. Sari', 'Selesai'], ['09.00', 'Bento', 'Dimas P.', 'drh. Yoga', 'Menunggu'], ['09.30', 'Kiki', 'Ayu L.', 'drh. Sari', 'Menunggu'], ['10.00', 'Oyen', 'Fajar N.', 'drh. Yoga', 'Hadir']].map((r) => ({ type: 'frame', layout: 'horizontal', gap: 16, width: 'fill_container', padding: [12, 0], alignItems: 'center', stroke: { color: '#eeeeee', thickness: { bottom: 1 } }, children: [...r.slice(0, 4).map((c) => ({ ...T(c, { size: 13 }), width: 'fill_container' })), chip(r[4])] }))] },
+                      { type: 'frame', name: 'Bagian antrean', width: 380, layout: 'vertical', gap: 8, children: [T('Antrean pasien', { size: 20, weight: 600 }), ...['Bento · vaksin', 'Kiki · kontrol', 'Luna · steril', 'Max · luka'].map((s, i) => ({ type: 'frame', layout: 'horizontal', width: 'fill_container', padding: [12, 0], justifyContent: 'space_between', stroke: { color: '#eeeeee', thickness: { bottom: 1 } }, children: [T(`${i + 1}. ${s}`), T(`09.${10 + i * 10}`)] }))] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
       {
         type: 'frame', id: 'promo', name: 'Klinik — Promo', x: 1600, y: 0, width: 1440, height: 1400, layout: 'vertical', gap: 0, fill: '#ffffff',
         children: [
@@ -158,6 +184,11 @@ test('riset layar aplikasi: UI aplikasi vs pemasaran, crop screenshot, struktur 
   const g = good.checks.find((c) => c.id === 'fidelity-structure');
   expect(g.group).toBe('Kesetiaan referensi');
   expect(g.pass).toBe(true);
+  // flat layout: sections are found from their titles, bordered row strips are rows (not panels)
+  await server.api('/api/design/critique', { topId: 'flat' });
+  const flat = (await server.api('/api/design')).critiques.flat.checks.find((c) => c.id === 'fidelity-structure');
+  expect(flat.pass).toBe(true);
+  expect(flat.detail).toMatch(/Hasil: navigasi sidebar kiri \+ bilah atas \(\d+px\); 2 kolom isi; urutan: baris KPI → tabel \| (daftar|tabel)/);
   await server.api('/api/design/critique', { topId: 'promo' });
   const bad = (await server.api('/api/design')).critiques.promo.checks.find((c) => c.id === 'fidelity-structure');
   expect(bad.pass).toBe(false);

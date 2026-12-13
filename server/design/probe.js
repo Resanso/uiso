@@ -103,6 +103,7 @@ export function PROBE(opts = {}) {
   const buttons = [];
   const containers = [];
   const boxEls = [];
+  const textEls = [];
   const all = root.querySelectorAll('*');
   let gradients = 0;
   let gradientText = 0;
@@ -157,6 +158,7 @@ export function PROBE(opts = {}) {
       const color = parseColor(cs.color);
       const eb = effectiveBg(el);
       const fg = color ? blend(color, eb.c) : null;
+      textEls.push(el);
       texts.push({
         id,
         tag,
@@ -245,15 +247,70 @@ export function PROBE(opts = {}) {
     main.h = pageH - main.y;
     const mainArea = Math.max(1, main.w * Math.min(main.h, Math.max(vh, 900)));
     // panels: top-level visual containers in the main area
-    let panels = cands.filter((c) => {
+    const inMain = (r) => centerIn(r, main) && !(sidebar && inside(r, sidebar)) && !(topbar && inside(r, topbar));
+    // rows of a table/list drawn as bordered strips are not panels: 3+ boxes with the same x and width,
+    // similar height, stacked with small gaps; their common container stands in for them
+    const rowLike = new Set();
+    const groups = new Map();
+    cands.forEach((c, i) => {
+      if (!c.el || c.r.h > 140) return;
+      const k = Math.round(c.r.x / 6) + ':' + Math.round(c.r.w / 6);
+      groups.set(k, [...(groups.get(k) || []), i]);
+    });
+    const rowContainers = [];
+    for (const idx of groups.values()) {
+      const g = idx.map((i) => cands[i]).sort((a, b) => a.r.y - b.r.y);
+      let run = [g[0]];
+      const flush = () => {
+        if (run.length >= 3) {
+          for (const c of run) rowLike.add(c);
+          let anc = run[0].el.parentElement;
+          while (anc && anc !== root && !run.every((c) => anc.contains(c.el))) anc = anc.parentElement;
+          if (anc && anc !== root) rowContainers.push({ r: relRect(anc), el: anc });
+        }
+      };
+      for (let j = 1; j < g.length; j++) {
+        const a = run[run.length - 1], b = g[j];
+        if (b.r.y - (a.r.y + a.r.h) <= 20 && b.r.y >= a.r.y + a.r.h - 2 && Math.abs(b.r.h - a.r.h) <= Math.max(a.r.h, b.r.h) * 0.45) run.push(b);
+        else {
+          flush();
+          run = [b];
+        }
+      }
+      flush();
+    }
+    // titled sections without a box (flat layouts): from each section heading, climb to the largest
+    // ancestor that holds no other section heading
+    const headEls = [];
+    texts.forEach((t, i) => {
+      if (!inMain(t) || t.len > 48 || t.lines > 1 || t.size >= 44) return;
+      // section titles, not sub-headings inside a panel ("Kunjungan terakhir" 15px stays inside its panel)
+      if (!((t.size >= 17 && t.weight >= 600) || t.size >= 20)) return;
+      if (/^(rp\s?)?[\d+\-−–]/i.test(t.text)) return; // KPI values, not titles
+      if (t.text.replace(/[^\p{L}]/gu, '').length < 3) return; // avatar initials, icons
+      headEls.push(textEls[i]);
+    });
+    const sections2 = [];
+    for (const h of headEls) {
+      let el = h;
+      while (el.parentElement && el.parentElement !== root && root.contains(el.parentElement)) {
+        const par = el.parentElement;
+        const pr = relRect(par);
+        if (!inMain(pr) || headEls.some((o) => o !== h && par.contains(o))) break;
+        if (pr.w >= main.w * 0.98 && pr.h >= Math.min(main.h, vh) * 0.9) break;
+        el = par;
+      }
+      const r = relRect(el);
+      if (r.w >= 160 && r.h >= 80 && textsIn(r).length >= 4) sections2.push({ r, el, titled: true });
+    }
+    let panels = cands.filter((c) => !rowLike.has(c)).concat(rowContainers, sections2).filter((c) => {
       const r = c.r;
       if (r.w < 96 || r.h < 52) return false;
-      if (!centerIn(r, main)) return false;
-      if ((sidebar && inside(r, sidebar)) || (topbar && inside(r, topbar))) return false;
+      if (!inMain(r)) return false;
       if (r.w >= main.w * 0.9 && r.h >= Math.min(main.h, vh) * 0.75) return false; // the page/main wrapper itself
       return true;
     });
-    panels = panels.filter((p) => !panels.some((q) => q !== p && inside(p.r, q.r) && q.r.w * q.r.h > p.r.w * p.r.h));
+    panels = panels.filter((p, i) => !panels.some((q, j) => q !== p && inside(p.r, q.r) && (q.r.w * q.r.h > p.r.w * p.r.h + 4 || (j < i && Math.abs(q.r.w * q.r.h - p.r.w * p.r.h) <= 4))));
     panels.sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x);
     const timeRe = /\b([01]?\d|2[0-3])[:.][0-5]\d\b/;
     const dayRe = /^(sen|sel|rab|kam|jum|sab|min|senin|selasa|rabu|kamis|jumat|sabtu|minggu|mon|tue|wed|thu|fri|sat|sun)[.,]?$/i;
@@ -278,6 +335,10 @@ export function PROBE(opts = {}) {
       const bigNums = T.filter((t) => t.size >= 20 && /\d/.test(t.text) && t.text.length <= 16).length;
       const bigNum = bigNums > 0;
       const btns = buttons.filter((b) => centerIn(b, r)).length;
+      const rowsInside = [...rowLike].filter((c) => centerIn(c.r, r)).length;
+      const kv = bands.filter((b) => b.n === 2).length;
+      const top = T.slice().sort((a, b) => b.size - a.size)[0];
+      const topNumeric = top && /^(rp\s?)?[\d+\-−–]/i.test(top.text);
       const timeAxis = bands.some((b) => T.filter((t) => Math.abs(t.y + t.h / 2 - b.y) < 8 && timeRe.test(t.text)).length >= 5);
       const inputs = sem.filter((o) => /input|select|textarea/.test(o.tag) && centerIn(o.r, r)).length;
       const inner = boxes.filter((b) => centerIn(b, r) && b.w < r.w * 0.9);
@@ -287,16 +348,26 @@ export function PROBE(opts = {}) {
       if (/calendar|kalender|jadwal|schedule|agenda|timeline/.test(nm)) return 'schedule';
       if (/chart|grafik|diagram|tren|trend|graph/.test(nm) || bigSvg || bars >= 5) return 'chart';
       if (r.h <= 220 && bigNums >= 2 && r.w >= main.w * 0.5) return 'kpi-row';
-      if ((/kpi|stat\b|metric|metrik/.test(nm) && r.h <= 240) || (r.h <= 190 && bigNum && T.length <= 7)) return 'kpi';
+      if ((/kpi|stat\b|metric|metrik/.test(nm) && r.h <= 240) || (r.h <= 190 && bigNum && T.length <= 7) || (r.h <= 230 && bigNum && topNumeric && T.length <= 18)) return 'kpi';
       if (timeAxis) return 'schedule';
       if (/detail|terpilih|selected|profil|profile|inspector/.test(nm) || (btns >= 2 && rows >= 6 && r.w <= main.w * 0.45)) return 'detail';
       if (/table|tabel/.test(nm) || has(/^table$/) || sem.some((o) => /table|grid/.test(o.role) && centerIn(o.r, r)) || wideRows >= 4) return 'table';
+      if (rowsInside >= 3) return 'list';
+      // an entity's detail: its name is the biggest text but not the first one (that is the panel label)
+      const first = T.slice().sort((a, b) => a.y - b.y || a.x - b.x)[0];
+      if (r.w <= main.w * 0.45 && kv >= 3 && rows >= 5 && top && top.size >= 20 && !topNumeric && first !== top) return 'detail';
       if (days >= 5 || (times >= 6 && rows >= 6 && wideRows < 2 && T.filter((t) => timeRe.test(t.text) && Math.abs(t.x - T.find((u) => timeRe.test(u.text)).x) < 6).length >= 6)) return 'schedule';
       if (inputs >= 2 || /form/.test(nm)) return 'form';
       if (/list|daftar|antre|queue|feed|aktivitas|activity/.test(nm) || rows >= 4) return 'list';
       if (media >= r.w * r.h * 0.45) return 'media';
       return 'card';
     };
+    // the page header (title + date + actions) right under the nav is not a content region
+    panels = panels.filter((p) => {
+      const T = textsIn(p.r);
+      const big = Math.max(0, ...T.map((t) => t.size));
+      return !(p.r.y <= main.y + 40 && p.r.h <= 200 && T.length <= 8 && big >= 22 && !boxes.some((b) => centerIn(b, p.r) && b.h >= 52 && b.w >= 96 && !buttons.some((x) => Math.abs(x.x - b.x) < 2 && Math.abs(x.y - b.y) < 2)) && !T.some((t) => t.size >= 20 && /^(rp\s?)?\d/i.test(t.text)));
+    });
     const items = panels.slice(0, 60).map((p) => ({ kind: classify(p), name: nameOf(p.el).slice(0, 40), x: Math.round(p.r.x), y: Math.round(p.r.y), w: Math.round(p.r.w), h: Math.round(p.r.h) }));
     // rows: panels whose vertical spans overlap by half of the shorter one
     const rowsOut = [];
@@ -333,7 +404,7 @@ export function PROBE(opts = {}) {
     const density = perView >= 9 ? 'high' : perView >= 4 ? 'medium' : 'low';
     // patterns
     const chipLike = boxes.filter((b) => b.h >= 14 && b.h <= 32 && b.w <= 180 && b.radius >= b.h / 2 - 3 && textsIn(b).length === 1 && textsIn(b)[0].text.length <= 22);
-    const statusRe = /^(aktif|active|selesai|done|completed|menunggu|waiting|pending|batal|cancel+ed|lunas|paid|unpaid|belum|overdue|terlambat|draft|open|closed|baru|new|in progress|diproses|proses|terjadwal|scheduled|hadir|dirawat|rawat inap|sukses|success|gagal|failed|rendah|low|kritis|critical|habis|menipis)/i;
+    const statusRe = /^(aktif|active|selesai|done|completed|menunggu|waiting|pending|batal|cancel+ed|lunas|paid|unpaid|belum|overdue|terlambat|draft|open|closed|baru|new|in progress|diproses|proses|terjadwal|scheduled|hadir|dirawat|rawat inap|sukses|success|gagal|failed|rendah|low|kritis|critical|habis|menipis|diperiksa|periksa|check-?in|checked in|perlu bayar|darurat|urgent|confirmed|terkonfirmasi|dibatalkan|no-?show)/i;
     const all = texts.map((t) => t.text);
     const patterns = [];
     const add = (k, ok) => ok && !patterns.includes(k) && patterns.push(k);
@@ -341,7 +412,9 @@ export function PROBE(opts = {}) {
     add('list', regions.includes('list'));
     add('cards', items.filter((i) => i.kind === 'card' || i.kind === 'media').length >= 3);
     add('chips', chipLike.length >= 2);
-    add('status-chips', chipLike.filter((b) => statusRe.test(textsIn(b)[0].text)).length >= 2);
+    // status badges are often small rounded rectangles rather than pills
+    const badgeLike = boxes.filter((b) => b.h >= 14 && b.h <= 30 && b.w <= 180 && (b.bg || b.border) && textsIn(b).length >= 1 && textsIn(b).length <= 2 && textsIn(b).every((t) => t.text.length <= 22));
+    add('status-chips', chipLike.concat(badgeLike).filter((b) => textsIn(b).some((t) => statusRe.test(t.text))).length >= 2);
     add('search', sem.some((o) => o.tag === 'input' && /search|cari/i.test((o.el.getAttribute('type') || '') + (o.el.getAttribute('placeholder') || '') + (o.el.getAttribute('aria-label') || ''))) || all.some((t) => /^(cari|search)\b/i.test(t) && t.length <= 40));
     add('filters', sem.some((o) => o.tag === 'select') || all.some((t) => /^(filter|filters|saring|urutkan|sort by|semua status|all status|semua|all)\b/i.test(t) && t.length <= 24) || boxEls.some((el) => /filter/.test(nameOf(el))));
     add('tabs', sem.some((o) => o.role === 'tab' || o.role === 'tablist') || boxEls.some((el) => /\btab/.test(nameOf(el))));
