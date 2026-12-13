@@ -1,0 +1,630 @@
+{
+ "v": 2,
+ "brief": "Dashboard admin klinik hewan \"Rawat\": layar utama untuk resepsionis dan dokter hewan. Isi: jadwal janji temu hari ini per dokter, antrean pasien (nama hewan, pemilik, keluhan, status), ringkasan rekam medis pasien terpilih, pendapatan harian, dan stok obat menipis. Satu layar desktop 1440px. Copy Bahasa Indonesia, data contoh berlabel.",
+ "at": "2026-12-13T14:03:26.090Z",
+ "status": "selesai",
+ "steps": [
+  {
+   "ms": 0,
+   "text": "Riset: membaca brief (jenis produk, jenis layar, pengguna)…"
+  },
+  {
+   "ms": 5760,
+   "text": "Kategori: veterinary clinic management · layar dashboard · resepsionis dan dokter hewan klinik"
+  },
+  {
+   "ms": 5762,
+   "text": "Mencari layar aplikasi nyata (pusat bantuan, docs, changelog, demo publik, galeri layar aplikasi, tur produk) via pencarian web…"
+  },
+  {
+   "ms": 46731,
+   "text": "8 kandidat ditemukan: ezyVet (dokumentasi), Provet Cloud (pusat bantuan), VetLogix (changelog), DaySmart Vet (demo publik), IDEXX Neo (changelog), Covetrus Rapport (dokumentasi), Shepherd (situs pemasaran), Digitail (situs pemasaran). Menangkap dan mengukur…"
+  },
+  {
+   "ms": 90311,
+   "text": "Menilai 5 kandidat: UI aplikasi nyata atau pemasaran, kecocokan dengan brief, dan struktur layarnya…"
+  },
+  {
+   "ms": 105308,
+   "text": "Referensi terpilih: layout & ritme + tipografi + detail komponen dari Shepherd."
+  }
+ ],
+ "candidates": [
+  {
+   "url": "https://www.shepherd.vet/clinical-tools/intuitive-dashboard",
+   "host": "shepherd.vet",
+   "name": "Shepherd",
+   "source": "WebSearch: Shepherd veterinary dashboard",
+   "kind": "marketing",
+   "why": "Halaman fitur dasbor Shepherd dengan tangkapan layar aplikasi: alur pasien, janji temu hari ini, dan pekerjaan lab yang tertunda.",
+   "status": "ok",
+   "refId": "shepherd-vet-clinical-tools-intuitive-dashboard-d",
+   "heur": 93,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 16,
+    "menahan_diri": 18,
+    "kontras": 5,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 80,
+   "metricsLine": "font Spoof + Metropolis, display 56/body 22, 9 ukuran, grid8 100%, padding section 48, tema light, aksen 0.4%, 15 kartu",
+   "imageNote": "gambar 4 = halaman, gambar 5 = crop UI (screenshot terbesar di halaman)",
+   "llm": {
+    "i": 4,
+    "fit": 5,
+    "quality": 7,
+    "distinct": 6,
+    "generic": 5,
+    "layout": 4,
+    "typography": 6,
+    "details": 7,
+    "reason": "Ilustrasi UI Shepherd menunjukkan sidebar ikon, kartu pasien dengan avatar, tab SOAP, dan grafik tren yang ringan dan tenang dengan palet biru lembut, tetapi hanya fragmen dekoratif, bukan layar dashboard utuh.",
+    "take": "details",
+    "ui": "app",
+    "uiWhere": "image",
+    "structure": {
+     "nav": "sidebar",
+     "columns": 1,
+     "rows": [
+      {
+       "kinds": [
+        "detail"
+       ]
+      }
+     ],
+     "density": "low",
+     "patterns": [
+      "avatars",
+      "tabs",
+      "chart",
+      "cards"
+     ]
+    },
+    "notes": "Tab SOAP/Rx berikon sebagai navigasi rekam medis, kartu pasien dengan avatar dan inisial, serta sidebar ikon sempit layak ditiru untuk panel ringkasan rekam medis."
+   },
+   "ui": "app",
+   "uiWhere": "image",
+   "uiBy": "model",
+   "notes": "Tab SOAP/Rx berikon sebagai navigasi rekam medis, kartu pasien dengan avatar dan inisial, serta sidebar ikon sempit layak ditiru untuk panel ringkasan rekam medis.",
+   "structure": {
+    "screen": "app",
+    "nav": "sidebar",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "detail"
+      ],
+      "cols": 1,
+      "widths": []
+     }
+    ],
+    "regions": [
+     "detail"
+    ],
+    "density": "low",
+    "patterns": [
+     "avatars",
+     "tabs",
+     "chart",
+     "cards"
+    ],
+    "sections": []
+   },
+   "structureSource": "vision",
+   "structureText": "navigasi sidebar kiri; 1 kolom isi; urutan: panel detail; kepadatan longgar; pola: avatar, tab, grafik, kartu",
+   "thumb": "ui.jpg",
+   "adjust": 10,
+   "boost": {
+    "layout": 8,
+    "type": -12,
+    "details": -12
+   },
+   "llmTotal": 57,
+   "reason": "Ilustrasi UI Shepherd menunjukkan sidebar ikon, kartu pasien dengan avatar, tab SOAP, dan grafik tren yang ringan dan tenang dengan palet biru lembut, tetapi hanya fragmen dekoratif, bukan layar dashboard utuh. [UI aplikasi, dari screenshot · situs pemasaran · +10 untuk brief aplikasi]",
+   "roles": [
+    "layout",
+    "type",
+    "details"
+   ]
+  },
+  {
+   "url": "https://support.provet.com/hc/en-gb/articles/10335937944221",
+   "host": "support.provet.com",
+   "name": "Provet Cloud",
+   "source": "WebSearch: Provet Cloud help center cale",
+   "kind": "help",
+   "why": "Artikel bantuan Appointment Calendar yang menampilkan kalender janji temu Provet Cloud yang asli, beserta navigasi dan filter per klinisi.",
+   "status": "ok",
+   "refId": "support-provet-com-hc-en-gb-articles-1033593794422-d",
+   "heur": 84,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 12,
+    "menahan_diri": 18,
+    "kontras": 0,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 41,
+   "metricsLine": "font Armin Grotesk SemiBold + Armin Grotesk, display 32/body 16, 5 ukuran, grid8 27%, padding section ?, tema light, aksen 0%, 1 kartu",
+   "imageNote": "gambar 1 = halaman",
+   "llm": {
+    "i": 1,
+    "fit": 4,
+    "quality": 6,
+    "distinct": 3,
+    "generic": 5,
+    "layout": 3,
+    "typography": 6,
+    "details": 3,
+    "reason": "Halaman artikel bantuan dengan kolom teks tunggal dan tipografi grotesk yang rapi dan terbaca, tetapi tidak menampilkan layar kalender atau dashboard sama sekali sehingga minim acuan untuk panel jadwal.",
+    "take": "type",
+    "ui": "marketing",
+    "uiWhere": "none",
+    "notes": "Tidak ada layar aplikasi yang terlihat; hanya deskripsi teks tentang kalender dengan filter grup, mini-kalender, dan tampilan hari/minggu/bulan yang bisa jadi referensi konseptual."
+   },
+   "ui": "marketing",
+   "uiWhere": "none",
+   "uiBy": "model",
+   "notes": "Tidak ada layar aplikasi yang terlihat; hanya deskripsi teks tentang kalender dengan filter grup, mini-kalender, dan tampilan hari/minggu/bulan yang bisa jadi referensi konseptual.",
+   "structure": {
+    "screen": "page",
+    "nav": "none",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "form"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       0.45
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     }
+    ],
+    "regions": [
+     "form",
+     "card",
+     "card"
+    ],
+    "density": "low",
+    "patterns": [
+     "search",
+     "filters"
+    ],
+    "sections": [
+     "text"
+    ]
+   },
+   "structureSource": "dom",
+   "structureText": "navigasi tanpa navigasi; 1 kolom isi; urutan: form → kartu → kartu; kepadatan longgar; pola: pencarian, filter",
+   "thumb": "view.jpg",
+   "adjust": -18,
+   "boost": {
+    "layout": -12
+   },
+   "llmTotal": 46,
+   "reason": "Halaman artikel bantuan dengan kolom teks tunggal dan tipografi grotesk yang rapi dan terbaca, tetapi tidak menampilkan layar kalender atau dashboard sama sekali sehingga minim acuan untuk panel jadwal. [pemasaran · pusat bantuan · -18 untuk brief aplikasi]",
+   "roles": []
+  },
+  {
+   "url": "https://intercom.help/vetlogix/en/collections/17875920-2025-release-notes",
+   "host": "intercom.help",
+   "name": "VetLogix",
+   "source": "WebSearch: veterinary practice managemen",
+   "kind": "changelog",
+   "why": "Catatan rilis 2025 VetLogix, termasuk perbaikan penjadwalan, yang menunjukkan layar baru dan pola status serta daftar di aplikasi.",
+   "status": "ok",
+   "refId": "intercom-help-vetlogix-en-collections-17875920-202-d",
+   "heur": 95,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 15,
+    "menahan_diri": 18,
+    "kontras": 12,
+    "font_khas": 10,
+    "isi": 5
+   },
+   "total": 40,
+   "metricsLine": "font Lato, display 32/body 16, 4 ukuran, grid8 30%, padding section ?, tema dark, aksen 0%, 1 kartu",
+   "imageNote": "gambar 2 = halaman",
+   "llm": {
+    "i": 2,
+    "fit": 3,
+    "quality": 5,
+    "distinct": 3,
+    "generic": 6,
+    "layout": 3,
+    "typography": 4,
+    "details": 3,
+    "reason": "Daftar catatan rilis tema gelap yang bersih dengan satu kartu berisi baris-baris rapi, tetapi tidak ada UI aplikasi dan tema gelap kurang sesuai nada tenang klinik untuk resepsionis.",
+    "take": "details",
+    "ui": "marketing",
+    "uiWhere": "none",
+    "notes": "Tidak ada layar aplikasi; hanya daftar bergaya list dengan judul, deskripsi satu baris, dan chevron yang bisa ditiru untuk daftar antrean sederhana."
+   },
+   "ui": "marketing",
+   "uiWhere": "none",
+   "uiBy": "model",
+   "notes": "Tidak ada layar aplikasi; hanya daftar bergaya list dengan judul, deskripsi satu baris, dan chevron yang bisa ditiru untuk daftar antrean sederhana.",
+   "structure": {
+    "screen": "page",
+    "nav": "none",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.67
+      ]
+     }
+    ],
+    "regions": [
+     "card",
+     "list"
+    ],
+    "density": "low",
+    "patterns": [
+     "list",
+     "search",
+     "filters"
+    ],
+    "sections": [
+     "text"
+    ]
+   },
+   "structureSource": "dom",
+   "structureText": "navigasi tanpa navigasi; 1 kolom isi; urutan: kartu → daftar; kepadatan longgar; pola: daftar, pencarian, filter",
+   "thumb": "view.jpg",
+   "adjust": -18,
+   "boost": {
+    "layout": -12
+   },
+   "llmTotal": 38,
+   "reason": "Daftar catatan rilis tema gelap yang bersih dengan satu kartu berisi baris-baris rapi, tetapi tidak ada UI aplikasi dan tema gelap kurang sesuai nada tenang klinik untuk resepsionis. [pemasaran · changelog · -18 untuk brief aplikasi]",
+   "roles": []
+  },
+  {
+   "url": "https://www.digitail.com/features",
+   "host": "digitail.com",
+   "name": "Digitail",
+   "source": "WebSearch: Digitail features dashboard",
+   "kind": "marketing",
+   "why": "Halaman fitur Digitail yang menyematkan tangkapan layar aplikasi untuk dasbor aktivitas, jadwal, dan laporan; relevan untuk pola ringkasan klinik.",
+   "status": "ok",
+   "refId": "digitail-com-features-d",
+   "heur": 78,
+   "parts": {
+    "skala": 8,
+    "hierarki": 20,
+    "ritme": 8,
+    "menahan_diri": 14,
+    "kontras": 9,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 37,
+   "metricsLine": "font DM Sans, display 72/body 22, 10 ukuran, grid8 15%, padding section 72, tema light, aksen 0.7%, 4 kartu",
+   "imageNote": "gambar 6 = halaman, gambar 7 = crop UI (screenshot terbesar di halaman)",
+   "llm": {
+    "i": 5,
+    "fit": 3,
+    "quality": 6,
+    "distinct": 4,
+    "generic": 6,
+    "layout": 3,
+    "typography": 6,
+    "details": 5,
+    "reason": "Diagram perbandingan platform all-in-one dengan node dan konektor rapi serta chip 'Included' hijau, tetapi ini infografis pemasaran, bukan layar aplikasi.",
+    "take": "details",
+    "ui": "marketing",
+    "uiWhere": "none",
+    "notes": "Tidak ada layar aplikasi; hanya chip status kecil berwarna lime dan kartu node berikon yang bisa jadi inspirasi gaya status-chip."
+   },
+   "ui": "marketing",
+   "uiWhere": "none",
+   "uiBy": "model",
+   "notes": "Tidak ada layar aplikasi; hanya chip status kecil berwarna lime dan kartu node berikon yang bisa jadi inspirasi gaya status-chip.",
+   "structure": {
+    "screen": "page",
+    "nav": "topbar",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       0.34
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       0.39
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.83
+      ]
+     }
+    ],
+    "regions": [
+     "list",
+     "card",
+     "card",
+     "list"
+    ],
+    "density": "low",
+    "patterns": [
+     "list",
+     "filters",
+     "tabs"
+    ],
+    "sections": [
+     "hero",
+     "text",
+     "text",
+     "cta",
+     "cta",
+     "footer"
+    ]
+   },
+   "structureSource": "dom",
+   "structureText": "navigasi bilah atas; 1 kolom isi; urutan: daftar → kartu → kartu → daftar; section: hero → teks → teks → ajakan → ajakan → footer; kepadatan longgar; pola: daftar, filter, tab",
+   "thumb": "view.jpg",
+   "adjust": -18,
+   "boost": {
+    "layout": -12
+   },
+   "llmTotal": 42,
+   "reason": "Diagram perbandingan platform all-in-one dengan node dan konektor rapi serta chip 'Included' hijau, tetapi ini infografis pemasaran, bukan layar aplikasi. [pemasaran · situs pemasaran · -18 untuk brief aplikasi]",
+   "roles": []
+  },
+  {
+   "url": "https://www.idexx.com/en/blogs/neo-whats-new/category/feature-updates/",
+   "host": "idexx.com",
+   "name": "IDEXX Neo",
+   "source": "WebSearch: veterinary practice managemen",
+   "kind": "changelog",
+   "why": "Blog What's New untuk Neo yang berisi pembaruan fitur dengan tangkapan layar UI asli, seperti jadwal, rekam medis, dan hasil lab.",
+   "status": "ok",
+   "refId": "idexx-com-en-blogs-neo-whats-new-category-feature--d",
+   "heur": 85,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 7,
+    "menahan_diri": 15,
+    "kontras": 9,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 35,
+   "metricsLine": "font Sora + Roboto, display 42/body 17, 9 ukuran, grid8 7%, padding section 108, tema light, aksen 0.2%, 2 kartu",
+   "imageNote": "gambar 3 = halaman",
+   "llm": {
+    "i": 3,
+    "fit": 3,
+    "quality": 4,
+    "distinct": 3,
+    "generic": 6,
+    "layout": 3,
+    "typography": 5,
+    "details": 3,
+    "reason": "Blog changelog dengan daftar artikel bergambar stok dan sidebar kategori; pagination dan hitungan kategori rapi tetapi tidak ada layar aplikasi Neo yang bisa dijadikan acuan dashboard.",
+    "take": "details",
+    "ui": "marketing",
+    "uiWhere": "none",
+    "notes": "Tidak ada UI aplikasi; hanya pola pagination bernomor dan daftar kategori dengan jumlah yang bisa diadaptasi untuk filter status antrean."
+   },
+   "ui": "marketing",
+   "uiWhere": "none",
+   "uiBy": "model",
+   "notes": "Tidak ada UI aplikasi; hanya pola pagination bernomor dan daftar kategori dengan jumlah yang bisa diadaptasi untuk filter status antrean.",
+   "structure": {
+    "screen": "page",
+    "nav": "topbar",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.2
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       0.64
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     }
+    ],
+    "regions": [
+     "list",
+     "card",
+     "list",
+     "card",
+     "list"
+    ],
+    "density": "low",
+    "patterns": [
+     "list",
+     "search",
+     "pagination"
+    ],
+    "sections": [
+     "text",
+     "text",
+     "text"
+    ]
+   },
+   "structureSource": "dom",
+   "structureText": "navigasi bilah atas; 1 kolom isi; urutan: daftar → kartu → daftar → kartu → daftar; section: teks → teks → teks; kepadatan longgar; pola: daftar, pencarian, paginasi",
+   "thumb": "view.jpg",
+   "adjust": -18,
+   "boost": {
+    "layout": -12
+   },
+   "llmTotal": 35,
+   "reason": "Blog changelog dengan daftar artikel bergambar stok dan sidebar kategori; pagination dan hitungan kategori rapi tetapi tidak ada layar aplikasi Neo yang bisa dijadikan acuan dashboard. [pemasaran · changelog · -18 untuk brief aplikasi]",
+   "roles": []
+  },
+  {
+   "url": "https://docs.ezyvet.com/browse-documentation/ezyvet/appointments/getting-started/the-ezyvet-calendar/the-calendar-screen",
+   "host": "docs.ezyvet.com",
+   "name": "ezyVet",
+   "source": "WebSearch: ezyVet help center appointmen",
+   "kind": "docs",
+   "why": "Dokumentasi resmi layar kalender ezyVet dengan tangkapan layar aplikasi asli: kolom dokter, slot janji temu, dan kontrol kalender untuk resepsionis.",
+   "status": "dilewati",
+   "note": "konten terlalu sedikit (diblokir atau dirender lewat JS yang tidak jalan)",
+   "roles": []
+  },
+  {
+   "url": "https://vet.daysmart.com/demo/features-lf/",
+   "host": "vet.daysmart.com",
+   "name": "DaySmart Vet",
+   "source": "WebSearch: veterinary scheduling softwar",
+   "kind": "demo",
+   "why": "Halaman demo produk DaySmart Vet yang menampilkan layar aplikasi asli untuk jadwal, rekam medis, dan alur kerja klinik.",
+   "status": "dilewati",
+   "note": "konten terlalu sedikit (diblokir atau dirender lewat JS yang tidak jalan)",
+   "roles": []
+  },
+  {
+   "url": "https://covetrus.com/wp-content/uploads/Rapport-UX-Refresh-User-Guide-2024.pdf",
+   "host": "covetrus.com",
+   "name": "Covetrus Rapport",
+   "source": "WebSearch: Covetrus help dashboard scree",
+   "kind": "docs",
+   "why": "Panduan pengguna penyegaran UX berisi tangkapan layar antarmuka asli: tata letak panel, navigasi, dan kerapatan data produk klinik.",
+   "status": "gagal",
+   "note": "page.goto: net::ERR_ABORTED at https://covetrus.com/wp-content/uploads/Rapport-UX-Refresh-User-Guide-2024.pdf\nCall log:\n  - navigating to \"https://covetrus.com/",
+   "roles": []
+  }
+ ],
+ "chosen": {
+  "ids": [
+   "shepherd-vet-clinical-tools-intuitive-dashboard-d"
+  ],
+  "roles": {
+   "layout": "shepherd-vet-clinical-tools-intuitive-dashboard-d",
+   "type": "shepherd-vet-clinical-tools-intuitive-dashboard-d",
+   "details": "shepherd-vet-clinical-tools-intuitive-dashboard-d"
+  },
+  "text": "layout & ritme + tipografi + detail komponen dari Shepherd",
+  "reasons": {
+   "shepherd-vet-clinical-tools-intuitive-dashboard-d": "Ilustrasi UI Shepherd menunjukkan sidebar ikon, kartu pasien dengan avatar, tab SOAP, dan grafik tren yang ringan dan tenang dengan palet biru lembut, tetapi hanya fragmen dekoratif, bukan layar dashboard utuh. [UI aplikasi, dari screenshot · situs pemasaran · +10 untuk brief aplikasi]"
+  }
+ },
+ "forced": {},
+ "cost": {
+  "usd": 0.20912507000000002,
+  "searches": 7,
+  "calls": 3
+ },
+ "cached": false,
+ "cls": {
+  "productType": "veterinary clinic management",
+  "screenType": "dashboard",
+  "audience": "resepsionis dan dokter hewan klinik",
+  "tone": "bersih, profesional, tenang, terstruktur",
+  "searchTerms": [
+   "veterinary clinic dashboard",
+   "vet practice management UI",
+   "animal hospital admin dashboard",
+   "clinic appointment scheduling dashboard",
+   "medical records dashboard UI"
+  ]
+ },
+ "category": "dashboard-veterinary-clinic-management",
+ "ms": 105309
+}

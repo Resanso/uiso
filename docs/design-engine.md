@@ -67,7 +67,7 @@ Data disimpan di `projects/.design/` (`state.json` atomik, `refs/<id>/{full.png,
 - **Spesifikasi:** Inter; skala 54/32/24/18/14/13/12; grid 4px; padding section 88; konten 1280; tombol 32px.
 - **Brief:** landing page "Rekap" (aplikasi absensi dan lembur untuk tim operasional). Claude Opus 5.5 lewat Claude Code (langganan): 32 giliran, sekitar 7,5 menit, estimasi API ≈ $1,92.
 - **Loop kritik:** dari panggilan `Critique` Claude sendiri skornya naik 63 → 66 → 78 → 83 → 95 (kartu bersarang, kontras "0j 00m", tepi meleset 1–3px, klise "tanpa batas", dan em-dash diperbaiki). Kritik server putaran 1 memberi 95/100 LULUS, sehingga revisi tambahan dari server tidak diperlukan.
-- **Hasil:** `docs/screenshots/m3/hasil-rekap-landing.png`. Panel ada di `m3-de-*.png`, rekaman di `rekaman-demo.webm`, dan dokumennya di `projects/design-engine-demo-rekap-2026-12-13.json`.
+- **Hasil:** `docs/screenshots/m3/hasil-rekap-landing.png`. Panel ada di `m3-de-*.png`; rekaman videonya hanya disimpan lokal (tidak ikut repo), dan dokumennya di `projects/design-engine-demo-rekap-2026-12-13.json`.
 - **Sisa kelemahan yang jujur:** satu warning ritme spasi (13 nilai spasi). Tabel hero memakai data contoh berlabel. Tanpa foto (Mini Pen tidak punya generator gambar).
 
 ## Coba design: dashboard admin padmob (13 Des 2026)
@@ -126,3 +126,41 @@ Sebelum generate, engine mencari sendiri UI nyata yang sudah rilis untuk brief (
 | Generate | 19 giliran, 372 dtk, ≈ $1,69 | 29 giliran, 400 dtk, ≈ $1,85 |
 | Skor | Claude 63 → 90 → 100, server 100; 3 cek kesetiaan lulus | Claude 39 → 90 → 90, server 90 (2 warning: tinggi tombol, detail tombol vs IDEXX) |
 Gambar: `docs/screenshots/riset-otomatis/`.
+
+## Riset layar aplikasi + kesetiaan susunan (13 Des 2026)
+
+Masalah sebelumnya: untuk brief dashboard Rawat, riset hanya menemukan situs pemasaran vendor, dan kritik kesetiaan hanya membandingkan angka (padding, skala, radius), bukan susunan.
+
+**Sumber layar aplikasi** (`discover.js`: `discoverAppPrompt`, `uiClass`, `appAdjust`; `research.js`)
+- Brief `dashboard`/`app` mencari halaman yang memperlihatkan layar aplikasi nyata: pusat bantuan/knowledge base, docs, changelog/release notes, demo publik tanpa login, galeri layar aplikasi publik (saasinterface, saasframe, nicelydone; hanya halaman publik), tur produk, dan screenshot produk di halaman pemasaran. Setiap kandidat punya `kind`. Halaman login, PDF, dan unduhan dilewati, dan robots.txt dihormati.
+- Model memeriksa tiap halaman non-pemasaran dengan WebFetch dan mengembalikan URL screenshot utamanya. Bila setelah penilaian UI aplikasi nyata kurang dari 2, **riset tahap 2** berjalan otomatis tanpa domain yang sudah dicoba.
+- Tangkapan memotong screenshot produk terbesar (`ui.jpg`) menurut ukuran file aslinya. Bila file lebih tajam daripada tampilannya di kolom artikel, gambar ditangkap dari file sumber (Digitail: 640×282 di artikel → 2400×1057). Halaman yang dirender JS diberi waktu sampai networkidle.
+- Penilaian visual mengklasifikasi tiap kandidat sebagai **UI aplikasi** (halaman langsung atau screenshot), **pemasaran**, atau **tanpa layar aplikasi** (artikel bantuan tanpa gambar). Untuk brief aplikasi: UI aplikasi +10/+14, selain itu −18. Peran layout diambil dari UI aplikasi. Peran tipografi/detail lebih memilih layar yang benar-benar terukur.
+
+**Struktur** (`probe.js` → `structure`, `structure.js`)
+- Dari DOM (halaman langsung dan render Mini Pen):
+  - posisi navigasi (sidebar / bilah atas / keduanya);
+  - panel per baris dan jumlah kolom isi;
+  - jenis panel (baris KPI, KPI, tabel, daftar, jadwal/kalender, grafik, panel detail, form, kartu, visual) dan urutannya;
+  - kepadatan (teks per 100k px²);
+  - pola: chip/chip status, pencarian, filter, tab, paginasi, keadaan kosong/memuat, avatar.
+- Tata letak datar juga terbaca: section ditemukan dari judulnya, dan strip bergaris dianggap baris tabel, bukan panel.
+- Dari screenshot (referensi bantuan/changelog/galeri): model membaca skema yang sama dari crop UI (`structureSource: 'vision'`).
+- `structureCompare(ref, hasil)` → skor 0..1 dengan bobot navigasi 22%, kolom isi 14%, jenis panel 24% (yang dimiliki referensi lebih berat daripada panel tambahan dari brief), urutan 18% (LCS terhadap urutan referensi), kepadatan 10%, pola 12%. Hasilnya juga memuat daftar ketidakcocokan dan cara memperbaikinya.
+- Pemeriksaan kritik `fidelity-structure` (grup Kesetiaan referensi): warn di bawah 70%, error di bawah 50%. Pemeriksaan ini masuk ke loop kritik-revisi seperti pemeriksaan lain. Spesifikasi dan briefing menyebut struktur acuan secara eksplisit, dan briefing mengirim screenshot UI-nya, bukan halaman pembungkusnya.
+- Referensi yang hanya dikenal dari screenshot dinilai lewat struktur, bukan lewat angka halaman bantuan di sekitarnya. Pemeriksaan lebar konten terpusat hanya berlaku untuk landing.
+
+**Panel riset**: badge "UI aplikasi · screenshot / halaman langsung", "pemasaran", atau "tanpa layar aplikasi"; jenis sumber; bonus/penalti; thumbnail crop UI; dan "Struktur acuan" milik referensi layout.
+
+### Bukti: brief dashboard Rawat (server pemilik, Claude Code)
+
+| | Run 1 (pipeline awal) | Run 2 (dengan verifikasi screenshot) |
+|---|---|---|
+| Riset | 105 dtk, 3 panggilan model, 7 pencarian, ≈ $0,21 | 131 dtk, 3 panggilan model, 7 pencarian, ≈ $0,27 |
+| Kandidat | 8: docs ezyVet (rusak, dilewati), bantuan Provet (artikel teks tanpa gambar), changelog VetLogix/IDEXX (tanpa layar), demo DaySmart (dilewati), panduan PDF Covetrus (gagal), Shepherd, Digitail. Hanya 1 UI aplikasi. | 5: **Digitail "My Dashboard"** (bantuan, UI aplikasi 83), **Provet Cloud** (bantuan, UI aplikasi 78), **Shepherd** (changelog, UI aplikasi 63), IDEXX Neo dan Provet fitur (pemasaran 40/39) |
+| Dipilih | semua peran dari Shepherd (potongan UI di halaman pemasaran) | layout + detail dari Digitail, tipografi dari Provet Cloud |
+| Struktur acuan | sidebar kiri; 1 kolom; panel detail; longgar | bilah atas; 2 kolom; jadwal \| daftar → daftar; padat; tabel, chip status, filter, tab |
+| Generate | 1468 dtk, ≈ $4,36 (2 segmen) | 389 dtk, ≈ $1,62; kritik AI 51 → 80 → 85, server 85 ✓ |
+| Kesetiaan susunan | 85% terhadap referensi yang lemah (hasilnya ikut lemah: detail di atas, 1 kolom) | **97%** (navigasi, kolom, urutan, kepadatan, pola 100%), skor kritik ulang **95 ✓** |
+
+Saat run 2 berjalan, ekstraktor belum mengenali panel datar, sehingga skor struktur di loop tercatat 70%. Setelah perbaikan (section berjudul, strip baris, badge status persegi), kritik ulang pada layar yang sama memberi 97%. Bukti ada di `docs/screenshots/riset-layar-aplikasi/`: `banding-v2-digitail-vs-hasil.png`, `banding-v1-shepherd-vs-hasil.png`, `panel-riset-v2.png`, `crop-digitail-*.jpg`, `riset-v1.json`, `riset-v2.json`, dan `kritik-v2.json`.

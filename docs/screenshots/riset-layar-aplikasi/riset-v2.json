@@ -1,0 +1,763 @@
+{
+ "v": 2,
+ "brief": "Dashboard admin klinik hewan \"Rawat\": layar utama untuk resepsionis dan dokter hewan. Isi: jadwal janji temu hari ini per dokter, antrean pasien (nama hewan, pemilik, keluhan, status), ringkasan rekam medis pasien terpilih, pendapatan harian, dan stok obat menipis. Satu layar desktop 1440px. Copy Bahasa Indonesia, data contoh berlabel.",
+ "at": "2026-12-13T14:28:38.920Z",
+ "status": "selesai",
+ "steps": [
+  {
+   "ms": 0,
+   "text": "Riset: membaca brief (jenis produk, jenis layar, pengguna)\u2026"
+  },
+  {
+   "ms": 2988,
+   "text": "Kategori: veterinary clinic dashboard \u00b7 layar dashboard \u00b7 resepsionis dan dokter hewan klinik"
+  },
+  {
+   "ms": 2989,
+   "text": "Mencari layar aplikasi nyata (pusat bantuan, docs, changelog, demo publik, galeri layar aplikasi, tur produk) via pencarian web\u2026"
+  },
+  {
+   "ms": 81388,
+   "text": "5 kandidat ditemukan: Digitail (pusat bantuan), Provet Cloud (pusat bantuan), Shepherd (changelog), IDEXX Neo (situs pemasaran), Provet (halaman fitur) (situs pemasaran). Menangkap dan mengukur\u2026"
+  },
+  {
+   "ms": 116361,
+   "text": "Menilai 5 kandidat: UI aplikasi nyata atau pemasaran, kecocokan dengan brief, dan struktur layarnya\u2026"
+  },
+  {
+   "ms": 130636,
+   "text": "Referensi terpilih: layout & ritme + detail komponen dari Digitail; tipografi dari Provet Cloud."
+  }
+ ],
+ "candidates": [
+  {
+   "url": "https://help.digitail.io/en/articles/11501972-plan-your-day-with-my-dashboard",
+   "host": "help.digitail.io",
+   "name": "Digitail",
+   "source": "Pencarian web: Digitail help center, art",
+   "kind": "help",
+   "why": "Menampilkan bagian Schedule di My Dashboard nyata (filter staf, chip status janji, tombol tambah janji), relevan untuk beranda resepsionis dan dokter hewan.",
+   "image": "https://downloads.intercomcdn.com/i/o/tkml81dc/2862234596/e1d7fe1959b5bbed2410eff774bb/1_my-dashboard-schedule-section.png",
+   "status": "ok",
+   "refId": "help-digitail-io-en-articles-11501972-plan-your-da-d",
+   "heur": 94,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 11,
+    "menahan_diri": 18,
+    "kontras": 11,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 83,
+   "metricsLine": "font Poppins, display 32/body 16, 6 ukuran, grid8 24%, padding section ?, tema light, aksen 0%, 3 kartu",
+   "imageNote": "gambar 1 = halaman, gambar 2 = crop UI (screenshot terbesar di halaman)",
+   "llm": {
+    "i": 1,
+    "fit": 8,
+    "quality": 6,
+    "distinct": 5,
+    "generic": 5,
+    "layout": 8,
+    "typography": 5,
+    "details": 7,
+    "reason": "Screenshot dashboard Digitail memuat jadwal janji temu dengan tabel (jam, jenis kunjungan, chip status, pasien & klien, aksi Check In/Open) plus kolom Tasks dan Latest SOAPs yang sangat dekat dengan kebutuhan resepsionis-dokter, tetapi resolusinya kecil, padat, dan banner alert merah terasa berat.",
+    "take": "layout",
+    "ui": "app",
+    "uiWhere": "image",
+    "structure": {
+     "nav": "topbar",
+     "columns": 2,
+     "rows": [
+      {
+       "kinds": [
+        "schedule",
+        "list"
+       ]
+      },
+      {
+       "kinds": [
+        "list"
+       ]
+      }
+     ],
+     "density": "high",
+     "patterns": [
+      "table",
+      "status-chips",
+      "filters",
+      "tabs",
+      "avatars"
+     ]
+    },
+    "notes": "Jadwal sebagai tabel dengan chip status hijau dan aksi inline (Check In/Open), ditambah kolom tugas di kanan dan filter per staf, layak ditiru untuk antrean resepsionis."
+   },
+   "ui": "app",
+   "uiWhere": "image",
+   "uiBy": "model",
+   "notes": "Jadwal sebagai tabel dengan chip status hijau dan aksi inline (Check In/Open), ditambah kolom tugas di kanan dan filter per staf, layak ditiru untuk antrean resepsionis.",
+   "structure": {
+    "screen": "app",
+    "nav": "topbar",
+    "columns": 2,
+    "rows": [
+     {
+      "kinds": [
+       "schedule",
+       "list"
+      ],
+      "cols": 2,
+      "widths": []
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": []
+     }
+    ],
+    "regions": [
+     "schedule",
+     "list",
+     "list"
+    ],
+    "density": "high",
+    "patterns": [
+     "table",
+     "status-chips",
+     "filters",
+     "tabs",
+     "avatars"
+    ],
+    "sections": []
+   },
+   "structureSource": "vision",
+   "structureText": "navigasi bilah atas; 2 kolom isi; urutan: jadwal/kalender | daftar \u2192 daftar; kepadatan padat; pola: tabel, chip status, filter, tab, avatar",
+   "thumb": "ui.jpg",
+   "adjust": 10,
+   "boost": {
+    "layout": 8,
+    "type": -12,
+    "details": -12
+   },
+   "llmTotal": 62,
+   "reason": "Screenshot dashboard Digitail memuat jadwal janji temu dengan tabel (jam, jenis kunjungan, chip status, pasien & klien, aksi Check In/Open) plus kolom Tasks dan Latest SOAPs yang sangat dekat dengan kebutuhan resepsionis-dokter, tetapi resolusinya kecil, padat, dan banner alert merah terasa berat. [UI aplikasi, dari screenshot \u00b7 pusat bantuan \u00b7 +10 untuk brief aplikasi]",
+   "roles": [
+    "layout",
+    "details"
+   ]
+  },
+  {
+   "url": "https://ticketportal.provetcloud.com/hc/en-gb/articles/360010208878",
+   "host": "ticketportal.provetcloud.com",
+   "name": "Provet Cloud",
+   "source": "Pencarian web: pusat bantuan Provet (art",
+   "kind": "help",
+   "why": "Lima screenshot UI asli: panel samping kiri dan kanan, indikator lokasi klinik, dan struktur navigasi dasbor. Cocok untuk mempelajari tata letak panel.",
+   "image": "https://downloads.intercomcdn.eu/i/o/bookon82/175982612/9b56458783eea6c1472a079ec81f/image.png",
+   "status": "ok",
+   "refId": "ticketportal-provetcloud-com-hc-en-gb-articles-360-d",
+   "heur": 85,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 10,
+    "menahan_diri": 15,
+    "kontras": 6,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 78,
+   "metricsLine": "font Armin Grotesk SemiBold + Armin Grotesk, display 32/body 16, 5 ukuran, grid8 50%, padding section ?, tema light, aksen 0%, 7 kartu",
+   "imageNote": "gambar 3 = halaman",
+   "llm": {
+    "i": 2,
+    "fit": 7,
+    "quality": 7,
+    "distinct": 5,
+    "generic": 6,
+    "layout": 8,
+    "typography": 7,
+    "details": 6,
+    "reason": "Sidebar kiri Provet tertata rapi dengan grup Workspace, ikon konsisten, item aktif ter-highlight, dan versi collapsed ikon-saja, tetapi yang terlihat hanya navigasi, bukan isi dashboard dengan jadwal dan antrean.",
+    "take": "layout",
+    "ui": "app",
+    "uiWhere": "image",
+    "structure": {
+     "nav": "sidebar",
+     "columns": 1,
+     "rows": [
+      {
+       "kinds": [
+        "list"
+       ]
+      }
+     ],
+     "density": "medium",
+     "patterns": [
+      "list",
+      "search",
+      "avatars"
+     ]
+    },
+    "notes": "Sidebar dengan grup bagian (Workspace), pencarian di atas, item aktif berlatar abu, dan mode collapsed ikon-saja mudah diadaptasi untuk navigasi Rawat."
+   },
+   "ui": "app",
+   "uiWhere": "image",
+   "uiBy": "model",
+   "notes": "Sidebar dengan grup bagian (Workspace), pencarian di atas, item aktif berlatar abu, dan mode collapsed ikon-saja mudah diadaptasi untuk navigasi Rawat.",
+   "structure": {
+    "screen": "app",
+    "nav": "sidebar",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": []
+     }
+    ],
+    "regions": [
+     "list"
+    ],
+    "density": "medium",
+    "patterns": [
+     "list",
+     "search",
+     "avatars"
+    ],
+    "sections": []
+   },
+   "structureSource": "vision",
+   "structureText": "navigasi sidebar kiri; 1 kolom isi; urutan: daftar; kepadatan sedang; pola: daftar, pencarian, avatar",
+   "thumb": "view.jpg",
+   "adjust": 10,
+   "boost": {
+    "layout": 8,
+    "type": -12,
+    "details": -12
+   },
+   "llmTotal": 59,
+   "reason": "Sidebar kiri Provet tertata rapi dengan grup Workspace, ikon konsisten, item aktif ter-highlight, dan versi collapsed ikon-saja, tetapi yang terlihat hanya navigasi, bukan isi dashboard dengan jadwal dan antrean. [UI aplikasi, dari screenshot \u00b7 pusat bantuan \u00b7 +10 untuk brief aplikasi]",
+   "roles": [
+    "type"
+   ]
+  },
+  {
+   "url": "https://help.shepherd.vet/en/articles/10768205-release-notes-april-9-2025",
+   "host": "help.shepherd.vet",
+   "name": "Shepherd",
+   "source": "Pencarian web: catatan rilis help center",
+   "kind": "changelog",
+   "why": "Catatan rilis dengan 13 screenshot app asli (Whiteboard, Tasks, Boarding Wards, laporan End of Day). Gambar tanpa alt text, hanya dikenali dari judul bagian, jadi perlu dicek manual.",
+   "image": "https://downloads.intercomcdn.com/i/o/cvdlwe94/1443331884/cfca07ec09a14c3f92ba476f007a/image.png",
+   "status": "ok",
+   "refId": "help-shepherd-vet-en-articles-10768205-release-not-d",
+   "heur": 86,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 10,
+    "menahan_diri": 18,
+    "kontras": 11,
+    "font_khas": 3,
+    "isi": 9
+   },
+   "total": 63,
+   "metricsLine": "font system-ui, display 32/body 16, 6 ukuran, grid8 12%, padding section ?, tema light, aksen 0%, 10 kartu",
+   "imageNote": "gambar 4 = halaman, gambar 5 = crop UI (screenshot terbesar di halaman)",
+   "llm": {
+    "i": 3,
+    "fit": 3,
+    "quality": 4,
+    "distinct": 3,
+    "generic": 6,
+    "layout": 3,
+    "typography": 4,
+    "details": 3,
+    "reason": "Halaman release notes dengan screenshot kalender boarding dan form tugas otomatis yang kecil dan terpotong; tidak ada tampilan dashboard yang relevan, dan form dropdown pada crop UI terlalu generik.",
+    "take": "details",
+    "ui": "app",
+    "uiWhere": "image",
+    "structure": {
+     "nav": "none",
+     "columns": 1,
+     "rows": [
+      {
+       "kinds": [
+        "form"
+       ]
+      }
+     ],
+     "density": "medium",
+     "patterns": [
+      "filters"
+     ]
+    },
+    "notes": "Form dengan label bertanda wajib, toggle di header kartu, dan dropdown bersusun rapi cukup berguna untuk pola formulir, tetapi tidak relevan untuk dashboard."
+   },
+   "ui": "app",
+   "uiWhere": "image",
+   "uiBy": "model",
+   "notes": "Form dengan label bertanda wajib, toggle di header kartu, dan dropdown bersusun rapi cukup berguna untuk pola formulir, tetapi tidak relevan untuk dashboard.",
+   "structure": {
+    "screen": "app",
+    "nav": "none",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "form"
+      ],
+      "cols": 1,
+      "widths": []
+     }
+    ],
+    "regions": [
+     "form"
+    ],
+    "density": "medium",
+    "patterns": [
+     "filters"
+    ],
+    "sections": []
+   },
+   "structureSource": "vision",
+   "structureText": "navigasi tanpa navigasi; 1 kolom isi; urutan: form; kepadatan sedang; pola: filter",
+   "thumb": "ui.jpg",
+   "adjust": 10,
+   "boost": {
+    "layout": 8,
+    "type": -12,
+    "details": -12
+   },
+   "llmTotal": 35,
+   "reason": "Halaman release notes dengan screenshot kalender boarding dan form tugas otomatis yang kecil dan terpotong; tidak ada tampilan dashboard yang relevan, dan form dropdown pada crop UI terlalu generik. [UI aplikasi, dari screenshot \u00b7 changelog \u00b7 +10 untuk brief aplikasi]",
+   "roles": []
+  },
+  {
+   "url": "https://software.idexx.com/products/neo/features",
+   "host": "software.idexx.com",
+   "name": "IDEXX Neo",
+   "source": "Pencarian web: halaman fitur IDEXX Neo",
+   "kind": "marketing",
+   "why": "Halaman pemasaran dengan screenshot besar antarmuka Neo (alt: NEO User Interface, Simplified Scheduling) dan deskripsi snapshot bisnis di dasbor.",
+   "image": "https://software.idexx.com/sites/default/files/styles/customer_story_2x/public/2022-05/Simplified-Scheduling.png?itok=iunlnWPf",
+   "status": "ok",
+   "refId": "software-idexx-com-products-neo-features-d",
+   "heur": 85,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 13,
+    "menahan_diri": 15,
+    "kontras": 3,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 40,
+   "metricsLine": "font Sora + Roboto, display 50/body 16, 5 ukuran, grid8 48%, padding section 96, tema light, aksen 1.6%, 3 kartu",
+   "imageNote": "gambar 6 = halaman, gambar 7 = crop UI (screenshot terbesar di halaman)",
+   "llm": {
+    "i": 4,
+    "fit": 4,
+    "quality": 6,
+    "distinct": 4,
+    "generic": 7,
+    "layout": 4,
+    "typography": 6,
+    "details": 4,
+    "reason": "Halaman pemasaran IDEXX Neo berlatar biru dengan mockup jadwal dan kartu pesan yang ilustratif; mockup kalender dengan blok warna lembut dan avatar hewan terasa ramah, namun bukan UI nyata dan pola hero-CTA-fitur sangat generik.",
+    "take": "details",
+    "ui": "marketing",
+    "uiWhere": "image",
+    "notes": "Blok janji temu berwarna lembut per ruang pemeriksaan dan foto avatar hewan pada panel janji baru bisa ditiru untuk nuansa ramah."
+   },
+   "ui": "marketing",
+   "uiWhere": "none",
+   "uiBy": "model",
+   "notes": "Blok janji temu berwarna lembut per ruang pemeriksaan dan foto avatar hewan pada panel janji baru bisa ditiru untuk nuansa ramah.",
+   "structure": {
+    "screen": "page",
+    "nav": "topbar",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "table",
+       "table"
+      ],
+      "cols": 1,
+      "widths": [
+       0.67
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "card"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "table"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     }
+    ],
+    "regions": [
+     "card",
+     "table",
+     "table",
+     "list",
+     "list",
+     "list",
+     "card",
+     "table"
+    ],
+    "density": "low",
+    "patterns": [
+     "table",
+     "list"
+    ],
+    "sections": [
+     "hero",
+     "text"
+    ]
+   },
+   "structureSource": "dom",
+   "structureText": "navigasi bilah atas; 1 kolom isi; urutan: kartu \u2192 2\u00d7 tabel \u2192 daftar \u2192 daftar \u2192 daftar \u2192 kartu \u2192 tabel; section: hero \u2192 teks; kepadatan longgar; pola: tabel, daftar",
+   "thumb": "view.jpg",
+   "adjust": -18,
+   "boost": {
+    "layout": -12
+   },
+   "llmTotal": 43,
+   "reason": "Halaman pemasaran IDEXX Neo berlatar biru dengan mockup jadwal dan kartu pesan yang ilustratif; mockup kalender dengan blok warna lembut dan avatar hewan terasa ramah, namun bukan UI nyata dan pola hero-CTA-fitur sangat generik. [pemasaran \u00b7 situs pemasaran \u00b7 -18 untuk brief aplikasi]",
+   "roles": []
+  },
+  {
+   "url": "https://www.provet.com/product/features",
+   "host": "provet.com",
+   "name": "Provet (halaman fitur)",
+   "source": "Pencarian web: halaman fitur provet.com",
+   "kind": "marketing",
+   "why": "Halaman pemasaran dengan screenshot besar kalender janji multi-staf dan layar alur kunjungan (check-in, konsultasi, checkout).",
+   "image": "https://cdn.prod.website-files.com/6a1e9073721eac147f4e77bc/6a1e9073721eac147f4e7bfb_Online%20booking%20and%20smart%20scheduling%202.avif",
+   "status": "ok",
+   "refId": "provet-com-product-features-d",
+   "heur": 79,
+   "parts": {
+    "skala": 15,
+    "hierarki": 20,
+    "ritme": 14,
+    "menahan_diri": 11,
+    "kontras": 0,
+    "font_khas": 10,
+    "isi": 9
+   },
+   "total": 39,
+   "metricsLine": "font Armin Grotesk, display 56/body 16, 8 ukuran, grid8 91%, padding section 112, tema light, aksen 0.1%, 53 kartu",
+   "imageNote": "gambar 8 = halaman, gambar 9 = crop UI (screenshot terbesar di halaman)",
+   "llm": {
+    "i": 5,
+    "fit": 4,
+    "quality": 7,
+    "distinct": 4,
+    "generic": 7,
+    "layout": 4,
+    "typography": 7,
+    "details": 5,
+    "reason": "Halaman pemasaran Provet bersih dengan tipografi grotesk yang tenang dan whitespace lega, tetapi isinya hero, logo klien, dan kartu fitur generik; screenshot aplikasinya kecil dan crop UI hanya foto dokter hewan sehingga tidak berguna sebagai acuan layar.",
+    "take": "type",
+    "ui": "marketing",
+    "uiWhere": "image",
+    "notes": "Panel daftar janji dengan chip kategori dan panel detail di kanan pada screenshot kecil menunjukkan pola master-detail yang layak ditiru."
+   },
+   "ui": "marketing",
+   "uiWhere": "none",
+   "uiBy": "model",
+   "notes": "Panel daftar janji dengan chip kategori dan panel detail di kanan pada screenshot kecil menunjukkan pola master-detail yang layak ditiru.",
+   "structure": {
+    "screen": "page",
+    "nav": "topbar",
+    "columns": 1,
+    "rows": [
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.93
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       1
+      ]
+     },
+     {
+      "kinds": [
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.38
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.73
+      ]
+     },
+     {
+      "kinds": [
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.38
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.73
+      ]
+     },
+     {
+      "kinds": [
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.38
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.73
+      ]
+     },
+     {
+      "kinds": [
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.38
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.73
+      ]
+     },
+     {
+      "kinds": [
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.38
+      ]
+     },
+     {
+      "kinds": [
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.73
+      ]
+     },
+     {
+      "kinds": [
+       "media",
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.82
+      ]
+     },
+     {
+      "kinds": [
+       "list",
+       "list"
+      ],
+      "cols": 1,
+      "widths": [
+       0.82
+      ]
+     },
+     {
+      "kinds": [
+       "media"
+      ],
+      "cols": 1,
+      "widths": [
+       0.67
+      ]
+     },
+     {
+      "kinds": [
+       "table"
+      ],
+      "cols": 1,
+      "widths": [
+       0.93
+      ]
+     }
+    ],
+    "regions": [
+     "list",
+     "list",
+     "media",
+     "list",
+     "media",
+     "list",
+     "media",
+     "list",
+     "media",
+     "list",
+     "media",
+     "list",
+     "media",
+     "media",
+     "list",
+     "list",
+     "media",
+     "table"
+    ],
+    "density": "low",
+    "patterns": [
+     "table",
+     "list",
+     "cards",
+     "tabs"
+    ],
+    "sections": [
+     "hero",
+     "text",
+     "text",
+     "text",
+     "text"
+    ]
+   },
+   "structureSource": "dom",
+   "structureText": "navigasi bilah atas; 1 kolom isi; urutan: daftar \u2192 daftar \u2192 visual \u2192 daftar \u2192 visual \u2192 daftar \u2192 visual \u2192 daftar; section: hero \u2192 teks \u2192 teks \u2192 teks \u2192 teks; kepadatan longgar; pola: tabel, daftar, kartu, tab",
+   "thumb": "view.jpg",
+   "adjust": -18,
+   "boost": {
+    "layout": -12
+   },
+   "llmTotal": 45,
+   "reason": "Halaman pemasaran Provet bersih dengan tipografi grotesk yang tenang dan whitespace lega, tetapi isinya hero, logo klien, dan kartu fitur generik; screenshot aplikasinya kecil dan crop UI hanya foto dokter hewan sehingga tidak berguna sebagai acuan layar. [pemasaran \u00b7 situs pemasaran \u00b7 -18 untuk brief aplikasi]",
+   "roles": []
+  }
+ ],
+ "chosen": {
+  "ids": [
+   "help-digitail-io-en-articles-11501972-plan-your-da-d",
+   "ticketportal-provetcloud-com-hc-en-gb-articles-360-d"
+  ],
+  "roles": {
+   "layout": "help-digitail-io-en-articles-11501972-plan-your-da-d",
+   "type": "ticketportal-provetcloud-com-hc-en-gb-articles-360-d",
+   "details": "help-digitail-io-en-articles-11501972-plan-your-da-d"
+  },
+  "text": "layout & ritme + detail komponen dari Digitail; tipografi dari Provet Cloud",
+  "reasons": {
+   "help-digitail-io-en-articles-11501972-plan-your-da-d": "Screenshot dashboard Digitail memuat jadwal janji temu dengan tabel (jam, jenis kunjungan, chip status, pasien & klien, aksi Check In/Open) plus kolom Tasks dan Latest SOAPs yang sangat dekat dengan kebutuhan resepsionis-dokter, tetapi resolusinya kecil, padat, dan banner alert merah terasa berat. [UI aplikasi, dari screenshot \u00b7 pusat bantuan \u00b7 +10 untuk brief aplikasi]",
+   "ticketportal-provetcloud-com-hc-en-gb-articles-360-d": "Sidebar kiri Provet tertata rapi dengan grup Workspace, ikon konsisten, item aktif ter-highlight, dan versi collapsed ikon-saja, tetapi yang terlihat hanya navigasi, bukan isi dashboard dengan jadwal dan antrean. [UI aplikasi, dari screenshot \u00b7 pusat bantuan \u00b7 +10 untuk brief aplikasi]"
+  }
+ },
+ "forced": {},
+ "cost": {
+  "usd": 0.27217747,
+  "searches": 7,
+  "calls": 3
+ },
+ "cached": false,
+ "cls": {
+  "productType": "veterinary clinic dashboard",
+  "screenType": "dashboard",
+  "audience": "resepsionis dan dokter hewan klinik",
+  "tone": "bersih, tenang, profesional, ramah",
+  "searchTerms": [
+   "veterinary clinic dashboard UI",
+   "animal hospital admin dashboard design",
+   "vet practice management app dashboard",
+   "healthcare admin dashboard desktop design"
+  ]
+ },
+ "category": "dashboard-veterinary-clinic-dashboard",
+ "ms": 130638
+}
