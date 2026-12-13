@@ -1,0 +1,63 @@
+# Design engine (reference-first)
+
+Tujuannya, hasil desain mendekati kualitas SaaS premium (Linear, Vercel) karena diukur, bukan karena prompt yang semakin panjang.
+
+```
+URL referensi ─► [1] tangkap (robots.txt, tanpa login) ─► probe gaya terukur ─► metrik per referensi
+                                                                              │
+[2] spesifikasi: skala tipe, spasi, token warna (light/dark OKLCH), radius, ◄─┘
+    pola layout, komponen  ─► variabel Mini Pen ($color.*, $size.*, $space.*, $radius.*, $font.*)
+                                                                              │
+[3] aturan ketat (rules.js) + gambar referensi ─► Claude membangun ──► Critique(screenId) di sandbox
+                                                                              │
+[4] kritik otomatis (critique.js): probe yang SAMA pada render desain + JSON dokumen
+    ─► skor 0–100, LULUS = ≥ 85 dan 0 error ─► gagal? kirim balik ke Claude (maks N putaran)
+```
+
+## Yang diukur dari referensi (`server/design/probe.js`, `metrics.js`)
+Probe dijalankan di halaman yang sudah dirender dan membaca computed style serta kotak elemen:
+- **Tipe:** ukuran huruf dibobot jumlah karakter, ukuran body, ukuran display di layar pertama, tracking, line-height, keluarga font.
+- **Warna:** latar halaman (per area), permukaan, garis, teks utama (kontras tertinggi), teks sekunder, aksen (tombol berwarna atau tautan), persentase area aksen, gradien, teks gradien.
+- **Spasi:** gap flex/grid dan padding, persentase nilai di grid 4px/8px, padding section.
+- **Komponen:** tinggi, radius, padding, dan gaya tombol (aksen/gelap/pill), radius kartu, kartu bersarang.
+- **Layout:** lebar konten (rentang teks per section), jumlah kolom grid yang umum.
+
+Probe yang sama dipakai untuk desain kita, jadi perbandingannya apel dengan apel, misalnya "body kamu 16, spesifikasi 14; tombol 45, spesifikasi 32".
+
+## Spesifikasi (`spec.js`)
+- Referensi pertama adalah referensi utama. Palet diambil dari referensi utama; palet dari situs yang berbeda tidak dirata-rata. Aksen brand bisa ditimpa di panel.
+- Font proprietary atau varian *variable* dipetakan ke Google Font yang bisa dimuat (Söhne → Inter Tight, GeistSans → Geist, Helvetica → Inter Tight).
+- Untuk dashboard/aplikasi, ukuran display dibatasi (≤ 32) karena ukuran marketing tidak cocok di layar produk.
+- Tema terang/gelap: sisi yang sesuai referensi memakai warna terukur, sisi lainnya diturunkan dengan menjaga hue.
+
+## Kritik otomatis (`critique.js`)
+27 pemeriksaan dalam 5 kelompok, dan setiap temuan menunjuk id node yang bisa dipilih di kanvas:
+- **Token & spesifikasi:** ukuran huruf di luar skala, font di luar spesifikasi, spasi di luar grid, warna literal (bukan token), radius di luar skala, tinggi tombol, lebar konten.
+- **Anti-slop** (diambil dari 15 butir checklist Mini Pen dan temuan design-lab): teks gradien, gradien dekoratif, emoji, kata klise dan tanda seru, statistik karangan, lorem ipsum, kebiasaan em-dash, kicker kapital berlebihan, kartu bersarang, ubin ikon berwarna, template "3 kartu fitur ber-ikon", paragraf panjang rata tengah.
+- **Hierarki & ritme:** 3–7 ukuran huruf, rasio judul terhadap body, variasi spasi (terlalu banyak nilai, atau satu nilai dipakai di mana-mana).
+- **Perataan:** tepi kiri yang meleset 1–3px, teks meluap atau terpotong (hasil pengukuran layout).
+- **Kontras & aksesibilitas:** WCAG 4.5:1 / 3:1, teks < 12px, panjang baris, area aksen.
+
+Skor dimulai dari 100: error −12, warning −5. LULUS berarti skor ≥ 85 dan tidak ada error.
+
+## Loop revisi
+1. Saat run memakai design engine, token spesifikasi ditambahkan ke dokumen (satu transaksi, bisa di-undo). Claude menerima spesifikasi, aturan ketat, dan screenshot referensi.
+2. Claude memanggil `await Critique(screenId)` di sandbox, memperbaiki di tempat, lalu mengulang.
+3. Setelah Claude selesai, server menjalankan kritik yang sama pada setiap layar yang dibuat atau diubah. Kalau belum lulus, sisa masalahnya dikirim kembali sebagai pesan "kritik otomatis putaran N", sampai lulus atau batas putaran tercapai. Riwayat skor per putaran tampil di panel.
+4. Di mode mock, revisi otomatis tidak dijalankan karena butuh Claude. Kritik tetap berjalan dan dilaporkan.
+
+## UI (tab "Design engine")
+1. **Referensi:** URL (atau pintasan linear.app / vercel.com / stripe.com), opsi mobile 390px, papan berisi thumbnail, swatch, dan metrik ringkas. Centang referensi yang dipakai.
+2. **Spesifikasi:** jenis layar, tema, dan aksen brand. "Ekstrak spesifikasi" menampilkan skala tipe, tangga spasi, token warna, dan pratinjau tombol/kartu. "Terapkan token ke dokumen" menulis variabelnya.
+3. **Generate + kritik otomatis:** brief, maksimal putaran, dan model.
+4. **Hasil kritik:** skor, status lulus, riwayat putaran, tabel "desain vs spesifikasi", dan pemeriksaan per kelompok. "Pilih N node di kanvas" memilih elemen yang bermasalah.
+
+Data disimpan di `projects/.design/` (`state.json` atomik, `refs/<id>/{full.png, view.jpg, probe.json, ref.json}`).
+
+## API
+`GET /api/design`, `POST /api/design/refs {url, mobile}`, `DELETE /api/design/refs/:id`, `POST /api/design/select {ids}`, `POST /api/design/settings`, `POST /api/design/spec`, `POST /api/design/apply-tokens`, `POST /api/design/critique {topId}`, `POST /api/chat {…, engine: {maxRounds}}`.
+
+## Batasan
+- Halaman marketing publik jarang menampilkan layar produk secara utuh (temuan design-lab). Spesifikasi dari beranda Linear/Vercel cocok untuk landing. Untuk dashboard, tambahkan referensi halaman produk/dokumentasi, atau screenshot layar produk sendiri.
+- Situs bergaya gelap (Linear) yang dipakai dengan tema terang hanya mewarisi hue dan proporsinya; nilai terangnya diturunkan, tidak diukur.
+- Kritik visual "rasa" (butir 13 dan 15 checklist: detail khas, "apakah ini terlihat seperti template") tetap menjadi tugas model lewat screenshot. Yang otomatis adalah yang terukur.

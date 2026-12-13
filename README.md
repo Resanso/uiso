@@ -90,6 +90,9 @@ Ada halaman lama untuk latihan di `http://localhost:5178/demo/halaman-lama.html`
 - Panel Layer: ganti nama (klik ganda), seret untuk mengubah urutan atau induk, mata dan gembok. Panel Properti: posisi, ukuran (tetap/peluk isi/isi induk), auto layout (arah, gap, padding, perataan, wrap), teks, tampilan.
 - Untuk memindahkan layar, drag label namanya.
 
+**Design engine (reference-first)**
+Tab **Design engine** di panel kiri: tangkap 2–3 referensi (misalnya linear.app dan vercel.com), klik **Ekstrak spesifikasi** (skala tipe, spasi, token warna, radius, komponen yang diukur dari style yang dirender), lalu tulis brief dan klik **Generate dengan design engine**. Claude membangun dengan token dan aturan ketat. Setelah itu kritik otomatis (anti-slop, kontras, perataan, ritme spasi, kepatuhan spesifikasi) mengirim masalah yang tersisa kembali kepada Claude sampai lulus. Hasil kritik bisa diklik untuk memilih node yang bermasalah. Detail: `docs/design-engine.md`.
+
 **Simpan dan export**
 - **Simpan** menyimpan dokumen ke `projects/<nama>.json`. **Buka** memuat ulang dokumen itu.
 - **HTML+Tailwind** dan **PNG** mengekspor layar yang sedang dipilih ke `projects/exports/`. Klik elemen mana saja di dalam layar itu dulu.
