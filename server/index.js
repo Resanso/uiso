@@ -15,6 +15,7 @@ import { setBaseUrl, captureUrl, sliceImage, imageSize, closeBrowser } from './l
 import { DocStore, writeAtomic } from './docstore.js';
 import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
+import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
@@ -248,7 +249,7 @@ app.post('/api/chat', async (req, res) => {
       // automatic research: real shipped UIs for this brief → chosen references with roles → spec
       const wantResearch = engine.research !== false && de.s.settings.research !== 'off';
       const R = de.s.research;
-      if (wantResearch && !(R && R.status === 'selesai' && R.brief === String(text).trim() && de.s.spec)) {
+      if (wantResearch && !(R && R.status === 'selesai' && R.brief === String(text).trim() && (R.v || 1) >= CACHE_VERSION && de.s.spec)) {
         await de.research(text, { onStep: (t) => emit({ type: 'status', text: t }), signal: session.abort?.signal });
         const c = de.s.research.cost;
         emit({ type: 'status', text: `Riset selesai dalam ${Math.round(de.s.research.ms / 1000)} dtk${de.s.research.cached ? ' (dari cache kategori)' : ''}: ${c.calls} panggilan model, ${c.searches} pencarian web, estimasi ≈ $${c.usd.toFixed(2)}.` });

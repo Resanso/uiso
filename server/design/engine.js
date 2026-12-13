@@ -13,7 +13,8 @@ import { classifyPrompt, discoverPrompt, discoverAppPrompt, rankPrompt, parseJso
 import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
 
-const CACHE_VERSION = 2;
+// research made by an older pipeline (no app-UI classification / structure) is redone, never reused
+export const CACHE_VERSION = 2;
 const CACHE_DAYS = 14;
 // brief → screen type without a model (mock mode, or when the classifier fails)
 export function heuristicClassify(brief) {
@@ -127,7 +128,7 @@ export class DesignEngine {
     this.busy = 'riset referensi';
     const t0 = Date.now();
     const prevForced = {};
-    const R = (this.s.research = { brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
+    const R = (this.s.research = { v: CACHE_VERSION, brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
     const step = (text) => {
       R.steps.push({ ms: Date.now() - t0, text });
       this.status(text);
