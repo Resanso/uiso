@@ -378,7 +378,7 @@ export function createNode(doc, kind, parentId, box, geo, extra = {}) {
   const absolute = parentId == null || layoutOf(parent) === 'none';
   let node;
   if (kind === 'frame') node = { id, type: 'frame', name: 'Frame', layout: 'none', width: Math.max(1, r(box.w)), height: Math.max(1, r(box.h)), fill: '#ffffff' };
-  else if (kind === 'rect') node = { id, type: 'frame', name: 'Persegi', layout: 'none', width: Math.max(1, r(box.w)), height: Math.max(1, r(box.h)), fill: '#d9d9d9' };
+  else if (kind === 'rect') node = { id, type: 'rectangle', name: 'Persegi', width: Math.max(1, r(box.w)), height: Math.max(1, r(box.h)), fill: '#d9d9d9' };
   else if (kind === 'text') node = { id, type: 'text', name: 'Teks', content: '', fontFamily: 'Inter', fontSize: 16, fill: '#111111' };
   else throw new Error(`jenis "${kind}" tidak dikenal`);
   if (parentId == null && kind === 'frame') node.clip = true;

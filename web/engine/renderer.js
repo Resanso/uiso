@@ -44,8 +44,8 @@ export class Renderer {
     let prev = null;
     for (const child of list) {
       const el = this.reconcile(child, old.get(child.id), ctx, layout, isTop);
+      if (!el) continue; // hidden: its old element (if any) stays in `old` and is removed below
       old.delete(child.id);
-      if (!el) continue;
       const want = prev ? prev.nextSibling : parentEl.firstChild;
       if (el !== want) parentEl.insertBefore(el, want);
       prev = el;
