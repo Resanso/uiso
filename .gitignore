@@ -1,9 +1,17 @@
 node_modules/
-projects/exports/
-projects/assets/
 .env
-# local data (full copy in ../mini-pen-backup-2026-12-13)
+.env.*
+# local data: projects, autosave + archive, captured references, exports (full copy in ../mini-pen-backup-2026-12-13)
 projects/
+.autosave/
+**/.autosave/
+# build output and test artifacts
+web/dist/
+.build/
 test-results/
 playwright-report/
-.build/
+# large recordings stay local (docs keep screenshots)
+*.webm
+*.mp4
+*.mov
+.DS_Store
