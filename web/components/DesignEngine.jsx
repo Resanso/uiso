@@ -435,6 +435,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
   const [target, setTarget] = useState('');
   const [explore, setExplore] = useState(false);
   const [fresh, setFresh] = useState(false);
+  const [continueId, setContinueId] = useState('');
 
   useEffect(() => {
     api('/api/design').then(setDs).catch(() => {});
@@ -631,6 +632,17 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} data-testid="engine-fresh" /> Mulai dari kanvas kosong (layout dan percakapan lama tidak dipakai)
         </label>
         <label className="de-check-row">
+          Lanjutkan layar
+          <select value={fresh ? '' : continueId} disabled={fresh} onChange={(e) => setContinueId(e.target.value)} data-testid="engine-continue" aria-label="Lanjutkan layar">
+            <option value="">— layar baru / bebas —</option>
+            {screens.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name || t.id}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="de-check-row">
           <input type="checkbox" checked={explore} onChange={(e) => setExplore(e.target.checked)} data-testid="engine-explore" /> Jelajahi 3 arah layar pertama dulu, juri memilih pemenang
         </label>
         <button
@@ -639,7 +651,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           data-testid="engine-run"
           onClick={() =>
             run('Mengirim…', async () => {
-              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds, explore, fresh }, model, effort: 'high', preset: 'auto' } });
+              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds, explore, fresh, continueId: fresh || explore ? undefined : continueId || undefined }, model, effort: 'high', preset: 'auto' } });
             })
           }
         >

@@ -135,7 +135,7 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     if (!shotOnly('type')) {
       const offT = [];
       const ratio = m.type.display && m.type.body ? m.type.display / m.type.body : null;
-      if (spec.surface === 'landing' && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
+      if (spec.surface === 'landing' && !spec.escalated?.type && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
       if (!near(m.type.displayWeight, F.type.displayWeight, { abs: 100 })) offT.push(`bobot judul ${m.type.displayWeight} vs ${F.type.displayWeight}`);
       if (F.type.tracking != null && F.type.tracking < -0.01 && !(m.type.displayTracking < 0)) offT.push(`tracking judul ${m.type.displayTracking} (referensi rapat ${F.type.tracking})`);
       add({ id: 'fidelity-type', group: G, label: `Tipografi setia ke ${F.type.name}`, pass: !offT.length, detail: offT.length ? offT.join('; ') : `Rasio, bobot, dan tracking judul dekat dengan ${F.type.name}`, fix: `Pakai skala/bobot/tracking dari spesifikasi ($size.display, letterSpacing) seperti ${F.type.name}.` });

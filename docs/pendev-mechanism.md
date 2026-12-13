@@ -197,3 +197,43 @@ Juri memilih v4 karena satu contoh (Panen Pagi) dibawa dari hero sampai harga, a
 
 ![Layar pertama v1–v4 vs pen.dev](screenshots/eksplorasi-v4/layar-pertama-v1-v4-pendev.jpg)
 ![Halaman penuh v1–v4 vs pen.dev](screenshots/eksplorasi-v4/side-v1-v4-pendev.jpg)
+
+## 9. v4-final: v4 dipoles sampai lolos kedua gerbang (tanpa kehilangan keberanian)
+
+**Perubahan mesin**
+- **Opsi *Lanjutkan layar*** di tab Design engine memilih satu layar yang sudah ada untuk diiterasi di tempat. Prompt berisi kritik terakhir layar itu dan meminta Claude mempertahankan komposisi hero, ukuran display, warna, dan kedalaman. Layar lain tidak diubah dan tidak dikritik.
+- **Skala tipe diadopsi, bukan dikecilkan.** Kalau judul layar memakai ukuran yang lebih besar dari spesifikasi (pilihan berani dari eskalasi), skala spesifikasi dinaikkan mengikuti layar: v4 memakai display 104 dan h1 56. Catatan "SKALA TIPE DINAIKKAN" ditambahkan ke spesifikasi. Perbandingan rasio judul/body dengan referensi tidak berlaku lagi setelah eskalasi tipografi.
+- Penyebab aturan jatuh ke 68 di v4: eskalasi meminta judul besar, sedangkan spesifikasi masih mengunci display 44. Sekarang eskalasi maupun kelanjutan layar mengubah spesifikasinya sendiri, jadi aturan dan juri sepakat.
+
+**Run** (proyek uiso yang sama, brief sama, Lanjutkan layar "Kanvas Berlapis Cahaya", maks 6 putaran, ±14 menit).
+
+| Kritik | Aturan | Selera | Yang berubah |
+|---|---|---|---|
+| Claude 1 | 73 | 78 | token ukuran dipetakan ke skala resmi (display 104 / h1 56 tetap); hero: kanvas utuh, Slack keluar dari hero |
+| Claude 2 | 68 | 80 | foto audiens dan petani lewat PickPhotos, satu grade untuk semua foto; perbandingan memakai penanda bernomor |
+| Claude 3 | 73 | 81 | galeri: foto kebun dan crop invoice, potongan dirapikan; section audiens memakai foto |
+| Claude 4 | 65 | 84 | bentuk dan urutan section diubah; FAQ jadi daftar bergaris; padding section 128 |
+| Claude 5 | 80 | 81 | audiens jadi satu visual besar tersusun; FAQ dibagi dua kolom; kredit foto diringkas |
+| Claude 6 | 95 | 84 | perataan dan urutan dirapikan |
+| Claude 7 | 95 | 80 | pemisah, galeri utuh, audiens gelap; jarak dan kredit |
+| **Server 1** | **95** | **80** | lulus kedua gerbang, loop berhenti |
+
+**Pengukuran ulang dengan juri stabil** (3 × median 3 sampel, halaman penuh): **80 / 81 / 82**. Ketiganya ≥ 80. Rinciannya: kesan pertama 8, imagery 8 (v4: 7), warna 8, variasi 8, tunjukkan 8–9, kelengkapan 9, tipografi 8, polish 7–8.
+
+**Juri buta v4-final vs pen.dev** (5 run, tanpa label): keseluruhan **8,9 vs 7,9**, v4-final dipilih **5/5** (v4: 8,6 vs 8,0, 5/5).
+
+| Kriteria | v4-final | pen.dev |
+|---|---|---|
+| Kesan pertama | 8,8 | 8,4 |
+| Daya tarik | 8,4 | 8,2 |
+| Imagery | 8,2 | 7,8 |
+| Warna | 8,0 | 7,2 |
+| Variasi section | 9,2 | 7,2 |
+| Struktur | 9,4 | 8,4 |
+| Copy spesifik | 9,4 | 8,0 |
+| Polish | 8,0 | 8,2 |
+
+Polish masih satu-satunya kriteria di mana pen.dev sedikit unggul. Juri selera juga masih menyebut gambar produk di dalam kanvas kecil dan ritme di tengah halaman agak berulang.
+
+![Layar pertama v4 / v4-final / pen.dev](screenshots/v4-final/layar-pertama-v4-v4final-pendev.jpg)
+![Halaman penuh v4 / v4-final / pen.dev](screenshots/v4-final/halaman-penuh-v4-v4final-pendev.jpg)

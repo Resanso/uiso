@@ -128,3 +128,30 @@ test('kanvas kosong + eksplorasi 3 arah: opsi terkirim; mode mock memberi tahu d
   expect(log.some((e) => e.type === 'status' && /eksplorasi 3 arah butuh Claude/.test(e.text))).toBe(true);
   expect(log.some((e) => e.type === 'status' && /Kritik otomatis putaran 1/.test(e.text))).toBe(true);
 });
+
+test('lanjutkan layar: layar yang ada dipilih, dilanjutkan di tempat, layar lain tidak dikritik', async ({ app, page, server }) => {
+  test.setTimeout(150_000);
+  await page.getByTestId('tab-design').click();
+  await page.getByTestId('research-mode').getByRole('radio', { name: 'Lewati' }).click();
+  await page.getByTestId('ref-url').fill(`${server.url}/demo/ref-saas.html`);
+  await page.getByTestId('ref-add').click();
+  await expect(page.locator('[data-testid^="ref-localhost"]')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('spec-build').click();
+  // first run makes a screen to continue
+  await page.getByTestId('engine-brief').fill('Landing page langganan kopi untuk pelanggan rumahan.');
+  await page.getByTestId('engine-run').click();
+  await expect.poll(async () => (await server.state()).busy, { timeout: 10_000 }).toBe(true);
+  await server.waitIdle(90_000);
+  const top = (await server.state()).doc.children.find((t) => t.type === 'frame' && t.role !== 'reference');
+  const sel = page.getByTestId('engine-continue');
+  await expect(sel.locator(`option[value="${top.id}"]`)).toHaveCount(1);
+  await page.getByTestId('engine-fresh').check();
+  await expect(sel).toBeDisabled();
+  await page.getByTestId('engine-fresh').uncheck();
+  await sel.selectOption(top.id);
+  await page.getByTestId('engine-run').click();
+  await expect.poll(async () => (await server.state()).busy, { timeout: 10_000 }).toBe(true);
+  await server.waitIdle(90_000);
+  const log = (await server.state()).log;
+  expect(log.some((e) => e.type === 'status' && new RegExp(`Melanjutkan layar`).test(e.text))).toBe(true);
+});

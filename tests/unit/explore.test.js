@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeDirections, fallbackDirections, directionFrameName, directionText, continueText, pickWeakness, isStalled, escalationText, escalateTypeScale, DIRECTION_CRITERIA, STRATEGIES } from '../../server/design/explore.js';
+import { normalizeDirections, fallbackDirections, directionFrameName, directionText, continueText, pickWeakness, isStalled, escalationText, escalateTypeScale, adoptPageScale, frameTextSizes, continueFrameText, DIRECTION_CRITERIA, STRATEGIES } from '../../server/design/explore.js';
 import { judgePrompt, normalizeJudge } from '../../server/design/judge.js';
 import { progressReducer, emptyProgress } from '../../shared/progress.js';
 
@@ -78,5 +78,39 @@ describe('typography escalation agrees with the rules', () => {
     const t = escalationText('typography', { criteria: { typography: 7 } }, [76, 77]);
     expect(t).toMatch(/\$size\.display/);
     expect(t).not.toMatch(/88–120/);
+  });
+});
+
+describe('continue a bold screen in place', () => {
+  const spec = {
+    markdown: '# Spek',
+    type: { sizes: [44, 32, 15], display: 44, scale: [{ role: 'display', size: 44, letterSpacing: -0.4 }, { role: 'h1', size: 32 }, { role: 'body', size: 15 }] },
+    variables: { 'size.display': { type: 'number', value: 44 }, 'size.h1': { type: 'number', value: 32 } },
+  };
+  const doc = { variables: { 'size.hero': { type: 'number', value: 104 }, 'size.section': { type: 'number', value: 56 }, 'size.body': { type: 'number', value: 15 } } };
+  const frame = { id: 'F', type: 'frame', name: 'Landing', children: [
+    { id: 'h', type: 'text', fontSize: '$size.hero' }, { id: 's', type: 'text', fontSize: '$size.section' },
+    { id: 'b', type: 'text', fontSize: '$size.body' }, { id: 'm', type: 'text', fontSize: 7.5 },
+  ] };
+  it('resolves $size tokens through the doc variables', () => {
+    expect(frameTextSizes(doc, frame).sort((a, b) => a - b)).toEqual([7.5, 15, 56, 104]);
+  });
+  it('adopts the page headings into the spec instead of shrinking them', () => {
+    const n = adoptPageScale(spec, doc, frame);
+    expect(n.type.sizes).toEqual(expect.arrayContaining([104, 56, 15]));
+    expect(n.type.sizes).not.toContain(44);
+    expect(n.variables['size.display'].value).toBe(104);
+    expect(n.markdown).toMatch(/SKALA TIPE DINAIKKAN.*104px.*56px/);
+    expect(n.escalated.type).toBe(true);
+  });
+  it('nothing to adopt when the page stays inside the scale', () => {
+    expect(adoptPageScale(spec, { variables: {} }, { type: 'frame', children: [{ type: 'text', fontSize: 32 }] })).toBeNull();
+  });
+  it('the continuation prompt keeps boldness and leaves other screens alone', () => {
+    const t = continueFrameText(frame, [{ id: 'x', name: 'Arah A' }], 'KRITIK OTOMATIS');
+    expect(t).toMatch(/DI TEMPAT/);
+    expect(t).toMatch(/PERTAHANKAN KEBERANIANNYA/);
+    expect(t).toMatch(/Arah A.*BUKAN target/);
+    expect(t).toMatch(/KRITIK TERAKHIR/);
   });
 });

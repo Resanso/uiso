@@ -17,7 +17,7 @@ import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
 import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
-import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale } from './design/explore.js';
+import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, continueFrameText } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -274,6 +274,17 @@ app.post('/api/chat', async (req, res) => {
       }
       else phase('riset', { skipped: true, label: wantResearch ? 'Memakai riset sebelumnya' : 'Riset dilewati', estimate });
       phase('spec', { label: 'Menyusun token spesifikasi dari referensi', estimate });
+      // continue one existing screen: its deliberate bold type scale becomes the spec (no shrinking back)
+      const cont = !engine.fresh && engine.continueId ? store.doc.children.find((t) => t.id === engine.continueId && t.type === 'frame') : null;
+      session.focusId = cont ? cont.id : null;
+      if (cont) {
+        const adopted = adoptPageScale(de.s.spec, store.doc, cont);
+        if (adopted) {
+          de.s.spec = adopted;
+          de.save();
+          emit({ type: 'status', text: `Skala tipe ${cont.name} diadopsi ke spesifikasi (display ${adopted.type.scale.find((x) => x.role === 'display').size}, h1 ${adopted.type.scale.find((x) => x.role === 'h1').size}): pilihan berani dipertahankan.` });
+        }
+      }
       eng = await de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
       await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');
       engineText = eng.system;
@@ -309,6 +320,13 @@ app.post('/api/chat', async (req, res) => {
         checks: r.checks.map((c) => ({ id: c.id, label: c.label, group: c.group, pass: c.pass, severity: c.severity })),
         failNodes: [...new Set(r.checks.filter((c) => !c.pass).flatMap((c) => c.nodes || []))].slice(0, 24),
       });
+    if (eng && session.focusId) {
+      const cont = store.doc.children.find((t) => t.id === session.focusId);
+      const others = store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && t.id !== cont.id);
+      const last = session.designEngine.s.critiques[cont.id];
+      content.unshift({ type: 'text', text: continueFrameText(cont, others, last ? critiqueText(last) : '') });
+      emit({ type: 'status', text: `Melanjutkan layar ${cont.name} di tempat (layar lain tidak dikritik).` });
+    }
     // fresh start: the old conversation and the old screens are not a starting point (no anchoring)
     if (eng && engine.fresh) {
       session.ccSessionId = null;
@@ -405,8 +423,8 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
 /** After a design-engine run: critique every screen the run created/changed; send failures back until pass. */
 async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, phase = () => {} }) {
   const de = session.designEngine;
-  const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !session.showcaseSources?.has(t.id) && !t.reusable && !(t.children || []).every((c) => c.reusable) && before.get(t.id) !== JSON.stringify(t)).map((t) => t.id);
-  const ids = touched();
+  const touched = () => store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !session.showcaseSources?.has(t.id) && !t.reusable && !(t.children || []).every((c) => c.reusable) && before.get(t.id) !== JSON.stringify(t) && (!session.focusId || t.id === session.focusId)).map((t) => t.id);
+  const ids = touched().length || !session.focusId ? touched() : [session.focusId];
   if (!ids.length) {
     phase('kritik', { skipped: true, label: 'Tidak ada layar baru' });
     return emit({ type: 'status', text: 'Kritik otomatis: tidak ada layar baru atau berubah.' });

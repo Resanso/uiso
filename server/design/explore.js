@@ -111,7 +111,51 @@ export function escalateTypeScale(spec, { display = 96, h1 = 56 } = {}) {
   next.type.sizes = [...new Set(next.type.scale.map((x) => x.size))].sort((a, b) => b - a);
   if (next.type.display != null) next.type.display = want.display;
   next.escalated = { ...(spec.escalated || {}), type: true };
+  if (typeof spec.markdown === 'string')
+    next.markdown = `${spec.markdown.replace(/\n\nSKALA TIPE DINAIKKAN[^\n]*/g, '')}\n\nSKALA TIPE DINAIKKAN (keputusan berani, berlaku untuk aturan dan juri): $size.display ${want.display}px untuk judul utama, $size.h1 ${want.h1}px untuk judul section. Ukuran lain tetap.`;
   return next;
+}
+
+/** Font sizes (px) of the text in a frame, $size.* tokens resolved through the doc variables. */
+export function frameTextSizes(doc, frame) {
+  const out = [];
+  const vars = doc?.variables || {};
+  const walk = (n) => {
+    if (n.type === 'text') {
+      const v = typeof n.fontSize === 'string' && n.fontSize.startsWith('$') ? vars[n.fontSize.slice(1)]?.value : n.fontSize;
+      if (typeof v === 'number') out.push(v);
+    }
+    (n.children || []).forEach(walk);
+  };
+  if (frame) walk(frame);
+  return out;
+}
+
+/**
+ * Continuing a page whose headings are deliberately bolder than the spec (an earlier escalation, or the
+ * owner's bold choice): adopt them into the spec instead of shrinking the page back to the safe scale.
+ * display = the largest heading (max 120), h1 = the largest heading ≥ 40 px below it. null = nothing to adopt.
+ */
+export function adoptPageScale(spec, doc, frame) {
+  const scale = spec?.type?.scale;
+  if (!Array.isArray(scale)) return null;
+  const disp = scale.find((x) => x.role === 'display')?.size || 0;
+  const big = [...new Set(frameTextSizes(doc, frame).filter((v) => v > disp))].sort((a, b) => b - a);
+  if (!big.length) return null;
+  const display = Math.min(120, big[0]);
+  const h1 = big.find((v) => v < display && v >= 40) || scale.find((x) => x.role === 'h1')?.size || 0;
+  return escalateTypeScale(spec, { display, h1 });
+}
+
+/** Continue one existing screen in place (polish to the gates) without losing its boldness. */
+export function continueFrameText(frame, others, lastCritique) {
+  return [
+    `LANJUTKAN LAYAR "${frame.name}" (id ${frame.id}): iterasi DI TEMPAT (Update/Replace pada node yang ada), jangan bangun ulang dan jangan buat layar baru.`,
+    'PERTAHANKAN KEBERANIANNYA: komposisi hero, ukuran display, warna, dan kedalaman tetap; jangan kembali ke halaman aman/generik. Bila aturan bentrok dengan pilihan berani, spesifikasi sudah disesuaikan (lihat SKALA TIPE DINAIKKAN), jadi pakai tokennya, bukan mengecilkan judul.',
+    'Target: lulus kedua gerbang (aturan ≥ 85 dengan 0 error, selera juri ≥ 80). Fokus: imagery (ganti foto persona generik dengan foto yang lebih cocok dan di-grade seragam lewat PickPhotos/Treat, atau visual produk tersusun), teks kecil di mockup yang harus terbaca (perbesar/sederhanakan), kerapian perataan dan spasi.',
+    others.length ? `Layar lain (${others.map((t) => t.name || t.id).join(', ')}) BUKAN target: jangan diubah.` : '',
+    lastCritique ? `KRITIK TERAKHIR LAYAR INI:\n${lastCritique}` : '',
+  ].filter(Boolean).join('\n');
 }
 
 export function escalationText(weakness, judge, hist) {
