@@ -13,6 +13,7 @@ import { classifyPrompt, discoverPrompt, discoverAppPrompt, rankPrompt, parseJso
 import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
 
+const CACHE_VERSION = 2;
 const CACHE_DAYS = 14;
 // brief → screen type without a model (mock mode, or when the classifier fails)
 export function heuristicClassify(brief) {
@@ -102,6 +103,8 @@ export class DesignEngine {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(this.cacheDir, key + '.json'), 'utf8'));
       if (Date.now() - Date.parse(c.at) > CACHE_DAYS * 864e5) return null;
+      // research made before app-UI classification and structure extraction is not reused
+      if ((c.v || 1) < CACHE_VERSION) return null;
       // every usable candidate must still have its captured reference
       if (!c.candidates.filter((x) => x.status === 'ok').every((x) => this.s.refs.some((r) => r.id === x.refId))) return null;
       return c;
@@ -250,7 +253,7 @@ export class DesignEngine {
           if (app) c.reason += ` [${c.ui === 'app' ? `UI aplikasi${c.uiWhere === 'image' ? ', dari screenshot' : ', halaman langsung'}` : 'pemasaran'} · ${KIND_LABEL_ID[c.kind] || c.kind || 'sumber ?'}${adj ? ` · ${adj > 0 ? '+' : ''}${adj} untuk brief aplikasi` : ''}]`;
         }
         R.candidates.sort((a, b) => (b.total || -1) - (a.total || -1));
-        this.writeCache(R.category, { at: R.at, cls, candidates: R.candidates });
+        this.writeCache(R.category, { v: CACHE_VERSION, at: R.at, cls, candidates: R.candidates });
       }
       this.chooseFromResearch();
       R.status = 'selesai';
