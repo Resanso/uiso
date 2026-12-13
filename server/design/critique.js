@@ -108,7 +108,8 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     const bh = spec.components.button.height;
     const badBtn = probe.buttons.filter((b) => b.h < bh - 4 || b.h > bh + 8);
     add({ id: 'button-size', group: 'Token & spesifikasi', label: `Tinggi tombol ≈ ${bh}px`, nodes: uniq(badBtn.map((b) => b.id)), detail: badBtn.length ? `Tinggi tombol: ${[...new Set(badBtn.map((b) => b.h))].join(', ')}px` : `${probe.buttons.length} tombol sesuai`, fix: `Set tinggi/padding tombol supaya ${bh}px.` });
-    if (!spec.mobile && m.layout.contentWidth) {
+    // a centred content column is a page idea; app screens fill the width between their navigation
+    if (!spec.mobile && m.layout.contentWidth && spec.surface === 'landing') {
       const cw = m.layout.contentWidth;
       const want2 = spec.layout.contentWidth;
       add({ id: 'content-width', group: 'Token & spesifikasi', label: `Lebar konten ≈ ${want2}px`, pass: Math.abs(cw - want2) / want2 <= 0.15, detail: `Lebar konten terukur ${Math.round(cw)}px, spesifikasi ${want2}px`, fix: `Batasi kontainer konten ke ${want2}px dan pusatkan.` });
@@ -120,23 +121,30 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
   if (F) {
     const near = (a, b, tol) => a == null || b == null || Math.abs(a - b) <= Math.max(tol.abs || 0, Math.abs(b) * (tol.rel || 0));
     const G = 'Kesetiaan referensi';
-    if (spec.surface === 'landing') {
+    if (spec.surface === 'landing' && !F.layout.fromScreenshot) {
       const off = [];
       if (!near(m.spacing.sectionPad, F.layout.sectionPad, { rel: 0.35, abs: 16 })) off.push(`padding section ${m.spacing.sectionPad} vs ${F.layout.sectionPad}`);
       if (!near(m.layout.contentWidth, F.layout.contentWidth, { rel: 0.2 })) off.push(`lebar konten ${Math.round(m.layout.contentWidth)} vs ${Math.round(F.layout.contentWidth)}`);
       add({ id: 'fidelity-layout', group: G, label: `Ritme layout setia ke ${F.layout.name}`, pass: !off.length, detail: off.length ? off.join('; ') : `Padding section dan lebar konten dekat dengan ${F.layout.name}`, fix: `Samakan padding section ($space.section) dan lebar konten dengan ${F.layout.name}.` });
     }
-    const offT = [];
-    const ratio = m.type.display && m.type.body ? m.type.display / m.type.body : null;
-    if (spec.surface === 'landing' && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
-    if (!near(m.type.displayWeight, F.type.displayWeight, { abs: 100 })) offT.push(`bobot judul ${m.type.displayWeight} vs ${F.type.displayWeight}`);
-    if (F.type.tracking != null && F.type.tracking < -0.01 && !(m.type.displayTracking < 0)) offT.push(`tracking judul ${m.type.displayTracking} (referensi rapat ${F.type.tracking})`);
-    add({ id: 'fidelity-type', group: G, label: `Tipografi setia ke ${F.type.name}`, pass: !offT.length, detail: offT.length ? offT.join('; ') : `Rasio, bobot, dan tracking judul dekat dengan ${F.type.name}`, fix: `Pakai skala/bobot/tracking dari spesifikasi ($size.display, letterSpacing) seperti ${F.type.name}.` });
-    const offD = [];
-    if (!near(m.radius.card, F.details.cardRadius, { rel: 0.35, abs: 4 })) offD.push(`radius kartu ${m.radius.card} vs ${F.details.cardRadius}`);
-    if (m.button && F.details.buttonHeight && !near(m.button.height, F.details.buttonHeight, { abs: 6 })) offD.push(`tinggi tombol ${m.button.height} vs ${F.details.buttonHeight}`);
-    if (m.button && !!m.button.pill !== F.details.pill) offD.push(`tombol ${m.button.pill ? 'pill' : 'bersudut'}, referensi ${F.details.pill ? 'pill' : 'bersudut'}`);
-    add({ id: 'fidelity-details', group: G, label: `Detail komponen setia ke ${F.details.name}`, pass: !offD.length, detail: offD.length ? offD.join('; ') : `Radius kartu dan bentuk tombol seperti ${F.details.name}`, fix: `Samakan radius ($radius.*) dan bentuk/tinggi tombol dengan ${F.details.name}.` });
+    // numbers measured on a help/changelog page say nothing about the app screenshot inside it:
+    // a role taken from a screenshot reference is held to the reference by structure, not by these numbers
+    const shotOnly = (role) => !!F[role]?.fromScreenshot;
+    if (!shotOnly('type')) {
+      const offT = [];
+      const ratio = m.type.display && m.type.body ? m.type.display / m.type.body : null;
+      if (spec.surface === 'landing' && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
+      if (!near(m.type.displayWeight, F.type.displayWeight, { abs: 100 })) offT.push(`bobot judul ${m.type.displayWeight} vs ${F.type.displayWeight}`);
+      if (F.type.tracking != null && F.type.tracking < -0.01 && !(m.type.displayTracking < 0)) offT.push(`tracking judul ${m.type.displayTracking} (referensi rapat ${F.type.tracking})`);
+      add({ id: 'fidelity-type', group: G, label: `Tipografi setia ke ${F.type.name}`, pass: !offT.length, detail: offT.length ? offT.join('; ') : `Rasio, bobot, dan tracking judul dekat dengan ${F.type.name}`, fix: `Pakai skala/bobot/tracking dari spesifikasi ($size.display, letterSpacing) seperti ${F.type.name}.` });
+    }
+    if (!shotOnly('details')) {
+      const offD = [];
+      if (!near(m.radius.card, F.details.cardRadius, { rel: 0.35, abs: 4 })) offD.push(`radius kartu ${m.radius.card} vs ${F.details.cardRadius}`);
+      if (m.button && F.details.buttonHeight && !near(m.button.height, F.details.buttonHeight, { abs: 6 })) offD.push(`tinggi tombol ${m.button.height} vs ${F.details.buttonHeight}`);
+      if (m.button && !!m.button.pill !== F.details.pill) offD.push(`tombol ${m.button.pill ? 'pill' : 'bersudut'}, referensi ${F.details.pill ? 'pill' : 'bersudut'}`);
+      add({ id: 'fidelity-details', group: G, label: `Detail komponen setia ke ${F.details.name}`, pass: !offD.length, detail: offD.length ? offD.join('; ') : `Radius kartu dan bentuk tombol seperti ${F.details.name}`, fix: `Samakan radius ($radius.*) dan bentuk/tinggi tombol dengan ${F.details.name}.` });
+    }
     if (F.structure && probe.structure && !probe.structure.error) {
       const cmp = structureCompare(F.structure, probe.structure);
       if (cmp) {

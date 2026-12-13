@@ -134,6 +134,17 @@ describe('fidelity-structure critique check', () => {
     expect(spec.fidelity.structure.nav).toBe('sidebar+topbar');
     expect(spec.markdown).toContain('Struktur layout (ikuti susunannya, dari Klinik Demo): navigasi sidebar kiri + bilah atas');
   });
+  it('a screenshot-only reference is held to by structure, not by numbers measured on its help page', () => {
+    const shot = { ...ref, id: 'H', name: 'HelpShot', uiWhere: 'image', structureSource: 'vision', metrics: { ...metrics, radius: { values: [{ radius: 0, count: 9 }], card: 0 }, layout: { ...metrics.layout, contentWidth: 720 } } };
+    const sp = buildSpec([shot, ref], { surface: 'dashboard', roles: { layout: 'H', type: 'A', details: 'H' } });
+    expect(sp.fidelity.details.fromScreenshot).toBe(true);
+    expect(sp.fidelity.type.fromScreenshot).toBeUndefined();
+    const checks = critique({ doc: { variables: {}, children: [] }, top: { id: 'S', type: 'frame', name: 'D', children: [] }, probe: probe(FOLLOWS), problems: {}, spec: sp }).checks.map((c) => c.id);
+    expect(checks).toContain('fidelity-structure');
+    expect(checks).toContain('fidelity-type');
+    expect(checks).not.toContain('fidelity-details');
+    expect(checks).not.toContain('content-width'); // app screens fill the width; centred column is a page rule
+  });
   it('passes when the arrangement follows, warns/errs with the mismatches and fixes when it does not', () => {
     const ok = run(FOLLOWS);
     expect(ok.pass).toBe(true);

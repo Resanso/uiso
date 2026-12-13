@@ -213,6 +213,8 @@ export function buildSpec(refs, opts = {}) {
       type: { name: T.name, ratio: T.metrics.type.display && T.metrics.type.body ? Math.round((T.metrics.type.display / T.metrics.type.body) * 100) / 100 : null, displayWeight: T.metrics.type.displayWeight || null, tracking: T.metrics.type.displayTracking ?? null },
       details: { name: D.name, cardRadius: D.metrics.radius.card || null, pill: !!D.metrics.button?.pill, buttonHeight: D.metrics.button?.height || null },
     };
+    // a reference known only from a screenshot (help/changelog page around it): its page numbers are not the app's
+    for (const [role, r] of [['layout', L], ['type', T], ['details', D]]) if (r.uiWhere === 'image') spec.fidelity[role].fromScreenshot = true;
     // arrangement of the layout reference (DOM for live screens, vision for screenshot references)
     const st = L.structureSource === 'none' ? null : normalizeStructure(L.structure || L.metrics.structure);
     if (st) spec.fidelity.structure = { name: L.name, source: L.structureSource || 'dom', ...st };
