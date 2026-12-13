@@ -81,3 +81,23 @@ Mini Pen `execute` (JS, sandbox vm):
 1. **Tidak ada generator gambar.** pen.dev membuat foto dokumenter sesuai adegan yang diminta. Mini Pen hanya bisa mencari foto CC di Openverse. Hasilnya bergantung pada apa yang tersedia: konteks Indonesia yang spesifik sering tidak ada, dan cahaya atau palet antarfoto tidak selalu seragam. Untuk mockup produk, Mini Pen memakai desain nyatanya sendiri (`Showcase`), yang justru lebih jujur daripada gambar hasil generator.
 2. **Tanpa shader GPU.** Latar dan tekstur dibuat dari gradien CSS dan SVG.
 3. **Archetype lebih sedikit** (12 vs sekitar 60). Kekurangan ini diimbangi oleh riset referensi nyata dan ciri khasnya.
+
+## 6. Uji paritas: brief uiso yang sama, lewat UI Mini Pen
+
+Brief uiso persis sama, riset otomatis menyala, proyek baru, dijalankan lewat UI (`f-run.mjs`). Riset memilih MagicPath (layout & ritme), Linear (tipografi), dan Framer (detail komponen). Ciri khas dan peran warnanya masuk ke spek. Durasi run 27 menit: riset 137 detik, desain 957 detik, lalu 3 putaran kritik. Claude membuat contoh Tagih.id, Kopikita, Halo Klinik, dan Sewa Lab sebagai layar nyata, lalu menampilkannya di mockup lewat `Showcase` dan `PhoneFrame`. Ada satu foto Openverse yang dikreditkan di footer.
+
+![Mini Pen v1 vs v2 vs pen.dev](screenshots/paritas-uiso/perbandingan-v1-v2-pendev.jpg)
+![Referensi vs v2 vs pen.dev](screenshots/paritas-uiso/referensi-vs-v2-vs-pendev.jpg)
+
+**Skor di dalam Mini Pen (v2):** aturan 95/100 dengan 0 error. Skor selera juri visual akhir 74. Puncaknya 84 di salah satu Critique Claude, tetapi turun lagi. Batas 80 belum tercapai, jadi v2 belum lulus gerbang selera. Catatan juri: palet hijau memikul terlalu banyak peran, belum ada foto di mockup Kopikita/Klinik, dan sebagian section (tiga referensi + tabel spek, kanvas = kode) masih kecil dan padat teks.
+
+**Juri buta** (`scripts/blind-judge.mjs`, Claude Opus vision, urutan acak, tanpa label, gambar diiris dari atas ke bawah):
+
+| Pasangan | Run | Rata-rata keseluruhan | Pilihan | "Setara" (selisih ≤ ~1) |
+|---|---|---|---|---|
+| Mini Pen v1 vs pen.dev | 3 | 6,3 vs 8,8 | pen.dev 3/3 | 0/3 |
+| Mini Pen v2 vs pen.dev | 5 | 8,0 vs 8,3 | pen.dev 5/5 | 5/5 |
+
+Per kriteria (v2 vs pen.dev): daya tarik 7,1 vs 8,7 · imagery 7,1 vs 8,9 · warna 7,0 vs 7,8 · variasi section 9,0 vs 7,7 · kelengkapan struktur 9,0 vs 8,1 · copy spesifik 9,0 vs 8,0 · polish 8,0 vs 8,5. Data lengkapnya ada di `screenshots/paritas-uiso/juri-buta-*.json`.
+
+**Kesimpulan jujur.** Kualitas dan struktur v2 dinilai setara dengan pen.dev di kelima run. v2 unggul di variasi section, kelengkapan, dan copy. Meski begitu, pen.dev tetap dipilih di kelima run karena kesan pertamanya: judul editorial besar, anotasi di kanvas, dan foto dokumenter hasil generator. Selisih terbesar ada di imagery (7,1 vs 8,9), yaitu persis bagian yang tidak bisa ditiru tanpa generator gambar. Catatan metodologi: juri di dalam loop Mini Pen melihat pen.dev sebagai jangkar "disukai" di pustaka selera, sedangkan juri buta adalah panggilan terpisah tanpa label.

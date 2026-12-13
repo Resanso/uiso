@@ -302,6 +302,8 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
     }
     const top = srcDoc.children.find((t) => t.id === src.frame || t.name === src.frame);
     if (!top) throw new Error(`Showcase: layar "${src.frame}" tidak ditemukan${src.project ? ' di ' + src.project : ''}`);
+    // a screen of this document drawn only to be shown inside a mockup is source material, not a page to critique
+    if (!src.project) (state.showcaseSources ||= new Set()).add(top.id);
     const [shot] = await screenshot(srcDoc, [top.id], { scale: src.scale || 1, theme: top.theme || 'light', maxPx: Math.max(200, Math.min(8000, Number(src.height) || 8000)) });
     return { url: save(shot.png, 'png', (src.project || 'here') + top.id + JSON.stringify(src) + Date.now()), width: shot.width, height: Math.min(shot.height, Number(src.height) || shot.height), name: top.name };
   }

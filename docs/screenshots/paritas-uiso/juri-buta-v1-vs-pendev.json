@@ -1,0 +1,139 @@
+{
+ "a": "uiso-v1.png",
+ "b": "uiso-pendev.png",
+ "model": "claude-opus-5-5",
+ "runs": [
+  {
+   "order": "AB",
+   "ms": 10785,
+   "A": {
+    "attractiveness": 6,
+    "imagery": 4,
+    "color": 4,
+    "section_variety": 6,
+    "structure_completeness": 5,
+    "copy_specificity": 8,
+    "polish": 7,
+    "overall": 6
+   },
+   "B": {
+    "attractiveness": 9,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 9
+   },
+   "prefer": "B",
+   "comparable": false,
+   "why": "Y fully delivers on the brief. It has a rich Figma-like canvas hero with annotated research references, a direct 'generic AI vs uiso' comparison that proves the core promise visually, audience cards for developer and founder, an example gallery, rupiah pricing, an FAQ and a strong CTA. X is restrained and coherent, and its copy is sharp and research-centric (the research log, type-scale chart and comparison table). However, its monochrome dark palette, wireframe-only imagery and missing pricing and FAQ make it feel sparse and less convincing for a premium tool.",
+   "best": {
+    "A": "The 'Catatan riset' table and measured type-scale chart concretely show that every design decision has a source, which is a distinctive and credible take on the product's core claim.",
+    "B": "The side-by-side 'Brief yang sama, dua hasil yang sangat berbeda' section instantly demonstrates the value over generic AI generators, backed by a detailed annotated canvas hero."
+   },
+   "weak": {
+    "A": "Almost entirely black-and-white with low-contrast tiny body text. The imagery is only wireframes, and there is no pricing section, no FAQ and no social proof, despite 'Harga' appearing in the nav.",
+    "B": "It is dense and somewhat conventional SaaS layout-wise. Small orange/red handwritten annotations and mono labels are hard to read, and the saturated blue CTA block competes slightly with an otherwise warm, editorial palette."
+   }
+  },
+  {
+   "order": "AB",
+   "ms": 11502,
+   "A": {
+    "attractiveness": 6,
+    "imagery": 4,
+    "color": 4,
+    "section_variety": 6,
+    "structure_completeness": 6,
+    "copy_specificity": 8,
+    "polish": 7,
+    "overall": 6
+   },
+   "B": {
+    "attractiveness": 9,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 9,
+    "structure_completeness": 10,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 9
+   },
+   "prefer": "B",
+   "comparable": false,
+   "why": "Y does more to prove the product's core promise: its side-by-side 'generator AI biasa vs uiso' comparison, rich canvas mockup with annotated references, real photography, and examples give a premium, concrete feel. It also covers every expected section (stats, how it works, audience, examples, pricing in rupiah, FAQ, CTA, footer). X is tasteful and consistent with its monochrome research-led concept, but its all-black, low-contrast palette and thin type feel sparse and monotonous, and it lacks pricing, FAQ and social proof.",
+   "best": {
+    "A": "The 'Catatan riset' table and type-scale chart tie every design decision to a source reference, which is an unusually specific and credible expression of the 'research first' concept.",
+    "B": "The before/after comparison of the same brief (generic purple-gradient CoffeeCo vs researched Kopi Tanah) instantly demonstrates the value proposition, backed by a detailed annotated canvas hero."
+   },
+   "weak": {
+    "A": "Unrelenting black-on-black with tiny, low-contrast grey text and no imagery or accent color makes it feel flat and hard to read, and it omits pricing, FAQ and testimonials.",
+    "B": "Some density and small body text in the cards, plus a fairly conventional SaaS layout (blue CTA band, three-tier pricing) that slightly undercuts the 'not generic' message; the Tim tier pricing below Pro may confuse."
+   }
+  },
+  {
+   "order": "BA",
+   "ms": 11896,
+   "A": {
+    "attractiveness": 7,
+    "imagery": 5,
+    "color": 5,
+    "section_variety": 7,
+    "structure_completeness": 6,
+    "copy_specificity": 9,
+    "polish": 7,
+    "overall": 7
+   },
+   "B": {
+    "attractiveness": 8,
+    "imagery": 9,
+    "color": 8,
+    "section_variety": 9,
+    "structure_completeness": 9,
+    "copy_specificity": 9,
+    "polish": 8,
+    "overall": 8.5
+   },
+   "prefer": "B",
+   "comparable": false,
+   "why": "X is a complete, conversion-ready landing page. It has a rich canvas mockup in the hero, a side-by-side comparison of a generic AI output against uiso's output that proves the core claim, real photography, audience cards, example results, rupiah pricing, an FAQ, a strong blue CTA and a full footer. Y has a confident, refined dark monochrome look and very specific research-oriented copy, but it has no imagery, little color variety, and no pricing or FAQ. Y's small grey text on black also hurts readability, which makes it feel more like a manifesto than a complete landing page.",
+   "best": {
+    "B": "The 'Brief yang sama, dua hasil yang sangat berbeda' section shows the product's value directly: a generic purple-gradient output next to a Kopi Tanah result with specific reasoning for each difference.",
+    "A": "The 'Catatan riset' table (decision, source, measured value, where it is applied) makes the 'riset dulu' promise concrete and credible for a developer audience."
+   },
+   "weak": {
+    "B": "The bright blue accent and the pricing and FAQ layout look like a standard SaaS template, which slightly undercuts the 'tidak generik' message. Some text in the cara-kerja and example cards is also very small.",
+    "A": "It has no pricing or FAQ and little imagery. Contrast is low on body text, and the canvas mockup and variant cards are wireframe-like placeholders, so the product feels less tangible and the page feels thin and monotonous."
+   }
+  }
+ ],
+ "summary": {
+  "runs": 3,
+  "preferA": 0,
+  "preferB": 3,
+  "ties": 0,
+  "comparable": 0,
+  "A": {
+   "attractiveness": 6.3,
+   "imagery": 4.3,
+   "color": 4.3,
+   "section_variety": 6.3,
+   "structure_completeness": 5.7,
+   "copy_specificity": 8.3,
+   "polish": 7,
+   "overall": 6.3
+  },
+  "B": {
+   "attractiveness": 8.7,
+   "imagery": 9,
+   "color": 8,
+   "section_variety": 9,
+   "structure_completeness": 9.3,
+   "copy_specificity": 9,
+   "polish": 8,
+   "overall": 8.8
+  }
+ }
+}
