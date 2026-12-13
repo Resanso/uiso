@@ -172,6 +172,24 @@ describe('design engine: coba-design fixes', () => {
     const ok = critique({ doc: { variables: {}, children: [] }, top, probe: pr, problems: {}, spec });
     expect(ok.checks.find((x) => x.id === 'type-roles').pass).toBe(true);
   });
+  it('typography escalation: a 96px heading breaks the type-scale rule before, passes after the scale is raised', async () => {
+    const { escalateTypeScale } = await import('../../server/design/explore.js');
+    const spec = buildSpec([{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }], { surface: 'landing' });
+    const fam = spec.fonts.body;
+    const pr = probe();
+    pr.texts = [T({ id: 'hero', size: 96, len: 20, family: fam })];
+    const top = { id: 'S', type: 'frame', name: 'L', children: [{ id: 'hero', type: 'text', content: 'Riset jadi desain', fontSize: '$size.display' }] };
+    const before = critique({ doc: { variables: {}, children: [] }, top, probe: pr, problems: {}, spec });
+    expect(before.checks.find((x) => x.id === 'type-scale').pass).toBe(false);
+    const after = critique({ doc: { variables: {}, children: [] }, top, probe: pr, problems: {}, spec: escalateTypeScale(spec) });
+    expect(after.checks.find((x) => x.id === 'type-scale').pass).toBe(true);
+  });
+  it('judge coverage reaches the end of long landing pages', async () => {
+    const { JUDGE_MAX_PX, JUDGE_MAX_SLICES } = await import('../../server/design/engine.js');
+    expect(JUDGE_MAX_PX).toBeGreaterThanOrEqual(16000);
+    // 800 px wide slices of 1500 px from a 1440 px page: the slice budget must cover the screenshot cap
+    expect(JUDGE_MAX_SLICES * 1500 / (800 / 1440)).toBeGreaterThanOrEqual(JUDGE_MAX_PX);
+  });
   it('sectionOutline: sections in order, overlays skipped, geometry and cards without copy text', async () => {
     const { sectionOutline } = await import('../../server/design/engine.js');
     const pr = probe({

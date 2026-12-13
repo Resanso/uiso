@@ -35,9 +35,10 @@ export function anchorScores(item) {
   return Object.fromEntries(KEYS.map((k) => [k, Number.isFinite(Number(s[k])) ? Number(s[k]) : d]));
 }
 
-export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [] }) {
+export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [], keys = null }) {
   const moves = spec?.signature?.moves || [];
-  const rubric = CRITERIA.map((c) => `- ${c.key}: ${Object.entries(c.bands).map(([n, t]) => `${n} = ${t}`).join('; ')}`).join('\n');
+  const crit = keys ? CRITERIA.filter((c) => keys.includes(c.key)) : CRITERIA;
+  const rubric = crit.map((c) => `- ${c.key}: ${Object.entries(c.bands).map(([n, t]) => `${n} = ${t}`).join('; ')}`).join('\n');
   const anch = anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} anchor "${a.title}" (${a.imageNote}), owner's note: ${a.note}. Its FIXED reference scores: ${KEYS.map((k) => `${k} ${a.scores?.[k] ?? '?'}`).join(', ')}.`);
   return [
     'You are a senior product/brand designer judging a landing page or app screen produced by a design tool. Score it with the rubric below. Be consistent: the same design must always get the same scores.',
@@ -48,7 +49,8 @@ export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', re
     moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}` : '',
     taste || '',
     'For each criterion first compare with the anchors, then give the integer. Then list concrete fixes for the weakest criteria.',
-    `Reply with JSON only: {"criteria":{${KEYS.map((k) => `"${k}":n`).join(',')}},"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, PickPhotos/Treat/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references and the liked anchor"}`,
+    keys ? 'PARTIAL DESIGN: this is one DIRECTION for the first screen only (hero + the section after it), not a whole page. Judge only the criteria listed; compare the first screens of the anchors.' : '',
+    `Reply with JSON only: {"criteria":{${crit.map((c) => `"${c.key}":n`).join(',')}},"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, PickPhotos/Treat/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references and the liked anchor"}`,
   ]
     .filter(Boolean)
     .join('\n\n');

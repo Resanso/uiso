@@ -1,6 +1,7 @@
 // Design engine panel: reference board → extracted spec → generate → automatic critique results.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon, api, useEditor, Segmented } from './ui.jsx';
+import { Directions } from './RunProgress.jsx';
 import { runSummary } from '@shared/runSummary.js';
 
 const QUICK = ['https://linear.app', 'https://vercel.com', 'https://stripe.com'];
@@ -432,6 +433,8 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
   const [rounds, setRounds] = useState(3);
   const [model, setModel] = useState(state.defaultModel);
   const [target, setTarget] = useState('');
+  const [explore, setExplore] = useState(false);
+  const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
     api('/api/design').then(setDs).catch(() => {});
@@ -612,7 +615,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
         </div>
         <div className="row gap">
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))} aria-label="Putaran kritik maksimal">
-            {[1, 2, 3, 4].map((n) => (
+            {[1, 2, 3, 4, 5, 6].map((n) => (
               <option key={n} value={n}>
                 maks {n} putaran
               </option>
@@ -624,13 +627,19 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
             ))}
           </select>
         </div>
+        <label className="de-check-row">
+          <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} data-testid="engine-fresh" /> Mulai dari kanvas kosong (layout dan percakapan lama tidak dipakai)
+        </label>
+        <label className="de-check-row">
+          <input type="checkbox" checked={explore} onChange={(e) => setExplore(e.target.checked)} data-testid="engine-explore" /> Jelajahi 3 arah layar pertama dulu, juri memilih pemenang
+        </label>
         <button
           className="primary"
           disabled={busy || !!ds.busy || (!ds.spec && (settings.research || 'auto') !== 'auto') || !brief.trim()}
           data-testid="engine-run"
           onClick={() =>
             run('Mengirim…', async () => {
-              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds }, model, effort: 'high', preset: 'auto' } });
+              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds, explore, fresh }, model, effort: 'high', preset: 'auto' } });
             })
           }
         >
@@ -646,6 +655,17 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           </div>
         )}
       </section>
+
+      {ds.directions?.items?.length > 0 && (
+        <section className="de-section" data-testid="directions">
+          <div className="de-title">
+            <Icon name="git-branch" size={14} /> Arah layar pertama
+          </div>
+          <p className="de-help">Tiga arah dibangun di kanvas dan dinilai juri selera (median 3 sampel). Pemenang dilanjutkan menjadi halaman penuh; arah lain tidak ikut dikritik.</p>
+          <Directions items={ds.directions.items} winner={ds.directions.winner} />
+          {ds.directions.items.map((d) => d.verdict && <div key={d.letter} className="de-meta"><b>{d.letter}</b>: {d.verdict}</div>)}
+        </section>
+      )}
 
       <Taste items={ds.taste || []} screenId={screenId} screens={screens} work={work} run={run} />
 

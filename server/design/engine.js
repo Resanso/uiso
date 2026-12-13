@@ -15,7 +15,11 @@ import { RESEARCH_MODELS } from './llm.js';
 import { TasteLibrary } from './taste.js';
 import { screenshot } from '../layout.js';
 import { judgePrompt, legacyJudgePrompt, parseJudge, heuristicJudge, runJudge, anchorScores, SAMPLES as JUDGE_SAMPLES } from './judge.js';
+/** Full-page judge coverage: long landing pages (FAQ, closing CTA, footer) must reach the judge. */
+export const JUDGE_MAX_PX = 20000;
+export const JUDGE_MAX_SLICES = 9;
 import { photosInDoc } from './assets.js';
+import { planPrompt, normalizeDirections, fallbackDirections, DIRECTION_CRITERIA } from './explore.js';
 
 // research made by an older pipeline (no app-UI classification / structure) is redone, never reused
 export const CACHE_VERSION = 3;
@@ -61,7 +65,7 @@ export class DesignEngine {
   }
   publicState() {
     const { refs, selected, spec, settings, critiques, runs, research, pinned } = this.s;
-    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list() };
+    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null };
   }
   emit(extra = {}) {
     this.broadcast({ type: 'design', state: this.publicState(), ...extra });
@@ -472,7 +476,7 @@ export class DesignEngine {
   /** Visual judge: the rendered screen (slices) next to the references and the owner's taste anchors. */
   async judge(doc, top, report) {
     if (!this.llm) return heuristicJudge(report);
-    const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: 9000 });
+    const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: JUDGE_MAX_PX });
     return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`);
   }
 
@@ -481,9 +485,9 @@ export class DesignEngine {
    * references and calibration anchors with fixed scores, `samples` independent calls combined by median.
    * legacy:true = the previous single-sample prompt (only for the stability comparison).
    */
-  async judgeImage(src, { samples = JUDGE_SAMPLES, legacy = false, useCache = true } = {}) {
+  async judgeImage(src, { samples = JUDGE_SAMPLES, legacy = false, useCache = true, keys = null } = {}) {
     if (!this.llm) throw new Error('Juri visual butuh model (mode mock tidak punya).');
-    const res = await sliceImage(src, { targetWidth: 800, sliceHeight: 1500, maxSlices: 6 });
+    const res = await sliceImage(src, { targetWidth: 800, sliceHeight: 1500, maxSlices: JUDGE_MAX_SLICES });
     const images = [...res.slices];
     const resultNote = `images 1–${images.length} = the design being judged, top to bottom${res.truncated ? ' (cut off)' : ''}.`;
     const spec = this.s.spec;
@@ -514,7 +518,43 @@ export class DesignEngine {
       if (!j) throw new Error('jawaban juri tidak terbaca');
       return j;
     }
-    return runJudge({ call, prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors }), images, samples, useCache });
+    return runJudge({ call, prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors, keys }), images, samples, useCache });
+  }
+
+  // ---------- divergent exploration ----------
+  /** Three bold directions for the first screen (planner model); fixed strategies when no model. */
+  async planDirections(brief) {
+    if (!this.llm) return fallbackDirections();
+    const spec = this.s.spec;
+    const specText = spec ? `${spec.type?.scale?.map((x) => `${x.role} ${x.size}`).join(', ') || ''}; fonts ${spec.fonts?.heading}/${spec.fonts?.body}; colour roles: ${(spec.color?.roles || []).map((r) => `${r.hex} ${r.job}`).join('; ')}` : '';
+    try {
+      const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief) }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
+      return normalizeDirections(parseJson(r.text));
+    } catch {
+      return fallbackDirections();
+    }
+  }
+
+  /** Score one direction frame (hero + next section) with the stable judge; saves a thumbnail. */
+  async judgeDirection(doc, frameId) {
+    const top = topLevelOf(doc, frameId);
+    if (!top) throw new Error('Frame arah tidak ditemukan');
+    const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: 4000 });
+    const src = `data:image/png;base64,${shot.png.toString('base64')}`;
+    let thumb = null;
+    if (this.assetsDir) {
+      const t = await sliceImage(src, { targetWidth: 720, sliceHeight: 1400, maxSlices: 1 });
+      thumb = `arah-${top.id}.jpg`;
+      fs.mkdirSync(this.assetsDir, { recursive: true });
+      fs.writeFileSync(path.join(this.assetsDir, thumb), Buffer.from(t.slices[0], 'base64'));
+    }
+    const judge = this.llm ? await this.judgeImage(src, { keys: DIRECTION_CRITERIA }) : { score: 60, criteria: null, verdict: 'Perkiraan tanpa model.', heuristic: true };
+    return { frameId: top.id, frameName: top.name, score: judge.score, criteria: judge.criteria, verdict: judge.verdict, samples: judge.samples, spread: judge.spread, thumb: thumb ? `/assets/${thumb}?v=${Date.now()}` : null };
+  }
+  setDirections(x) {
+    this.s.directions = x;
+    this.save();
+    this.emit();
   }
 
   // ---------- generation briefing ----------

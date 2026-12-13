@@ -292,6 +292,28 @@ function Critique({ p, now }) {
   );
 }
 
+const DIR_STATUS = { menunggu: 'menunggu', dibangun: 'dibangun…', dinilai: 'dinilai juri…', selesai: '', gagal: 'gagal' };
+/** Three first-screen directions side by side: thumbnail, strategy, taste score; the winner is marked. */
+export function Directions({ items, winner }) {
+  return (
+    <div className="rp-dirs" data-testid="rp-directions">
+      {items.map((d) => (
+        <div key={d.letter} className={`rp-dir ${d.status} ${winner === d.letter ? 'win' : ''}`} data-testid="rp-dir" data-status={d.status}>
+          <div className="rp-dir-img">{d.thumb ? <img src={d.thumb} alt="" /> : <span className="rp-skel-img" />}</div>
+          <div className="rp-dir-meta">
+            <b>
+              {d.letter} · {d.name}
+            </b>
+            <span>{d.strategy}</span>
+          </div>
+          <div className="rp-dir-score">{Number.isFinite(d.score) ? <CountUp value={d.score} /> : <em>{DIR_STATUS[d.status] ?? d.status}</em>}</div>
+          {winner === d.letter && <span className="rp-dir-win">dipilih</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function RunProgress({ progress: p, ds, activity }) {
   const [hidden, setHidden] = useState(false);
   const now = useNow(p.active);
@@ -354,6 +376,7 @@ export function RunProgress({ progress: p, ds, activity }) {
           {ph === 'desain' && (
             <div className="rp-body">
               {ds?.spec && p.phases.spec && !p.phases.spec.skipped && <SpecTokens spec={ds.spec} compact />}
+              {p.directions?.length > 0 && <Directions items={p.directions} winner={p.directionWinner} />}
               <Steps steps={desainSteps} now={now} hint={activity || 'Claude membaca brief dan spesifikasi…'} />
               {p.lastCritique && (
                 // Claude checks its own work while building: the score moves up live between checks

@@ -17,6 +17,7 @@ import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
 import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
+import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -301,16 +302,28 @@ app.post('/api/chat', async (req, res) => {
         id: top.id,
         name: top.name || r.name,
         score: r.score,
-        taste: r.taste ? { score: r.taste.score, pass: r.taste.pass, verdict: r.taste.verdict, heuristic: !!r.taste.heuristic, sections: (r.taste.sections || []).slice(0, 4) } : null,
+        taste: r.taste ? { score: r.taste.score, pass: r.taste.pass, criteria: r.taste.criteria || null, verdict: r.taste.verdict, heuristic: !!r.taste.heuristic, sections: (r.taste.sections || []).slice(0, 4) } : null,
         pass: r.pass,
         round: r.round || 1,
         source: r.source,
         checks: r.checks.map((c) => ({ id: c.id, label: c.label, group: c.group, pass: c.pass, severity: c.severity })),
         failNodes: [...new Set(r.checks.filter((c) => !c.pass).flatMap((c) => c.nodes || []))].slice(0, 24),
       });
-    phase('desain', { label: 'Claude mendesain di kanvas', estimate: eng ? undefined : { riset: 0, spec: 0, desain: est.desain, kritik: 0 } });
+    // fresh start: the old conversation and the old screens are not a starting point (no anchoring)
+    if (eng && engine.fresh) {
+      session.ccSessionId = null;
+      session.messages = [];
+      const old = store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference').map((t) => t.name || t.id);
+      content.unshift({ type: 'text', text: `MULAI DARI KANVAS KOSONG: layar lama di dokumen (${old.join(', ') || 'tidak ada'}) BUKAN titik awal. Jangan membuka (Get/Outline/TakeScreenshot), menyalin, atau mengubahnya. Brief, riset, spesifikasi, dan pustaka selera tetap berlaku; layout lama tidak. Bangun layar baru di ruang kosong (FindEmptySpace).` });
+      emit({ type: 'status', text: `Mulai dari kanvas kosong: percakapan dan layout lama tidak dipakai (${old.length} layar lama dibiarkan).` });
+    }
+    phase('desain', { label: eng && engine.explore && provider.id !== 'mock' ? 'Eksplorasi 3 arah layar pertama' : 'Claude mendesain di kanvas', estimate: eng ? undefined : { riset: 0, spec: 0, desain: est.desain, kritik: 0 } });
     mark('desain');
-    await runProvider(content, text);
+    if (eng && engine.explore && provider.id !== 'mock') await exploreDirections({ text, content, before, emit, runProvider });
+    else {
+      if (eng && engine.explore) emit({ type: 'status', text: 'Mode mock: eksplorasi 3 arah butuh Claude; langsung mendesain.' });
+      await runProvider(content, text);
+    }
     if (provider.id !== 'mock') learn('desain', Date.now() - t.desain);
     if (eng) {
       mark('kritik');
@@ -331,6 +344,64 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+/** Divergent exploration: 3 bold first-screen directions, each scored by the stable taste judge; the winner continues. */
+async function exploreDirections({ text, content, before, emit, runProvider }) {
+  const de = session.designEngine;
+  const dirs = await de.planDirections(text);
+  const items = dirs.map((d, i) => ({ ...d, letter: LETTERS[i], frameName: directionFrameName(i, d), status: 'menunggu', score: null }));
+  const state = { at: new Date().toISOString(), brief: String(text).trim(), items, winner: null };
+  const publish = () => {
+    emit({ type: 'directions', items: items.map(({ letter, name, strategy, status, score, criteria, thumb, frameId, verdict, spread }) => ({ letter, name, strategy, status, score, criteria, thumb, frameId, verdict, spread })), winner: state.winner });
+    de.setDirections(state);
+  };
+  emit({ type: 'status', text: `Tiga arah layar pertama: ${items.map((d) => `${d.letter} ${d.name} (${d.strategy})`).join(' · ')}` });
+  publish();
+  const used = new Set();
+  for (let i = 0; i < items.length; i++) {
+    if (session.abort?.signal.aborted) break;
+    const d = items[i];
+    d.status = 'dibangun';
+    publish();
+    const msg = directionText(d, i, { first: i === 0 });
+    await runProvider(i === 0 ? [...content, { type: 'text', text: msg }] : [{ type: 'text', text: msg }], msg);
+    const fresh = store.doc.children.filter((t) => t.type === 'frame' && !before.has(t.id) && !used.has(t.id));
+    const f = fresh.find((t) => t.name === d.frameName) || fresh.find((t) => String(t.name || '').startsWith(`Arah ${d.letter}`)) || fresh[fresh.length - 1];
+    if (!f) {
+      d.status = 'gagal';
+      publish();
+      continue;
+    }
+    used.add(f.id);
+    d.status = 'dinilai';
+    d.frameId = f.id;
+    publish();
+    try {
+      Object.assign(d, await de.judgeDirection(store.doc, f.id), { status: 'selesai' });
+    } catch (e) {
+      d.status = 'gagal';
+      d.verdict = e.message;
+    }
+    publish();
+    emit({ type: 'status', text: `Arah ${d.letter} (${d.name}): skor selera ${d.score ?? '—'}${d.spread != null ? ` (sebaran ${d.spread})` : ''}` });
+  }
+  const done = items.filter((d) => d.status === 'selesai' && Number.isFinite(d.score));
+  if (!done.length) {
+    emit({ type: 'status', text: 'Eksplorasi gagal menghasilkan arah yang bisa dinilai; lanjut mendesain langsung.' });
+    return runProvider([{ type: 'text', text: 'Lanjutkan: bangun halaman penuh dari brief di frame baru.' }], 'lanjut');
+  }
+  const winner = done.slice().sort((a, b) => b.score - a.score)[0];
+  const product = (String(text).match(/untuk\s+([\p{L}\d.-]+)/u) || [])[1] || 'Halaman';
+  winner.pageName = `${product} — Landing (${winner.name})`;
+  state.winner = winner.letter;
+  // the other directions stay on the canvas as exploration notes; the critique loop skips them
+  for (const d of items) if (d !== winner && d.frameId) (session.showcaseSources ||= new Set()).add(d.frameId);
+  publish();
+  const scores = done.map((d) => `${d.letter} ${d.score}`).join(', ');
+  emit({ type: 'status', text: `Pemenang: Arah ${winner.letter} (${winner.name}), skor selera ${winner.score}; semua arah: ${scores}.` });
+  const msg = continueText(winner, `skor semua arah: ${scores}`);
+  await runProvider([{ type: 'text', text: msg }], msg);
+}
+
 /** After a design-engine run: critique every screen the run created/changed; send failures back until pass. */
 async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, phase = () => {} }) {
   const de = session.designEngine;
@@ -341,11 +412,13 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
     return emit({ type: 'status', text: 'Kritik otomatis: tidak ada layar baru atau berubah.' });
   }
   const run = { at: new Date().toISOString(), screens: ids, rounds: [] };
+  const tasteHist = {};
   for (let round = 1; round <= rounds; round++) {
     if (session.abort?.signal.aborted) break;
     const reports = [];
     phase('kritik', { round, label: `Kritik otomatis putaran ${round}` });
     for (const id of touched().length ? touched() : ids) reports.push(await de.critique(store.doc, id, { round, judge: true }));
+    for (const r of reports) if (r.taste && !r.taste.heuristic) (tasteHist[r.topId] ||= []).push(r.taste.score);
     run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, taste: r.taste?.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
     const failing = reports.filter((r) => !r.pass);
     emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.taste ? ` · selera ${r.taste.score}` : ''}${r.pass ? ' ✓' : ''}`).join(' · ')}` });
@@ -358,7 +431,28 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
       emit({ type: 'status', text: 'Mode mock: revisi otomatis butuh Claude, jadi loop berhenti di sini.' });
       break;
     }
-    const text = failing.map(critiqueText).join('\n\n') + '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.';
+    // escalation: when the taste score stalls, the next round makes a structural change at the biggest weakness
+    const escalations = [];
+    for (const r of failing) {
+      if (!r.taste || r.taste.heuristic) continue;
+      const hist = (tasteHist[r.topId] ||= []);
+      if (isStalled(hist)) {
+        const weak = pickWeakness(r.taste.criteria);
+        if (weak === 'typography') {
+          const next = escalateTypeScale(de.s.spec);
+          if (next) {
+            de.s.spec = next;
+            de.save();
+            await mutate('Design engine: skala tipe dinaikkan (eskalasi)', (d) => D.setVariables(d, next.variables), 'ai');
+            emit({ type: 'status', text: `Eskalasi tipografi: skala spesifikasi dinaikkan (display ${next.type.scale.find((x) => x.role === 'display').size}, h1 ${next.type.scale.find((x) => x.role === 'h1').size}) agar aturan dan juri sepakat.` });
+          }
+        }
+        escalations.push(escalationText(weak, r.taste, hist));
+        run.escalations = [...(run.escalations || []), { round, id: r.topId, weakness: weak, hist: hist.slice() }];
+        emit({ type: 'status', text: `Eskalasi ${r.name}: skor selera macet (${hist.join(' → ')}); kelemahan terbesar ${weak}, putaran berikut wajib perubahan struktural.` });
+      }
+    }
+    const text = failing.map(critiqueText).join('\n\n') + (escalations.length ? '\n\n' + escalations.join('\n\n') + '\n\nKerjakan ESKALASI di atas lebih dulu (perubahan struktural), lalu perbaiki error yang tersisa. Panggil Critique lagi. Tutup dengan ringkasan singkat apa yang diubah.' : '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.');
     phase('revisi', { round, label: `Memperbaiki ${failing.reduce((n, r) => n + r.errors + r.warnings, 0)} temuan putaran ${round}` });
     emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100${r.taste ? `, selera ${r.taste.score}` : ''}, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
     await runProvider([{ type: 'text', text }], text);

@@ -144,3 +144,56 @@ Claude memperbaiki layar v2 di tempatnya. Hero kini berupa pita gelap dengan glo
 - Imagery dan kesan pertama masih di bawah pen.dev, meski selisihnya mengecil (imagery dari 1,8 menjadi 1,0; kesan pertama dari 1,6 menjadi 0,8).
 - Juri buta lebih sering memilih v3 karena kedalaman dan buktinya, sedangkan pen.dev tetap menang di hero editorial dan foto hasil generator.
 - v3 adalah iterasi di atas v2, bukan desain baru dari nol.
+
+## 8. v4: kanvas kosong, 3 arah, eskalasi (uji di proyek uiso yang sama)
+
+v3 macet karena hanya memoles tata letak v2. v4 mengubah mesinnya, bukan satu halaman:
+
+- **Tanpa jangkar.** Opsi *Mulai dari kanvas kosong* (tab Design engine) mereset sesi Claude dan meminta desain baru dari nol. Brief, riset, dan pustaka selera tetap dipakai; tata letak lama tidak.
+- **Eksplorasi divergen.** Opsi *Eksplorasi 3 arah* membangun hero + section berikutnya dalam tiga arah yang sengaja berbeda: A dipimpin gambar, B UI produk berlapis, C tipografi + bidang warna. Ketiganya dinilai juri selera stabil (median 3 sampel, kriteria parsial) dan ditampilkan berdampingan di panel progres dan di tab Design engine. Pemenang dilanjutkan menjadi halaman penuh. Arah yang kalah tetap di kanvas tetapi tidak ikut dikritik.
+- **Eskalasi.** Kalau skor selera macet (putaran terakhir menambah kurang dari 3 poin di atas putaran terbaik sebelumnya), kelemahan terbesar dipilih dari kesan pertama, imagery, warna, atau tipografi. Putaran berikutnya wajib membuat perubahan struktural di sana.
+- **Eskalasi tipografi menaikkan skala spesifikasi** (display 96, h1 56 lewat `$size.*`), supaya aturan dan juri sepakat. Perbaikan ini dibuat setelah run v4: di run itu, eskalasi meminta judul 88–120 px, sementara aturan skala tipe masih mengunci display 44. Akibatnya skor aturan turun.
+- **Juri melihat seluruh halaman.** Batas screenshot juri naik dari 9.000 menjadi 20.000 px, dan jumlah irisan dari 6 menjadi 9. Di run v4, juri beberapa kali mengira halaman berakhir di harga.
+
+### Tiga arah (layar pertama, juri selera stabil)
+
+| Arah | Strategi | Skor | Kesan pertama / imagery / warna / tipografi |
+|---|---|---|---|
+| A · Meja Studio Senja | dipimpin gambar | 74 | 8 / 7 / 7 / 7 |
+| **B · Kanvas Berlapis Cahaya** | UI produk berlapis | **76 (menang)** | 8 / 8 / 7 / 7 |
+| C · Biru Lawan Generik | tipografi + bidang warna | 63 | 6 / 5 / 6 / 8 |
+
+![Tiga arah](screenshots/eksplorasi-v4/tiga-arah.jpg)
+![Panel arah di UI](screenshots/eksplorasi-v4/panel-arah.png)
+
+### Putaran (arah B menjadi halaman penuh, 5 putaran, ±38 menit)
+
+| Putaran | Aturan | Selera | Perubahan |
+|---|---|---|---|
+| 1 | 70 | 76 | halaman penuh dari arah B |
+| 2 | 80 | 77 | eskalasi tipografi: judul diperbesar |
+| 3 | 68 | 79 | eskalasi tipografi: kanvas hero 1320 px dimiringkan 2°, fade dipendekkan, anotasi dan stiker kutipan dibuang |
+| 4 | 63 | 77 | eskalasi tipografi: section pengembang-vs-pendiri dibuang |
+| 5 | 68 | 81 | batas putaran |
+
+Skor selera 81 di dalam run berasal dari satu pengukuran. **Pengukuran ulang dengan juri stabil** (3 × median 3 sampel, seluruh halaman) memberi 77 / 78 / 78. Jadi v4 **belum konsisten lolos 80**, walaupun naik dari v3 (74) dan v2 (~69). Aturan berakhir di 68 karena konflik skala tipe di atas, yang sekarang sudah diperbaiki.
+
+### Juri buta v4 vs pen.dev (5 run, tanpa label, urutan acak)
+
+| Kriteria | v4 | pen.dev |
+|---|---|---|
+| Kesan pertama | **8,8** | 8,0 |
+| Daya tarik | 8,0 | 8,0 |
+| Imagery | 8,0 | 8,0 |
+| Warna | **7,8** | 7,0 |
+| Variasi section | **9,0** | 7,2 |
+| Struktur & kelengkapan | 9,0 | 9,0 |
+| Copy spesifik | **9,0** | 8,0 |
+| Polish | 8,0 | 8,0 |
+| **Keseluruhan** | **8,6** | 8,0 |
+| Dipilih | **5/5** | 0/5 |
+
+Juri memilih v4 karena satu contoh (Panen Pagi) dibawa dari hero sampai harga, ada tabel jejak riset dan desain/kode berdampingan, dan ritme gelap/terang/mint. Kelemahan yang disebut juri: hero agak ramai, beberapa teks di mockup kecil, dan foto persona masih generik.
+
+![Layar pertama v1–v4 vs pen.dev](screenshots/eksplorasi-v4/layar-pertama-v1-v4-pendev.jpg)
+![Halaman penuh v1–v4 vs pen.dev](screenshots/eksplorasi-v4/side-v1-v4-pendev.jpg)

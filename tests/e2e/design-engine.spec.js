@@ -108,3 +108,23 @@ test('probe mengukur latar transparan seperti yang terlihat; mode tiru layout di
   const status = (await server.state()).log.find((e) => e.type === 'status' && /Design engine aktif/.test(e.text));
   expect(status.text).toMatch(/mode tiru layout .*outline \+ [1-9]\d* irisan/);
 });
+
+test('kanvas kosong + eksplorasi 3 arah: opsi terkirim; mode mock memberi tahu dan tetap mendesain', async ({ app, page, server }) => {
+  test.setTimeout(120_000);
+  await page.getByTestId('tab-design').click();
+  await page.getByTestId('research-mode').getByRole('radio', { name: 'Lewati' }).click();
+  await page.getByTestId('ref-url').fill(`${server.url}/demo/ref-saas.html`);
+  await page.getByTestId('ref-add').click();
+  await expect(page.locator('[data-testid^="ref-localhost"]')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('spec-build').click();
+  await page.getByTestId('engine-brief').fill('Landing page langganan kopi untuk pelanggan rumahan.');
+  await page.getByTestId('engine-fresh').check();
+  await page.getByTestId('engine-explore').check();
+  await page.getByTestId('engine-run').click();
+  await expect.poll(async () => (await server.state()).busy, { timeout: 10_000 }).toBe(true);
+  await server.waitIdle(90_000);
+  const log = (await server.state()).log;
+  expect(log.some((e) => e.type === 'status' && /Mulai dari kanvas kosong/.test(e.text))).toBe(true);
+  expect(log.some((e) => e.type === 'status' && /eksplorasi 3 arah butuh Claude/.test(e.text))).toBe(true);
+  expect(log.some((e) => e.type === 'status' && /Kritik otomatis putaran 1/.test(e.text))).toBe(true);
+});

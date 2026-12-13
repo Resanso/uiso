@@ -81,6 +81,9 @@ export function progressReducer(s, evt) {
       const lastCritique = { score: evt.score, pass: !!evt.pass, round: evt.round || 1, name: evt.name || '', checks: evt.checks || [], failNodes: evt.failNodes || [], taste: evt.taste || null };
       return { ...s, scores, lastCritique };
     }
+    case 'directions':
+      // divergent exploration: three first-screen directions with their taste scores and the winner
+      return { ...s, directions: evt.items || [], directionWinner: evt.winner || null };
     case 'done':
       if (!s.active) return s;
       return progressReducer(s, { type: 'phase', phase: 'selesai', at });
