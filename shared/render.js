@@ -102,17 +102,21 @@ function sizeCss(st, axis, v, parentLayout) {
 }
 
 /**
- * ctx: { doc, theme, comps, fonts:Map<family,Set<weight>>, warnings:[], mode:'canvas'|'export' }
+ * Compute how one node renders: element tag, attributes, inline style, leaf content and child layout.
+ * Shared by the string renderer (export, headless measurement) and the incremental DOM renderer (canvas),
+ * so the canvas and the exports can never disagree.
+ * ctx: { doc, theme, comps, fonts:Map<family,Set<weight>>, warnings:[], mode:'canvas'|'export'|'tailwind' }
+ * Returns null for hidden nodes. For instances (ref) the expanded node is returned as spec.node.
  */
-function renderNode(node, ctx, parentLayout, isTop) {
-  if (node.visible === false || node.enabled === false) return '';
+export function nodeSpec(node, ctx, parentLayout, isTop) {
+  if (node.visible === false || node.enabled === false) return null;
   if (node.type === 'ref') {
     const ex = expandRef(ctx.doc, node, ctx.comps);
     if (!ex) {
       ctx.warnings.push(`${node.id}: komponen "${node.ref}" tidak ditemukan`);
-      return '';
+      return null;
     }
-    return renderNode(ex, ctx, parentLayout, isTop);
+    return nodeSpec(ex, ctx, parentLayout, isTop);
   }
   const theme = node.theme || ctx.theme;
   const sub = theme !== ctx.theme ? { ...ctx, theme } : ctx;
@@ -124,8 +128,9 @@ function renderNode(node, ctx, parentLayout, isTop) {
     }
     return r;
   };
+  const absolute = isTop || parentLayout === 'none' || (node.position === 'absolute' && parentLayout);
   const st = { 'box-sizing': 'border-box' };
-  if (isTop || parentLayout === 'none') {
+  if (absolute) {
     st.position = 'absolute';
     st.left = `${node.x || 0}px`;
     st.top = `${node.y || 0}px`;
@@ -138,21 +143,25 @@ function renderNode(node, ctx, parentLayout, isTop) {
     st.animation = `mp-${a.type === 'fade' ? 'fade' : 'rise'} ${a.duration || 600}ms cubic-bezier(0.22,1,0.36,1) ${a.delay || 0}ms both`;
   }
 
-  const attrs = ctx.mode === 'export' ? {} : { 'data-id': node.id, 'data-type': node.type };
-  if (node.name && ctx.mode !== 'export') attrs['data-name'] = node.name;
+  const attrs = ctx.mode === 'export' || ctx.mode === 'tailwind' ? {} : { 'data-id': node.id, 'data-type': node.type };
+  if (node.name && attrs['data-id']) attrs['data-name'] = node.name;
+  const spec = { node, tag: 'div', attrs, st, ctx: sub, layout: null, html: null, text: null, children: null };
 
   if (node.type === 'icon') {
     const size = node.size || node.width || 24;
     Object.assign(st, { width: `${size}px`, height: `${size}px`, 'flex-shrink': '0', display: 'block' });
-    if (isTop || parentLayout === 'none') Object.assign(st, { left: `${node.x || 0}px`, top: `${node.y || 0}px` });
     if (!hasIcon(node.name)) ctx.warnings.push(`${node.id}: ikon Lucide "${node.name}" tidak ada`);
-    return el('div', attrs, st, iconSvg(node.name, size, R(node.color || node.fill || 'currentColor'), node.strokeWidth || 2), ctx);
+    spec.html = iconSvg(node.name, size, R(node.color || node.fill || 'currentColor'), node.strokeWidth || 2);
+    return spec;
   }
 
-  sizeCss(st, 'width', node.width, isTop ? null : parentLayout);
-  sizeCss(st, 'height', node.height, isTop ? null : parentLayout);
+  const flowParent = absolute ? null : parentLayout;
+  sizeCss(st, 'width', node.width, flowParent);
+  sizeCss(st, 'height', node.height, flowParent);
   if (node.minWidth) st['min-width'] = px(node.minWidth);
   if (node.maxWidth) st['max-width'] = px(node.maxWidth);
+  if (node.minHeight) st['min-height'] = px(node.minHeight);
+  if (node.maxHeight) st['max-height'] = px(node.maxHeight);
 
   if (node.cornerRadius !== undefined) {
     st['border-radius'] = Array.isArray(node.cornerRadius) ? node.cornerRadius.map((v) => px(R(v))).join(' ') : px(R(node.cornerRadius));
@@ -197,7 +206,9 @@ function renderNode(node, ctx, parentLayout, isTop) {
     }
     const bg = background(node.background, R);
     if (bg) Object.assign(st, bg);
-    return el('p', attrs, st, esc(node.content), ctx);
+    spec.tag = 'p';
+    spec.text = node.content;
+    return spec;
   }
 
   // frame / image
@@ -218,15 +229,26 @@ function renderNode(node, ctx, parentLayout, isTop) {
   const clip = node.clip ?? (isTop ? true : false);
   if (clip) {
     st.overflow = 'hidden';
-    attrs['data-clip'] = '1';
+    if (attrs['data-id']) attrs['data-clip'] = '1';
   }
   if (isTop && ctx.mode === 'export') {
     st.position = 'relative';
     delete st.left;
     delete st.top;
   }
-  const kids = (node.children || []).map((c) => renderNode(c, sub, layout, false)).join('');
-  return el('div', attrs, st, kids, ctx);
+  spec.layout = layout;
+  spec.children = node.children || [];
+  return spec;
+}
+
+function renderNode(node, ctx, parentLayout, isTop) {
+  const spec = nodeSpec(node, ctx, parentLayout, isTop);
+  if (!spec) return '';
+  let inner = '';
+  if (spec.html != null) inner = spec.html;
+  else if (spec.text != null) inner = esc(spec.text);
+  else if (spec.children) inner = spec.children.map((c) => renderNode(c, spec.ctx, spec.layout, false)).join('');
+  return el(spec.tag, spec.attrs, spec.st, inner, ctx);
 }
 
 function el(tag, attrs, st, inner, ctx) {
@@ -245,7 +267,18 @@ function el(tag, attrs, st, inner, ctx) {
 }
 
 export function makeCtx(doc, opts = {}) {
-  return { doc, theme: opts.theme || 'light', comps: components(doc), fonts: new Map(), warnings: [], mode: opts.mode || 'canvas' };
+  return { doc, theme: opts.theme || 'light', comps: opts.comps || components(doc), fonts: new Map(), warnings: [], mode: opts.mode || 'canvas' };
+}
+
+/** CSS text for a style object (used by the DOM renderer). */
+export function styleText(st) {
+  let out = '';
+  for (const k in st) {
+    const v = st[k];
+    if (v === undefined || v === null || v === '') continue;
+    out += `${k}:${v};`;
+  }
+  return out;
 }
 
 export function renderTop(doc, node, ctx) {
