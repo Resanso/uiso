@@ -6,3 +6,4 @@ projects/assets/
 projects/
 test-results/
 playwright-report/
+.build/

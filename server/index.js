@@ -107,11 +107,12 @@ try {
 }
 let logTimer = null;
 function saveLogSoon() {
-  clearTimeout(logTimer);
-  logTimer = setTimeout(saveLogNow, 1000);
+  // throttle, not debounce: a long streaming run must still reach the disk every second
+  if (!logTimer) logTimer = setTimeout(saveLogNow, 1000);
 }
 function saveLogNow() {
   clearTimeout(logTimer);
+  logTimer = null;
   try {
     writeAtomic(LOG_FILE, JSON.stringify({ log: session.log.slice(-4000), ccSessionId: session.ccSessionId, ccModel: session.ccModel, pendingReferences: session.pendingReferences }));
   } catch (e) {
@@ -222,7 +223,8 @@ app.post('/api/chat', async (req, res) => {
     session.log.push(evt);
     if (session.log.length > 20000) session.log.splice(0, 5000);
     broadcast(evt);
-    saveLogSoon();
+    if (evt.type === 'user') saveLogNow();
+    else saveLogSoon();
   };
   emit({ type: 'user', text, preset, model, skill: skill || undefined, surface: surface || undefined });
   try {
@@ -463,6 +465,20 @@ export async function addReference({ url, image, name, kind = 'target', pending 
   return { nodeId, info, imageUrl: ref.imageUrl, file, width, height };
 }
 
+// ---- pasted / dropped images ----
+app.post('/api/asset', async (req, res) => {
+  try {
+    const m = String(req.body?.image || '').match(/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/);
+    if (!m) throw new Error('Format gambar harus PNG/JPG/WEBP/GIF');
+    const file = `img-${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}.${m[1].replace('jpeg', 'jpg')}`;
+    fs.writeFileSync(path.join(ASSETS, file), Buffer.from(m[2], 'base64'));
+    const { width, height } = await imageSize(`${BASE}/assets/${file}`);
+    res.json({ ok: true, url: `/assets/${file}`, width, height });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
 // ---- export ----
 app.post('/api/export', async (req, res) => {
   const { id, format = 'html-tailwind' } = req.body || {};
@@ -536,13 +552,17 @@ mountDesignEngine(app, { session, store, projectsDir: PROJECTS, baseUrl: BASE, a
 // ---- frontend ----
 export async function start({ withVite = true } = {}) {
   await detectProvider();
-  if (withVite) {
+  if (withVite && process.env.MINI_PEN_HMR === '1') {
+    // UI development: Vite dev middleware with hot reload
     const { createServer } = await import('vite');
-    // HMR is off by default: an open design tab must never reload by itself (a reload loop happens when a
-    // second Mini Pen instance cannot bind the HMR port). MINI_PEN_HMR=1 turns it on for UI development.
-    const hmr = process.env.MINI_PEN_HMR === '1' ? { port: Number(process.env.MINI_PEN_HMR_PORT || 24678) } : false;
-    const vite = await createServer({ root: path.join(ROOT, 'web'), configFile: path.join(ROOT, 'vite.config.js'), server: { middlewareMode: true, hmr }, appType: 'spa' });
+    const vite = await createServer({ root: path.join(ROOT, 'web'), configFile: path.join(ROOT, 'vite.config.js'), server: { middlewareMode: true, hmr: { port: Number(process.env.MINI_PEN_HMR_PORT || 24678) } }, appType: 'spa' });
     app.use(vite.middlewares);
+  } else if (withVite) {
+    // Normal use: a built bundle. No dev websocket, so an open tab never reloads by itself (the Vite
+    // client reloads the page when its server restarts, and loops when its port is taken).
+    await ensureBuilt();
+    app.use(express.static(DIST, { index: false, maxAge: 0 }));
+    app.get(/^\/(?!api\/|assets\/|exports\/|demo\/).*/, (_req, res) => res.sendFile(path.join(DIST, 'index.html')));
   }
   return new Promise((resolve) => {
     const srv = app.listen(PORT, () => {
@@ -551,6 +571,25 @@ export async function start({ withVite = true } = {}) {
       resolve(srv);
     });
   });
+}
+
+const DIST = path.join(ROOT, '.build', 'web');
+function newestMtime(dir) {
+  let t = 0;
+  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    if (f.isDirectory()) t = Math.max(t, newestMtime(p));
+    else t = Math.max(t, fs.statSync(p).mtimeMs);
+  }
+  return t;
+}
+async function ensureBuilt() {
+  const stamp = path.join(DIST, 'index.html');
+  const src = Math.max(newestMtime(path.join(ROOT, 'web')), newestMtime(path.join(ROOT, 'shared')), fs.statSync(path.join(ROOT, 'vite.config.js')).mtimeMs);
+  if (fs.existsSync(stamp) && fs.statSync(stamp).mtimeMs >= src && process.env.MINI_PEN_REBUILD !== '1') return;
+  console.log('  Membangun UI (vite build)…');
+  const { build } = await import('vite');
+  await build({ root: path.join(ROOT, 'web'), configFile: path.join(ROOT, 'vite.config.js'), logLevel: 'warn', build: { outDir: DIST, assetsDir: '_app', emptyOutDir: true, sourcemap: true, chunkSizeWarningLimit: 4000 } });
 }
 
 function shutdown() {

@@ -154,6 +154,11 @@ return (await Get(screen)).bounds;`,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function runMock(session, userText, { emit, preset }) {
+  // test hook: "/skrip [{title, code}, ...]" runs exactly these snippets (used by the e2e sync tests)
+  if (process.env.MINI_PEN_TEST_HOOKS === '1' && /^\/skrip\s/.test(userText || '')) {
+    const list = JSON.parse(userText.replace(/^\/skrip\s+/, ''));
+    return runSteps(session, emit, list.map((s, i) => ({ text: s.text || `Langkah ${i + 1}`, title: s.title || `Langkah ${i + 1}`, code: s.code, pause: s.pause ?? 0 })));
+  }
   const lower = (userText || '').toLowerCase();
   // simple iteration support so the chat loop can be tried without a key
   if (session.mockBuilt && /aksen|warna/.test(lower)) {
@@ -188,7 +193,7 @@ async function runSteps(session, emit, list) {
   for (const s of list) {
     if (session.abort?.signal.aborted) throw new Error('Dibatalkan');
     emit({ type: 'text_delta', text: (i++ ? '\n\n' : '') + s.text });
-    await sleep(250);
+    await sleep(s.pause ?? 250);
     const toolId = `mock_${Date.now()}_${i}`;
     emit({ type: 'tool_start', toolId, title: s.title });
     emit({ type: 'tool_run', toolId, title: s.title, code: s.code });

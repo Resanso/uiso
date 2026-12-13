@@ -46,6 +46,7 @@ export class DocStore {
       this.doc.variables = this.doc.variables || {};
       this.version = data.version || 0;
       this.projectFile = data.projectFile || null;
+      this.appliedTx = Array.isArray(data.appliedTx) ? data.appliedTx : [];
       this.log(`Dokumen dipulihkan dari autosave (${this.doc.children.length} layar, versi ${this.version}).`);
     } catch (e) {
       this.log(`Autosave tidak bisa dibaca: ${e.message}. Disimpan sebagai arsip, mulai dari dokumen kosong.`);
@@ -63,7 +64,7 @@ export class DocStore {
     clearTimeout(this.saveTimer);
     if (!this.dirty) return;
     this.dirty = false;
-    const data = JSON.stringify({ version: this.version, projectFile: this.projectFile, savedAt: new Date().toISOString(), doc: this.doc });
+    const data = JSON.stringify({ version: this.version, projectFile: this.projectFile, savedAt: new Date().toISOString(), appliedTx: this.appliedTx.slice(-200), doc: this.doc });
     writeAtomic(this.file, data);
   }
   /** Keep a copy of the current document before it is replaced wholesale (load / new / restore). */
@@ -99,6 +100,8 @@ export class DocStore {
   }
   applyTx(ops, { label, origin, clientId, txId }) {
     if (!Array.isArray(ops) || !ops.length) return { docVersion: this.version, empty: true };
+    // a retried request (client did not see the response) must not apply twice
+    if (txId && this.appliedTx.includes(txId)) return { docVersion: this.version, duplicate: true };
     invalidateIndex(this.doc);
     const r = applyOps(this.doc, ops); // throws -> rejected, doc untouched
     this.setDoc(r.doc);
@@ -108,6 +111,7 @@ export class DocStore {
       if (this.appliedTx.length > 500) this.appliedTx.splice(0, 250);
     }
     this.emitOps(ops, { origin, clientId, txId, label, history: this.history.summary() });
+    this.saveNow(); // user edits are written immediately (they are infrequent: one per gesture)
     return { docVersion: this.version };
   }
   undo() {

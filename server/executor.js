@@ -180,6 +180,8 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
     Components() {
       return Object.values(D.components(doc)).map((c) => ({ id: c.id, name: c.name }));
     },
+    // test hook only (MINI_PEN_TEST_HOOKS=1): a slow awaited call, like a real measurement
+    ...(process.env.MINI_PEN_TEST_HOOKS === '1' ? { async Pause(ms = 50) { yieldPoint(); await new Promise((r) => setTimeout(r, Math.min(Number(ms) || 0, 10000))); } } : {}),
     Print(...args) {
       logs.push(args.map((a) => (typeof a === 'string' ? a : safeJson(a))).join(' '));
     },
