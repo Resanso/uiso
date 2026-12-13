@@ -89,7 +89,8 @@ export function buildSpec(refs, opts = {}) {
     .map((c) => c.size)
     .sort((a, b) => b - a);
   const smallPool = pool.filter((s) => s.size < body && s.size >= 11 && s.share >= 0.02);
-  const small = Math.round(median(smallPool.map((s) => s.size)) || Math.max(12, body - 2));
+  // the most used size below body (a median of 14 and 12 would invent 13, a size the reference never uses)
+  const small = Math.round(smallPool.slice().sort((a, b) => b.share - a.share)[0]?.size || Math.max(12, body - 2));
   const caption = Math.max(11, Math.min(small - 1, 12));
   const dispLH = median(M.map((m) => m.type.displayLineHeight)) || 1.05;
   const dispTrack = median(M.map((m) => m.type.displayTracking)) ?? -0.02;

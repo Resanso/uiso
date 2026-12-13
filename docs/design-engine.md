@@ -89,3 +89,11 @@ Diuji end-to-end lewat UI di server pemilik (:5178) dengan Playwright headed + r
 3. **Tab panel tidak berpindah sendiri.** Generate tidak lagi melompat ke Chat; tab Design engine menampilkan aktivitas AI dan tautan "Lihat di Chat". Pilihan tab diingat (localStorage).
 4. **Edit teks bersarang.** Klik ganda pada teks langsung mengedit, sedalam apa pun letaknya. Klik ganda pada frame tetap masuk satu tingkat. Enter pada teks terpilih juga mulai mengedit.
 5. **Log chat penuh.** Delta streaming digabung (`server/chatlog.js`), dan log disimpan utuh sebagai segmen yang tidak diubah lagi (`.autosave/chat-log/seg-*.json`) ditambah ekor kecil di `chat.json`. Tidak ada lagi pemotongan 4000/20000 entri. `chat.json` lama tetap terbaca.
+
+## Tiru layout: landing mobbin.com → padmob (13 Des 2026)
+Dijalankan lewat UI di server pemilik (:5178) dengan provider Claude Code, di proyek baru `projects/padmob-landing-tiru-mobbin-2026-12-13.json`.
+- **Referensi:** mobbin.com, desktop, satu halaman penuh 1440×8524. robots.txt mengizinkan `/`, tanpa login, ditangkap dalam ≈ 8 dtk. Yang tidak tertangkap: kartu video/animasi yang lazy (Sites, Animations, kartu MCP) kosong, isi footer tidak terbaca probe, dan font Saans yang proprietary diganti Inter.
+- **Mode baru "Tiru layout"** (`settings.mode = 'clone'`): briefing mengirim outline section yang terukur (y, tinggi, latar, padding, teks terbesar, kartu, tombol; tanpa salinan teks) ditambah irisan halaman penuh. Aturannya tiru struktur dan ritme, jangan salin nama, logo, screenshot, atau kalimat.
+- **Run:** 21 giliran, 448 dtk, estimasi API ≈ $1,76. Skor `Critique` Claude 68 → 85 → 95; server 95/100 LULUS (0 error).
+- **Hasil:** 9 section yang berpasangan dengan Mobbin (tinggi total 7362 vs 8524). Perbandingan ada di `docs/screenshots/tiru-mobbin/banding-*.png`. Ekspor ke `projects/exports/padmob_Landing-*.png|.tailwind.html`.
+- **Bug yang diperbaiki:** probe membuang alpha latar `rgba()` (kartu 6% terbaca #404040); tangkapan terpotong di 7000px (sekarang `MAX_H` 12000); briefing hanya mengirim 2400px teratas; spek small memakai ukuran rekaan (median 14/12 menjadi 13); token border diambil dari outline gelap tombol.

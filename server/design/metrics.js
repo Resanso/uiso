@@ -83,7 +83,8 @@ export function summarize(p) {
   const bgs = p.bgAreas.map(([c, a]) => ({ color: c, area: a }));
   const pageBg = p.sections.length ? histogram(p.sections, (s) => s.bg, (s) => s.h)[0][0] : bgs[0]?.color || '#ffffff';
   const surface = bgs.find((b) => b.color !== pageBg && deltaE(b.color, pageBg) < 8 && chroma(b.color) < 0.03)?.color || null;
-  const border = p.borders[0]?.[0] || null;
+  // a divider/hairline colour: low contrast against the page; a dark outline (button, focus ring) is not the border token
+  const border = p.borders.find(([c]) => contrast(c, pageBg) < 2.2)?.[0] || null;
   // primary text = the strongest-contrast color among the common ones; muted = the next common, softer one
   const common = textColors.filter((t) => t.share >= 0.05 && chroma(t.color) < 0.06);
   const textPrimary = (common.length ? common : textColors).slice().sort((a, b) => contrast(b.color, pageBg) - contrast(a.color, pageBg))[0]?.color || '#111111';

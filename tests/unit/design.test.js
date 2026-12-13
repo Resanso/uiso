@@ -193,4 +193,22 @@ describe('design engine: coba-design fixes', () => {
     expect(out).not.toContain('Rahasia');
     expect(out).not.toContain('#141414, padding');
   });
+  it('spec from a Mobbin-like page: small = the used 14px (not an invented 13), border = the light hairline, not a dark outline', () => {
+    const pr = probe({
+      texts: [
+        T({ id: 'h', size: 80, weight: 700, len: 30, y: 100 }),
+        ...[0, 1, 2, 3, 4].map((i) => T({ id: 'b' + i, size: 16, len: 120, y: 300 + i * 40 })),
+        ...[0, 1, 2].map((i) => T({ id: 's' + i, size: 14, len: 80, y: 600 + i * 30 })),
+        T({ id: 'c', size: 12, len: 20, y: 800 }),
+      ],
+      borders: [['#141414', 1], ['#ececec', 1]],
+    });
+    const m = summarize(pr);
+    expect(m.color.border).toBe('#ececec');
+    const spec = buildSpec([{ id: 'a', name: 'A', url: 'https://a.test', metrics: m }], {});
+    expect(spec.type.scale.find((x) => x.role === 'small').size).toBe(14);
+    expect(spec.type.sizes).not.toContain(13);
+    // only a dark outline: no border measured, the token is derived from bg/text instead of copying the outline
+    expect(summarize(probe({ borders: [['#141414', 3]] })).color.border).toBe(null);
+  });
 });
