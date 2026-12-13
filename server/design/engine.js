@@ -166,6 +166,86 @@ export class DesignEngine {
         R.cached = true;
         step(`Memakai riset tersimpan untuk kategori ini (${new Date(cached.at).toLocaleDateString('id-ID')}, ${cached.candidates.filter((c) => c.status === 'ok').length} referensi terukur).`);
       } else {
+        // capture + measure + rank one batch of candidates (first pass, then an optional second pass)
+        const evaluate = async (list) => {
+          await pool(list, 3, async (c) => {
+            if (signal?.aborted) return;
+            c.status = 'menangkap';
+            this.emit();
+            try {
+              const ref = await captureReference(c.url, { dir: this.refsDir, name: c.name, note: `riset otomatis: ${c.why}`, uiImage: app ? c.image : null });
+              if (ref.login) throw Object.assign(new Error('halaman meminta login'), { skip: true });
+              if ((ref.metrics?.a11y?.texts || 0) < 12) throw Object.assign(new Error('konten terlalu sedikit (diblokir atau dirender lewat JS yang tidak jalan)'), { skip: true });
+              ref.auto = true;
+              ref.source = c.source;
+              this.s.refs = this.s.refs.filter((r) => r.id !== ref.id).concat(ref);
+              c.refId = ref.id;
+              const h = heuristicScore(ref.metrics, cls);
+              Object.assign(c, { status: 'ok', heur: h.score, parts: h.parts, total: h.score, metricsLine: metricsLine(ref.metrics) });
+            } catch (e) {
+              c.status = e.skip || /robots/.test(e.message) ? 'dilewati' : 'gagal';
+              c.note = String(e.message).slice(0, 160);
+            }
+            this.emit();
+          });
+          const ok = list.filter((c) => c.status === 'ok');
+          if (!ok.length) return;
+          if (this.llm) {
+            step(app ? `Menilai ${ok.length} kandidat: UI aplikasi nyata atau pemasaran, kecocokan dengan brief, dan struktur layarnya…` : `Menilai ${ok.length} kandidat terhadap brief dan kualitas non-generik…`);
+            const images = [];
+            for (const c of ok) {
+              const f = path.join(this.refsDir, c.refId, 'view.jpg');
+              const r = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 640, sliceHeight: 960, maxSlices: 1 });
+              images.push(r.slices[0]);
+              c.imageNote = `gambar ${images.length} = halaman`;
+              const u = path.join(this.refsDir, c.refId, 'ui.jpg');
+              if (app && fs.existsSync(u)) {
+                const ru = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(u).toString('base64')}`, { targetWidth: 960, sliceHeight: 1400, maxSlices: 1 });
+                images.push(ru.slices[0]);
+                c.imageNote += `, gambar ${images.length} = crop UI (screenshot terbesar di halaman)`;
+              }
+            }
+            try {
+              const r = await call({ prompt: rankPrompt(cls, brief, ok) + '\nGambar dilampirkan berurutan sesuai catatan "gambar N" tiap kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
+              const scores = parseJson(r.text)?.scores || [];
+              ok.forEach((c, i) => {
+                c.llm = scores.find((x) => Number(x.i) === i + 1) || null;
+              });
+            } catch (e) {
+              step('Penilaian model gagal, memakai skor terukur saja: ' + e.message);
+            }
+          }
+          for (const c of ok) {
+            const t = combineScore(c.llm, c.heur);
+            const ref = this.s.refs.find((r) => r.id === c.refId);
+            // app UI vs marketing, and the arrangement of the app screen it shows
+            const uc = uiClass(c, ref);
+            Object.assign(c, { ui: uc.ui, uiWhere: uc.where, uiBy: uc.by, notes: c.llm?.notes || '' });
+            const vision = uc.ui === 'app' && uc.where === 'image' && c.llm?.structure ? normalizeStructure({ ...c.llm.structure, screen: 'app' }) : null;
+            // a screenshot on a help page: the DOM describes the article around it, so without the model's
+            // reading of the screenshot its structure is unknown
+            const st = vision || (uc.where === 'image' ? null : normalizeStructure(ref?.metrics?.structure));
+            const stSource = vision ? 'vision' : st ? 'dom' : 'none';
+            if (ref) {
+              ref.structure = st;
+              ref.structureSource = stSource;
+              ref.ui = uc.ui;
+              ref.uiWhere = uc.where;
+            }
+            c.structure = st;
+            c.structureSource = stSource;
+            c.structureText = st ? structureText(st) : '';
+            c.thumb = uc.where === 'image' && ref?.files?.ui ? 'ui.jpg' : 'view.jpg';
+            const adj = appAdjust(cls, uc);
+            c.adjust = adj;
+            // app briefs: layout from real app UI; type/details from screens that were measured live
+            c.boost = !app ? {} : uc.ui === 'app' ? (uc.where === 'page' ? { layout: 10 } : { layout: st ? 8 : 0, type: -12, details: -12 }) : { layout: -12 };
+            c.total = Math.max(0, Math.min(100, t.total + adj));
+            c.llmTotal = t.llm;
+            c.reason = c.llm?.reason || `Skor terukur ${c.heur}: ${Object.entries(c.parts).map(([k, v]) => `${k.replace('_', ' ')} ${v}`).join(', ')}.`;
+            if (app) c.reason += ` [${c.ui === 'app' ? `UI aplikasi${c.uiWhere === 'image' ? ', dari screenshot' : ', halaman langsung'}` : c.ui === 'none' ? 'tanpa layar aplikasi' : 'pemasaran'} · ${KIND_LABEL_ID[c.kind] || c.kind || 'sumber ?'}${adj ? ` · ${adj > 0 ? '+' : ''}${adj} untuk brief aplikasi` : ''}]`;
+          }
+        };
         let list = candidates;
         if (!list && this.llm) {
           step(app ? 'Mencari layar aplikasi nyata (pusat bantuan, docs, changelog, demo publik, galeri layar aplikasi, tur produk) via pencarian web…' : `Mencari UI nyata yang sudah rilis (galeri situs nyata + situs produk sekategori) via pencarian web…`);
@@ -176,83 +256,27 @@ export class DesignEngine {
         if (!found.length) throw new Error('Riset tidak menemukan kandidat UI nyata. Tambahkan referensi sendiri atau ulangi dengan brief yang lebih spesifik.');
         R.candidates = found.map((c) => ({ ...c, status: 'antre' }));
         step(`${found.length} kandidat ditemukan: ${found.map((c) => `${c.name} (${KIND_LABEL_ID[c.kind] || c.kind})`).join(', ')}. Menangkap dan mengukur…`);
-        await pool(R.candidates, 3, async (c) => {
-          if (signal?.aborted) return;
-          c.status = 'menangkap';
-          this.emit();
+        await evaluate(R.candidates);
+        // app briefs: too few real app screens → a second, stricter search for pages proven to show the app
+        const appCount = () => R.candidates.filter((c) => c.status === 'ok' && c.ui === 'app').length;
+        if (app && this.llm && !candidates && appCount() < 2 && !signal?.aborted) {
+          const tried = R.candidates.map((c) => c.host);
+          step(`Baru ${appCount()} kandidat yang menampilkan layar aplikasi nyata. Riset tahap 2: mencari halaman yang terbukti memuat screenshot aplikasi (diperiksa dengan WebFetch)…`);
+          let more = null;
           try {
-            const ref = await captureReference(c.url, { dir: this.refsDir, name: c.name, note: `riset otomatis: ${c.why}` });
-            if (ref.login) throw Object.assign(new Error('halaman meminta login'), { skip: true });
-            if ((ref.metrics?.a11y?.texts || 0) < 12) throw Object.assign(new Error('konten terlalu sedikit (diblokir atau dirender lewat JS yang tidak jalan)'), { skip: true });
-            ref.auto = true;
-            ref.source = c.source;
-            this.s.refs = this.s.refs.filter((r) => r.id !== ref.id).concat(ref);
-            c.refId = ref.id;
-            const h = heuristicScore(ref.metrics, cls);
-            Object.assign(c, { status: 'ok', heur: h.score, parts: h.parts, total: h.score, metricsLine: metricsLine(ref.metrics) });
+            more = parseJson((await call({ prompt: discoverAppPrompt(cls, { max: 6, skipHosts: tried, second: true }), model: RESEARCH_MODELS.judge, web: true, maxTurns: 28 })).text)?.candidates;
           } catch (e) {
-            c.status = e.skip || /robots/.test(e.message) ? 'dilewati' : 'gagal';
-            c.note = String(e.message).slice(0, 160);
+            step('Riset tahap 2 gagal: ' + e.message);
           }
-          this.emit();
-        });
-        const ok = R.candidates.filter((c) => c.status === 'ok');
-        if (!ok.length) throw new Error('Tidak ada kandidat yang bisa ditangkap (robots.txt, login, atau gagal dimuat).');
-        if (this.llm) {
-          step(app ? `Menilai ${ok.length} kandidat: UI aplikasi nyata atau pemasaran, kecocokan dengan brief, dan struktur layarnya…` : `Menilai ${ok.length} kandidat terhadap brief dan kualitas non-generik…`);
-          const images = [];
-          for (const c of ok) {
-            const f = path.join(this.refsDir, c.refId, 'view.jpg');
-            const r = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 640, sliceHeight: 960, maxSlices: 1 });
-            images.push(r.slices[0]);
-            c.imageNote = `gambar ${images.length} = halaman`;
-            const u = path.join(this.refsDir, c.refId, 'ui.jpg');
-            if (app && fs.existsSync(u)) {
-              const ru = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(u).toString('base64')}`, { targetWidth: 960, sliceHeight: 1400, maxSlices: 1 });
-              images.push(ru.slices[0]);
-              c.imageNote += `, gambar ${images.length} = crop UI (screenshot terbesar di halaman)`;
-            }
-          }
-          try {
-            const r = await call({ prompt: rankPrompt(cls, brief, ok) + '\nGambar dilampirkan berurutan sesuai catatan "gambar N" tiap kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
-            const scores = parseJson(r.text)?.scores || [];
-            ok.forEach((c, i) => {
-              c.llm = scores.find((x) => Number(x.i) === i + 1) || null;
-            });
-          } catch (e) {
-            step('Penilaian model gagal, memakai skor terukur saja: ' + e.message);
+          const extra = cleanCandidates(more || [], { max: 6, app, skipHosts: tried }).map((c) => ({ ...c, status: 'antre', pass: 2 }));
+          if (extra.length) {
+            step(`Tahap 2: ${extra.length} kandidat baru: ${extra.map((c) => `${c.name} (${KIND_LABEL_ID[c.kind] || c.kind})`).join(', ')}. Menangkap dan menilai…`);
+            R.candidates.push(...extra);
+            this.emit();
+            await evaluate(extra);
           }
         }
-        for (const c of ok) {
-          const t = combineScore(c.llm, c.heur);
-          const ref = this.s.refs.find((r) => r.id === c.refId);
-          // app UI vs marketing, and the arrangement of the app screen it shows
-          const uc = uiClass(c, ref);
-          Object.assign(c, { ui: uc.ui, uiWhere: uc.where, uiBy: uc.by, notes: c.llm?.notes || '' });
-          const vision = uc.ui === 'app' && uc.where === 'image' && c.llm?.structure ? normalizeStructure({ ...c.llm.structure, screen: 'app' }) : null;
-          // a screenshot on a help page: the DOM describes the article around it, so without the model's
-          // reading of the screenshot its structure is unknown
-          const st = vision || (uc.where === 'image' ? null : normalizeStructure(ref?.metrics?.structure));
-          const stSource = vision ? 'vision' : st ? 'dom' : 'none';
-          if (ref) {
-            ref.structure = st;
-            ref.structureSource = stSource;
-            ref.ui = uc.ui;
-            ref.uiWhere = uc.where;
-          }
-          c.structure = st;
-          c.structureSource = stSource;
-          c.structureText = st ? structureText(st) : '';
-          c.thumb = uc.where === 'image' && ref?.files?.ui ? 'ui.jpg' : 'view.jpg';
-          const adj = appAdjust(cls, uc);
-          c.adjust = adj;
-          // app briefs: layout from real app UI; type/details from screens that were measured live
-          c.boost = !app ? {} : uc.ui === 'app' ? (uc.where === 'page' ? { layout: 10 } : { layout: st ? 8 : 0, type: -12, details: -12 }) : { layout: -12 };
-          c.total = Math.max(0, Math.min(100, t.total + adj));
-          c.llmTotal = t.llm;
-          c.reason = c.llm?.reason || `Skor terukur ${c.heur}: ${Object.entries(c.parts).map(([k, v]) => `${k.replace('_', ' ')} ${v}`).join(', ')}.`;
-          if (app) c.reason += ` [${c.ui === 'app' ? `UI aplikasi${c.uiWhere === 'image' ? ', dari screenshot' : ', halaman langsung'}` : 'pemasaran'} · ${KIND_LABEL_ID[c.kind] || c.kind || 'sumber ?'}${adj ? ` · ${adj > 0 ? '+' : ''}${adj} untuk brief aplikasi` : ''}]`;
-        }
+        if (!R.candidates.some((c) => c.status === 'ok')) throw new Error('Tidak ada kandidat yang bisa ditangkap (robots.txt, login, atau gagal dimuat).');
         R.candidates.sort((a, b) => (b.total || -1) - (a.total || -1));
         this.writeCache(R.category, { v: CACHE_VERSION, at: R.at, cls, candidates: R.candidates });
       }

@@ -66,7 +66,7 @@ export const slug = (s) => String(s).toLowerCase().replace(/^https?:\/\//, '').r
  * Capture one reference. Writes <dir>/<id>/{full.png, view.jpg, probe.json, ref.json}.
  * @returns ref record { id, url, name, mobile, title, description, capturedAt, height, metrics, files }
  */
-export async function captureReference(url, { dir, mobile = false, name = '', note = '', onStatus = () => {} }) {
+export async function captureReference(url, { dir, mobile = false, name = '', note = '', uiImage = null, onStatus = () => {} }) {
   const u = new URL(url);
   if (!/^https?:$/.test(u.protocol)) throw new Error('URL harus http(s)');
   onStatus(`Memeriksa robots.txt ${u.origin}…`);
@@ -91,6 +91,11 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
       const page = await ctx.newPage();
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
       await page.waitForTimeout(2500);
+      // pages rendered by JavaScript (docs portals, live demos): give them time to fill in
+      if (await page.evaluate(() => (document.body?.innerText || '').trim().length < 600)) {
+        await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+        await page.waitForTimeout(2000);
+      }
       await page.evaluate(async () => {
         for (let y = 0; y < Math.min(document.body.scrollHeight, 9000); y += 700) {
           window.scrollTo(0, y);
@@ -157,6 +162,20 @@ export async function captureReference(url, { dir, mobile = false, name = '', no
         } catch {
           ui.best = null;
         }
+      }
+      // no screen-shaped image found on the page, but discovery named the page's app screenshot: open it directly
+      if (!ui.best && uiImage && /^https?:/.test(uiImage) && (await allowedByRobots(uiImage).catch(() => false))) {
+        try {
+          const ip = await ctx.newPage();
+          await ip.goto(uiImage, { waitUntil: 'load', timeout: 30000 });
+          const img = await ip.$('img');
+          const nat = img && (await img.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight })));
+          if (nat && nat.w >= 600 && nat.w / nat.h >= 1.1 && nat.w / nat.h <= 2.8) {
+            await img.screenshot({ path: path.join(out, 'ui.jpg'), type: 'jpeg', quality: 85 });
+            ui.best = { x: 0, y: 0, w: nat.w, h: nat.h, kind: 'image-url', src: uiImage.slice(0, 300) };
+          }
+          await ip.close();
+        } catch {}
       }
       const probe = await page.evaluate(PROBE, { maxY: MAX_H });
       const meta = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '', login: !!document.querySelector('input[type=password]') && (document.body.innerText || '').length < 4000 }));

@@ -69,7 +69,7 @@ Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source"
 }
 
 /** Dashboard/app briefs: find pages that SHOW REAL IN-APP SCREENS, not vendors' marketing pages. */
-export function discoverAppPrompt(cls, { max = 8 } = {}) {
+export function discoverAppPrompt(cls, { max = 8, skipHosts = [], second = false } = {}) {
   return `You are a senior product designer doing reference research BEFORE designing an in-app ${cls.screenType} screen. Marketing home pages are NOT what we need: we need pages that show the REAL logged-in product UI of shipped apps in this category, so we can learn navigation, panel layout, data density, tables/lists, filters, status chips.
 Category: ${cls.productType}; screen: ${cls.screenType}; audience: ${cls.audience}; tone: ${cls.tone}.
 Search terms to start from: ${(cls.searchTerms || []).join('; ')}.
@@ -81,8 +81,10 @@ Use WebSearch (at most 7 searches). First identify 4-6 real, well-designed produ
 - product tours / "how it works" / feature pages that show the app screen big (one per product);
 - public pages of real-app screenshot galleries: ${APP_GALLERIES.join(', ')} (e.g. "site:saasinterface.com dashboard <category>"); here return the gallery's page for that app screen (it is a screenshot of a shipped product);
 - only if nothing else exists for a product: its marketing page, when it embeds a large real app screenshot.
-Never: login/sign-up pages, pages behind a paywall, concept shots (Dribbble/Behance), UI kits/templates, articles or listicles, app stores. Respect robots: skip sites that block crawlers. At most one URL per domain. At least ${Math.ceil(max * 0.6)} of the ${max} candidates must be non-marketing (help, docs, changelog, demo, gallery, tour).
-Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<where you found it>","kind":"help|docs|changelog|demo|gallery|tour|marketing","why":"<one short sentence in Indonesian: which real screen it shows and why it is relevant>"}]}`;
+Never: login/sign-up pages, pages behind a paywall, concept shots (Dribbble/Behance), UI kits/templates, articles or listicles, app stores, PDFs or downloads. Respect robots: skip sites that block crawlers. At most one URL per domain. At least ${Math.ceil(max * 0.6)} of the ${max} candidates must be non-marketing (help, docs, changelog, demo, gallery, tour).
+VERIFY before returning: WebFetch every non-marketing page you plan to return (at most ${max + 4} fetches) and keep it only if its content really contains screenshots of the app UI (image links whose alt text, caption or file name points to a screen of the product: calendar, dashboard, list, patient record…). Text-only help articles, broken pages and pages with only logos/photos are dropped. For each kept page put the URL of its most representative full-screen app screenshot in "image".${second ? `
+This is a SECOND pass: the first pass found too few pages with real app screenshots. Do not return these domains again: ${skipHosts.join(', ')}. Prefer help-center articles with screenshots of the main screen, changelog posts with big screenshots, public galleries of real app screens, and products in adjacent categories (clinic/medical/salon/booking practice management) whose main screen is the same kind (schedule + queue + records + revenue + inventory).` : ''}
+Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<where you found it>","kind":"help|docs|changelog|demo|gallery|tour|marketing","image":"https://…/screenshot.png or empty","why":"<one short sentence in Indonesian: which real screen it shows and why it is relevant>"}]}`;
 }
 
 export function rankPrompt(cls, brief, list) {
@@ -116,10 +118,13 @@ export const isAppBrief = (cls) => cls?.screenType === 'dashboard' || cls?.scree
  * gallery page. Returns { ui: 'app'|'marketing', where: 'page'|'image'|'none', by: 'model'|'terukur' }.
  */
 export function uiClass(c, ref) {
-  if (c.llm?.ui === 'app' || c.llm?.ui === 'marketing') return { ui: c.llm.ui, where: ['page', 'image', 'none'].includes(c.llm.uiWhere) ? c.llm.uiWhere : c.llm.ui === 'app' ? (ref?.files?.ui ? 'image' : 'page') : 'none', by: 'model' };
+  // a help/changelog/docs page judged "marketing" has no app screen at all: say so instead of "marketing"
+  const noApp = () => (c.kind && c.kind !== 'marketing' ? 'none' : 'marketing');
+  if (c.llm?.ui === 'app') return { ui: 'app', where: ['page', 'image'].includes(c.llm.uiWhere) ? c.llm.uiWhere : ref?.files?.ui ? 'image' : 'page', by: 'model' };
+  if (c.llm?.ui === 'marketing' || c.llm?.ui === 'none') return { ui: noApp(), where: 'none', by: 'model' };
   if (ref?.metrics?.structure?.screen === 'app') return { ui: 'app', where: 'page', by: 'terukur' };
   if (ref?.files?.ui && c.kind && c.kind !== 'marketing') return { ui: 'app', where: 'image', by: 'terukur' };
-  return { ui: 'marketing', where: ref?.files?.ui ? 'image' : 'none', by: 'terukur' };
+  return { ui: noApp(), where: 'none', by: 'terukur' };
 }
 
 /** Score adjustment for app briefs: real app UI ranks above marketing pages. */
@@ -248,7 +253,8 @@ export function cleanCandidates(list, { max = 8, skipHosts = [], app = false } =
     if (seen.has(key)) continue;
     seen.add(key);
     const kind = SOURCE_KINDS.includes(c.kind) ? c.kind : appGallery ? 'gallery' : guessKind(u);
-    out.push({ url: u.href, host, name: String(c.name || host).slice(0, 40), source: String(c.source || 'web search').slice(0, 40), kind, why: String(c.why || '').slice(0, 240) });
+    const image = /^https?:\/\//.test(String(c.image || '')) ? String(c.image).slice(0, 500) : undefined;
+    out.push({ url: u.href, host, name: String(c.name || host).slice(0, 40), source: String(c.source || 'web search').slice(0, 40), kind, why: String(c.why || '').slice(0, 240), ...(image ? { image } : {}) });
     if (out.length >= max) break;
   }
   return out;

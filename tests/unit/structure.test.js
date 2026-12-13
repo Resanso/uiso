@@ -59,7 +59,11 @@ describe('app-screen sources', () => {
   const cls = { productType: 'veterinary clinic management', screenType: 'dashboard', audience: 'resepsionis klinik', tone: 'tenang', searchTerms: ['vet practice software'] };
   it('app briefs search help centers, changelogs, demos, galleries and tours, and ask for a kind', () => {
     const p = discoverAppPrompt(cls);
-    for (const w of ['help center', 'changelog', 'public live demos', 'product tours', 'saasinterface.com', 'login', '"kind"']) expect(p).toContain(w);
+    for (const w of ['help center', 'changelog', 'public live demos', 'product tours', 'saasinterface.com', 'login', '"kind"', 'VERIFY before returning: WebFetch', '"image"']) expect(p).toContain(w);
+    const p2 = discoverAppPrompt(cls, { max: 6, second: true, skipHosts: ['shepherd.vet', 'support.provet.com'] });
+    expect(p2).toContain('SECOND pass');
+    expect(p2).toContain('shepherd.vet, support.provet.com');
+    expect(cleanCandidates([{ url: 'https://help.x.com/a', kind: 'help', image: 'https://cdn.x.com/cal.png' }], { app: true })[0].image).toBe('https://cdn.x.com/cal.png');
     expect(isAppBrief(cls)).toBe(true);
     expect(isAppBrief({ screenType: 'landing' })).toBe(false);
     expect(discoverPrompt({ ...cls, screenType: 'landing' })).not.toContain('help center');
@@ -89,6 +93,9 @@ describe('app-screen sources', () => {
     expect(uiClass({}, { metrics: { structure: { screen: 'app' } } })).toEqual({ ui: 'app', where: 'page', by: 'terukur' });
     expect(uiClass({ kind: 'help' }, { files: { ui: 'ui.jpg' }, metrics: { structure: { screen: 'page' } } })).toEqual({ ui: 'app', where: 'image', by: 'terukur' });
     expect(uiClass({ kind: 'marketing' }, { metrics: { structure: { screen: 'page' } } }).ui).toBe('marketing');
+    // a help article without any app screenshot is not "marketing": it has no app screen
+    expect(uiClass({ kind: 'help', llm: { ui: 'marketing' } }, {})).toEqual({ ui: 'none', where: 'none', by: 'model' });
+    expect(appAdjust(cls, { ui: 'none', where: 'none' })).toBeLessThan(0);
   });
   it('app briefs rank real app UI above marketing; landing briefs are unaffected', () => {
     expect(appAdjust(cls, { ui: 'app', where: 'page' })).toBeGreaterThan(0);

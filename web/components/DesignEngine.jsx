@@ -83,7 +83,7 @@ function Research({ R, pinned, busy, onChoose, onPin }) {
                   <div className="de-chips">
                     {x.ui && (
                       <span className={`tag ${x.ui === 'app' ? 'ok' : 'muted'}`} data-testid={`cand-ui-${i}`} title={x.uiBy === 'model' ? 'dinilai model dari screenshot' : 'dari pengukuran halaman'}>
-                        {x.ui === 'app' ? (x.uiWhere === 'image' ? 'UI aplikasi · screenshot' : 'UI aplikasi · halaman langsung') : 'pemasaran'}
+                        {x.ui === 'app' ? (x.uiWhere === 'image' ? 'UI aplikasi · screenshot' : 'UI aplikasi · halaman langsung') : x.ui === 'none' ? 'tanpa layar aplikasi' : 'pemasaran'}
                       </span>
                     )}
                     {x.kind && (
