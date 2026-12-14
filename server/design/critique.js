@@ -270,6 +270,9 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
   const maxShare = spec?.color.accentShareMax || 5;
   add({ id: 'accent-share', group: 'Kontras & aksesibilitas', label: `Area aksen ≤ ${maxShare}%`, pass: accentShare <= maxShare, detail: `Aksen ${accentShare}% layar`, fix: 'Kurangi blok berwarna; aksen hanya untuk aksi utama dan status.' });
 
+  // ---------- polish (details the vision judge calls "polish") ----------
+  for (const c of polishChecks(probe)) checks.push({ severity: 'warn', nodes: [], detail: '', ...c, group: 'Polish' });
+
   // ---------- score ----------
   let score = 100;
   for (const c of checks) if (!c.pass) score -= SEV_W[c.severity] ?? 5;
@@ -338,4 +341,89 @@ export function emptyGaps(probe, { min = 96, minW = 160, strip = 40 } = {}) {
   const columns = [...(probe.boxes || [])].filter((e) => e && e.h >= H * 0.5 && e.w < W * 0.5);
   const inColumn = (g) => columns.some((c) => g.x0 >= c.x - 1 && g.x1 <= c.x + c.w + strip);
   return found.filter((g) => g.x1 - g.x0 >= minW && !inColumn(g)).map((g) => ({ x: Math.round(g.x0), w: Math.round(g.x1 - g.x0), y: Math.round(g.y0), h: Math.round(g.y1 - g.y0) }));
+}
+
+/**
+ * Polish: the measurable details behind a judge's "tiny text, cramped, two glowing objects, loose headings".
+ * Works on the probe of the rendered screen only, so it applies to any screen with or without a spec.
+ */
+export function polishChecks(probe) {
+  const out = [];
+  const push = out.push.bind(out);
+  out.push = (c) => push({ ...c, pass: c.pass ?? !c.nodes?.length });
+  const uniq = (a) => [...new Set(a.filter(Boolean))].slice(0, 40);
+  const texts = (probe.texts || []).filter((t) => t.id);
+  // 1. headings set optically: big type needs tight leading and negative tracking (they are set, not typed)
+  const heads = texts.filter((t) => t.size >= 28 && !t.mono);
+  const loose = heads.filter((t) => {
+    const lh = t.lineHeight / t.size;
+    const ls = (t.letterSpacing || 0) / t.size;
+    return lh > (t.size >= 48 ? 1.1 : 1.2) + 0.001 || ls > (t.size >= 40 ? -0.012 : -0.004);
+  });
+  out.push({
+    id: 'heading-optics',
+    label: 'Judul besar rapat (leading ≤ 1.1–1.2, tracking negatif)',
+    nodes: uniq(loose.map((t) => t.id)),
+    detail: loose.length ? `${loose.length} judul longgar: ${[...new Set(loose.map((t) => `${Math.round(t.size)}px lh ${(t.lineHeight / t.size).toFixed(2)} ls ${((t.letterSpacing || 0) / t.size).toFixed(3)}em`))].slice(0, 4).join(', ')}` : `${heads.length} judul ≥ 28px rapat`,
+    fix: 'Pakai lineHeight dan letterSpacing dari $size/peran judul di spesifikasi: makin besar makin rapat (≥ 48px: leading ≤ 1.1, tracking ≈ −0.03em).',
+  });
+  // 2. small capitals need air: uppercase labels are tracked out
+  const caps = texts.filter((t) => t.transform === 'uppercase' && t.size <= 14 && ((t.letterSpacing || 0) / t.size) < 0.02);
+  out.push({ id: 'caps-tracking', label: 'Label kapital kecil diberi tracking (≥ 0.02em)', nodes: uniq(caps.map((t) => t.id)), detail: caps.length ? `${caps.length} label kapital tanpa tracking` : 'Rapi', fix: 'letterSpacing ≈ 0.04–0.08em untuk label kapital ≤ 14px.' });
+  // 3. concentric corners: a rounded thing inset in a rounded container uses outer radius − inset
+  const rounded = [...(probe.boxes || []), ...(probe.buttons || [])].filter((b) => b.radius > 0 && b.radius < Math.min(b.w, b.h) / 2 - 0.5 && b.w >= 32 && b.h >= 24);
+  const bad = [];
+  for (const inner of rounded) {
+    let parent = null;
+    for (const o of probe.boxes || []) {
+      if (o === inner || !(o.radius > 0) || o.w <= inner.w || o.h <= inner.h) continue;
+      const l = inner.x - o.x;
+      const t = inner.y - o.y;
+      const r = o.x + o.w - (inner.x + inner.w);
+      const b = o.y + o.h - (inner.y + inner.h);
+      if (Math.min(l, t, r, b) < 0) continue;
+      // only things that sit in a corner of the container (both edges near it) are seen as nested corners
+      const corner = Math.min(Math.max(l, t), Math.max(t, r), Math.max(r, b), Math.max(b, l));
+      // a corner only reads as nested when the inset is inside the container's curve
+      if (corner > Math.min(24, o.radius + 4)) continue;
+      if (!parent || o.w * o.h < parent.o.w * parent.o.h) parent = { o, inset: corner };
+    }
+    if (!parent) continue;
+    const want = Math.max(0, parent.o.radius - parent.inset);
+    // when the inset nearly uses up the outer curve, any small radius (≤ half the outer) reads as concentric
+    const ok = want < 4 ? inner.radius <= Math.max(8, parent.o.radius / 2) : Math.abs(inner.radius - want) <= Math.max(4, parent.o.radius * 0.35);
+    if (inner.radius > parent.o.radius + 0.5 || (parent.inset > 0 && !ok)) bad.push({ id: inner.id, r: inner.radius, outer: parent.o.radius, inset: parent.inset, want });
+  }
+  out.push({
+    id: 'concentric-radius',
+    label: 'Sudut konsentris (radius dalam = luar − jarak)',
+    nodes: uniq(bad.map((b) => b.id)),
+    detail: bad.length ? `${bad.length} sudut tidak konsentris: ${bad.slice(0, 4).map((b) => `${b.r}px di dalam ${b.outer}px (jarak ${b.inset}, idealnya ${Math.round(b.want)})`).join('; ')}` : 'Sudut bersarang konsisten',
+    fix: 'Radius elemen di dalam kontainer membulat = radius kontainer − padding (min 4px); jangan lebih bulat dari kontainernya.',
+  });
+  // 4. one lit object: coloured glows compete with each other
+  const glows = probe.glows || [];
+  out.push({ id: 'single-glow', label: 'Paling banyak satu objek bercahaya', pass: glows.length <= 1, nodes: uniq(glows), detail: `${glows.length} objek dengan bayangan berwarna (glow)`, fix: 'Sisakan glow pada satu fokus (mis. visual produk hero); yang lain pakai garis tipis atau bayangan netral.' });
+  // 5. hairlines: few border weights
+  const widths = {};
+  for (const b of probe.boxes || []) for (const w of b.border || []) if (w > 0) widths[Math.round(w * 2) / 2] = (widths[Math.round(w * 2) / 2] || 0) + 1;
+  const ws = Object.keys(widths).map(Number).sort((a, b) => a - b);
+  const odd = (probe.boxes || []).filter((b) => (b.border || []).some((w) => w > 0 && w !== 1 && w !== 2)).map((b) => b.id);
+  out.push({ id: 'stroke-weights', label: 'Ketebalan garis konsisten (1px, 2px hanya untuk aktif/fokus)', pass: !odd.length && ws.length <= 2, nodes: uniq(odd), detail: ws.length ? `Ketebalan garis: ${ws.map((w) => `${w}px ×${widths[w]}`).join(', ')}` : 'Tidak ada garis', fix: 'Garis tipis 1px untuk batas; 2px hanya untuk status aktif/fokus. Hindari 1.5px dan 3px.' });
+  // 6. text inside product pictures stays legible: tiny UI text reads as cramped, not as detail
+  const it = probe.illusTexts || [];
+  if (it.length >= 8) {
+    const tiny = it.filter((t) => t.size < 11 - 0.01);
+    const micro = it.filter((t) => t.size < 10 - 0.01);
+    const share = tiny.length / it.length;
+    out.push({
+      id: 'illustration-text',
+      label: 'Teks di visual produk terbaca (≥ 11px; < 10px tidak boleh)',
+      pass: !micro.length && share <= 0.25,
+      nodes: uniq(tiny.map((t) => t.id)),
+      detail: `${tiny.length} dari ${it.length} teks di visual produk < 11px${micro.length ? `, ${micro.length} di bawah 10px` : ''}`,
+      fix: 'Perbesar mockup (lebih sedikit isi, skala lebih besar) atau naikkan teksnya ke 11–13px; hapus teks yang tidak perlu dibaca.',
+    });
+  }
+  return out;
 }

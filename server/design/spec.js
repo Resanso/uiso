@@ -41,6 +41,52 @@ export function mapFont(name, fallback = 'Inter') {
 }
 
 const LADDER = [2, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160];
+/**
+ * Version of the spec derivation. A spec saved by an older version is rebuilt from its references when a run
+ * reuses the research (otherwise a change to the derivation, e.g. the type optics, never reaches new screens).
+ * 2: heading optics (leading/tracking by size), section title ≈ 0.55 × display, no holes in the landing scale.
+ */
+export const SPEC_VERSION = 2;
+
+/**
+ * Optical setting for a heading of `size` px with a pairing tracking `track` (em, ≤ 0): the bigger the type, the
+ * tighter the leading and the closer the tracking gets to the full display tracking. Returns { lineHeight, letterSpacing (px) }.
+ */
+export function headingOptics(size, track = -0.02) {
+  const lineHeight = size >= 64 ? 1 : size >= 40 ? 1.05 : size >= 28 ? 1.12 : size >= 20 ? 1.2 : 1.3;
+  const k = Math.max(0, Math.min(1, (size - 14) / 50));
+  const em = Math.min(0, track) * k;
+  return { lineHeight, letterSpacing: Math.round(em * size * 10) / 10 || 0 };
+}
+
+/**
+ * Landing scale without holes: when two neighbouring heading steps (or the last heading and body) are more than
+ * 1.75× apart, add a step between them (a card/section-subtitle size), as long as the scale stays at ≤ 7 sizes.
+ */
+export function fillTypeGaps(scale, track = -0.02, weightFor = (size) => 600) {
+  const s = scale.slice();
+  for (let guard = 0; guard < 3 && s.length < 7; guard++) {
+    const heads = s.filter((x) => /^h\d$/.test(x.role) || x.role === 'display' || x.role === 'body').sort((a, b) => b.size - a.size);
+    let added = false;
+    for (let i = 1; i < heads.length; i++) {
+      const hi = heads[i - 1];
+      const lo = heads[i];
+      if (hi.role === 'display') continue; // display → first heading is a deliberate jump
+      if (hi.size / lo.size <= 1.75) continue;
+      const mid = LADDER.filter((v) => v > lo.size * 1.2 && v < hi.size / 1.2).sort((a, b) => Math.abs(a - Math.sqrt(hi.size * lo.size)) - Math.abs(b - Math.sqrt(hi.size * lo.size)))[0];
+      if (!mid) continue;
+      s.push({ role: 'hx', size: mid, weight: weightFor(mid), ...headingOptics(mid, track) });
+      added = true;
+      break;
+    }
+    if (!added) break;
+  }
+  // renumber headings by size: h1 is the biggest after display
+  const hs = s.filter((x) => /^h/.test(x.role)).sort((a, b) => b.size - a.size);
+  hs.forEach((x, i) => { x.role = `h${i + 1}`; });
+  return s.sort((a, b) => b.size - a.size);
+}
+
 const snap = (v, base) => Math.max(base, Math.round(v / base) * base);
 const r8 = (v) => Math.round(v / 8) * 8;
 
@@ -122,7 +168,7 @@ export function buildSpec(refs, opts = {}) {
   const headWeight = Math.round((median(MT.map((m) => m.type.displayWeight)) || 600) / 50) * 50;
   const scale = [
     { role: 'display', size: display, weight: headWeight, lineHeight: Math.max(1, Math.min(1.15, Math.round(dispLH * 100) / 100)), letterSpacing: Math.round(Math.min(0, dispTrack) * display * 10) / 10 },
-    ...heads.map((size, i) => ({ role: `h${i + 1}`, size, weight: Math.min(headWeight, 600), lineHeight: size >= 28 ? 1.15 : 1.3, letterSpacing: size >= 28 ? Math.round(Math.min(0, dispTrack) * size * 5) / 10 : 0 })),
+    ...heads.map((size, i) => ({ role: `h${i + 1}`, size, weight: Math.min(headWeight, 600), ...headingOptics(size, dispTrack) })),
     { role: 'body', size: body, weight: 400, lineHeight: Math.round(Math.min(1.7, Math.max(1.4, bodyLH)) * 100) / 100, letterSpacing: 0 },
     { role: 'small', size: small, weight: 500, lineHeight: 1.45, letterSpacing: 0 },
     { role: 'caption', size: caption, weight: 500, lineHeight: 1.35, letterSpacing: 0 },
@@ -200,6 +246,7 @@ export function buildSpec(refs, opts = {}) {
   const shadowsPerCard = median(MD.map((m) => (m.layout.cards ? m.layout.shadows / m.layout.cards : 0))) || 0;
 
   const spec = {
+    v: SPEC_VERSION,
     createdAt: new Date().toISOString(),
     surface,
     mobile,
@@ -299,8 +346,9 @@ export function applyLook(spec, look, { theme = 'auto', brand = {} } = {}) {
       const old = disp.size;
       disp.size = want;
       // the first heading moves up between body and display (≈ display × 0.55) when it was close to the old display
+      // pen.dev-like landings set section titles at ≈ 0.55–0.6 × display (96 → 56), not half of it
       const h1 = s.type.scale.find((x) => x.role === 'h1');
-      if (h1 && h1.size < Math.round(want * 0.5)) h1.size = LADDER.find((v) => v >= want * 0.5) || h1.size;
+      if (h1 && h1.size < Math.round(want * 0.55)) h1.size = LADDER.find((v) => v >= want * 0.55) || h1.size;
       s.type.display = want;
       s.type.scale = s.type.scale.filter((x, i, a) => a.findIndex((y) => y.size === x.size) === i);
       s.type.sizes = s.type.scale.map((x) => x.size);
@@ -308,11 +356,21 @@ export function applyLook(spec, look, { theme = 'auto', brand = {} } = {}) {
       if (s.fidelity?.type) s.fidelity.type.ratio = Math.round((want / body) * 100) / 100;
     }
   }
+  const headW = (size) => clampWeight(s.fonts.heading, size >= 28 ? dw : Math.min(dw, 600));
+  // section titles at ≈ 0.55 × display on landings (also when the reference display was already big enough)
+  if ((s.surface || 'landing') === 'landing' && !s.mobile) {
+    const disp = s.type.scale.find((x) => x.role === 'display');
+    const h1 = s.type.scale.find((x) => x.role === 'h1');
+    const want1 = disp && LADDER.find((v) => v >= disp.size * 0.55);
+    if (h1 && want1 && h1.size < want1 && want1 < disp.size) h1.size = want1;
+  }
+  if ((s.surface || 'landing') === 'landing') s.type.scale = fillTypeGaps(s.type.scale, P.track, headW);
   s.type.scale = s.type.scale.map((x) => {
-    if (x.role === 'display') return { ...x, weight: dw, letterSpacing: Math.round(P.track * x.size * 10) / 10 };
-    if (/^h\d$/.test(x.role)) return { ...x, weight: clampWeight(s.fonts.heading, x.size >= 28 ? dw : Math.min(dw, 600)), letterSpacing: x.size >= 28 ? Math.round(P.track * 0.6 * x.size * 10) / 10 : 0 };
+    if (x.role === 'display') return { ...x, weight: dw, lineHeight: Math.min(x.lineHeight || 1.05, headingOptics(x.size, P.track).lineHeight), letterSpacing: Math.round(P.track * x.size * 10) / 10 };
+    if (/^h\d$/.test(x.role)) return { ...x, weight: headW(x.size), ...headingOptics(x.size, P.track) };
     return x;
   });
+  s.type.sizes = s.type.scale.map((x) => x.size);
   // colour world: the world's own theme keeps its values; the other side is derived
   const accent = toHex(brand.accent) || C.accent;
   const v = {

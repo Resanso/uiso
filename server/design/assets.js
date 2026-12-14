@@ -29,9 +29,14 @@ function writeCredits(dir, c) {
 }
 
 /** Text credit line for one photo (the page must show it, e.g. in the footer). */
+/** Creator names from Wikimedia/Openverse carry boilerplate ("X This work was made by X and released…", "(source)"). */
+export function cleanCreator(name) {
+  const t = String(name || '').replace(/\s+This work was made by[\s\S]*$/i, '').replace(/\s*\((?:source|talk|website)\)/gi, '').replace(/\s+/g, ' ').trim();
+  return t.slice(0, 60) || 'tidak diketahui';
+}
 export function creditLine(c) {
   const lic = LICENSE_LABEL[c.license] || (c.license || '').toUpperCase();
-  return `Foto: “${String(c.title || 'tanpa judul').slice(0, 60)}” oleh ${c.creator || 'tidak diketahui'} (${lic}, ${c.from === 'wikimedia' ? 'Wikimedia Commons' : 'Openverse'})`;
+  return `Foto: “${String(c.title || 'tanpa judul').slice(0, 40)}” oleh ${cleanCreator(c.creator)} (${lic}, ${c.from === 'wikimedia' ? 'Wikimedia Commons' : 'Openverse'})`;
 }
 
 const OK_LICENSE = new Set(['cc0', 'pdm', 'by', 'by-sa']);

@@ -108,6 +108,8 @@ export function PROBE(opts = {}) {
   let gradients = 0;
   let gradientText = 0;
   let shadows = 0;
+  const illusTexts = [];
+  const glows = [];
   const areaByBg = new Map();
   const borders = new Map();
   let accentLike = 0;
@@ -117,7 +119,20 @@ export function PROBE(opts = {}) {
     if (el instanceof SVGElement) continue;
     // inside a product visual (Mini Pen `illustration`): the visual counts as one picture, its insides are not page UI
     const il = el.parentElement && el.parentElement.closest('[data-illus]');
-    if (il && root.contains(il)) continue;
+    if (il && root.contains(il)) {
+      // polish: legibility of the text inside product visuals is still measured (a picture of UI with 9px text reads as cramped)
+      if (illusTexts.length < 600 && el.childNodes.length) {
+        let own = '';
+        for (const n of el.childNodes) if (n.nodeType === 3) own += n.textContent;
+        own = own.trim();
+        if (own) {
+          const cs0 = getComputedStyle(el);
+          const r0 = el.getBoundingClientRect();
+          if (r0.width > 0 && r0.height > 0 && cs0.visibility !== 'hidden' && cs0.display !== 'none') illusTexts.push({ illus: nodeIdOf(il), id: nodeIdOf(el), size: parseFloat(cs0.fontSize), len: own.length });
+        }
+      }
+      continue;
+    }
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     if (!visible(el, cs, r)) continue;
@@ -131,7 +146,19 @@ export function PROBE(opts = {}) {
       gradients++;
       if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') gradientText++;
     }
-    if (cs.boxShadow && cs.boxShadow !== 'none') shadows++;
+    if (cs.boxShadow && cs.boxShadow !== 'none') {
+      shadows++;
+      // a glow: a coloured (not grey/black) shadow with a real blur, i.e. a lit object rather than a drop shadow
+      for (const sh of cs.boxShadow.split(/,(?![^(]*\))/)) {
+        const col = parseColor((sh.match(/(rgba?\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|color\([^)]*\)|#[0-9a-f]{3,8})/i) || [])[1]);
+        const nums = sh.replace(/(rgba?|oklch|oklab|color)\([^)]*\)/gi, '').match(/-?[\d.]+px/g) || [];
+        const blur = parseFloat(nums[2] || '0');
+        if (col && col.a > 0.15 && blur >= 12 && Math.max(col.r, col.g, col.b) - Math.min(col.r, col.g, col.b) > 50 && r.width >= 40 && r.height >= 24) {
+          glows.push(nodeIdOf(el));
+          break;
+        }
+      }
+    }
     // translucent backgrounds (rgba(64,64,64,0.06) on white = #f4f4f4) are measured as seen, blended over what is behind
     const bgRaw = parseColor(cs.backgroundColor);
     const bg = bgRaw && bgRaw.a > 0.05 ? (bgRaw.a >= 0.99 ? bgRaw : { ...effectiveBg(el).c, a: 1 }) : bgRaw;
@@ -486,6 +513,8 @@ export function PROBE(opts = {}) {
     gradients,
     gradientText,
     shadows,
+    glows: [...new Set(glows)].filter(Boolean).slice(0, 40),
+    illusTexts,
     accentArea: accentLike,
     structure,
   };

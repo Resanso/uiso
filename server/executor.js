@@ -260,8 +260,10 @@ export async function execute(state, code, { autoCheck = true, title = 'execute'
       const id = api.Insert(parent, phoneFrameNode(opts));
       return { id, screen: childNamed(id, 'Layar ponsel') };
     },
-    Credits() {
-      return state.assetsDir ? photosInDoc(doc, state.assetsDir).map(creditLine) : [];
+    // Credits(screen): the photos used on that screen only (a project with many screens otherwise yields a credit wall)
+    Credits(root) {
+      const node = root ? D.findNode(doc, idArg(root)) : null;
+      return state.assetsDir ? photosInDoc(node || doc, state.assetsDir).map(creditLine) : [];
     },
     async Export(ids, format = 'html-tailwind') {
       const list = (Array.isArray(ids) ? ids : [ids]).map(idArg);

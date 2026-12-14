@@ -8,6 +8,7 @@ export const RULE_GROUPS = [
   { id: 'Hierarki & ritme', checks: ['size-count', 'hierarchy', 'spacing-rhythm'] },
   { id: 'Perataan', checks: ['alignment', 'overflow'] },
   { id: 'Kontras & aksesibilitas', checks: ['contrast', 'min-size', 'line-length', 'accent-share'] },
+  { id: 'Polish', checks: ['heading-optics', 'caps-tracking', 'concentric-radius', 'single-glow', 'stroke-weights', 'illustration-text'] },
 ];
 
 export function RULES_TEXT(spec) {
@@ -21,5 +22,6 @@ export function RULES_TEXT(spec) {
     '5. Kontras teks ≥ 4.5:1 (≥ 3:1 untuk ≥ 24px). Teks ≥ 12px. Paragraf ≤ ~80 karakter per baris, rata kiri bila > 2 baris.',
     `6. Anti-slop: tanpa teks gradien, gradien maks ${spec.allow?.gradients ?? 1} (hanya bila referensi memakainya; latar warna/mesh/haze boleh bila punya tugas), tanpa emoji, tanpa kartu di dalam kartu, tanpa ubin ikon berwarna berulang, bukan template "3 kartu fitur ber-ikon", label kapital kecil maks 1 per 3 section, tanpa kata klise (elevate, seamless, unlock, revolusioner…), tanpa tanda seru, tanpa statistik karangan, em-dash maks 2. Mockup berisi desain nyata (Showcase/fragmen asli), bukan kotak abu-abu berikon gambar; foto dikreditkan.`,
     '7. Hierarki: 3–7 ukuran huruf, judul utama jauh lebih besar dari body; satu hal terpenting jelas pertama. Tepi kiri sejajar persis (tanpa selisih 1–3px).',
+    `8. Polish: judul memakai lineHeight dan letterSpacing perannya (makin besar makin rapat; ≥ 48px leading ≤ 1.1); label kapital kecil diberi tracking 0.04–0.08em; elemen membulat di dalam kontainer membulat memakai radius luar − padding (konsentris, tidak lebih bulat dari kontainernya); garis 1px (2px hanya aktif/fokus, tanpa 1.5px); paling banyak SATU objek bercahaya (glow) per halaman; teks di dalam mockup/visual produk ≥ 11px (perbesar mockup atau kurangi isinya, jangan mengecilkan teks).`,
   ].join('\n');
 }

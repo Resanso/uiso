@@ -285,6 +285,12 @@ app.post('/api/chat', async (req, res) => {
           emit({ type: 'status', text: 'Pemilihan desainer gagal: ' + e.message });
         }
       }
+      // reused research with a spec from an older derivation: rebuild it from the same references
+      if (!needResearch && de.specStale()) {
+        const was = de.s.spec.v || 1;
+        de.buildSpec();
+        emit({ type: 'status', text: `Spesifikasi dibangun ulang dari referensi yang sama (versi turunan ${was} → ${de.s.spec.v}).` });
+      }
       phase('spec', { label: 'Menyusun token spesifikasi dari referensi', estimate });
       // continue one existing screen: its deliberate bold type scale becomes the spec (no shrinking back)
       const cont = !engine.fresh && engine.continueId ? store.doc.children.find((t) => t.id === engine.continueId && t.type === 'frame') : null;

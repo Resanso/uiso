@@ -62,14 +62,14 @@ await PickPhotos(["concrete subject in English", "alternative wording"], {count?
     PREFERRED for photos. Searches Openverse + Wikimedia Commons (open licenses only), shows the candidates to a photo editor (Claude vision) who picks a set that belongs together, then grades all of them with one shared colour grade toward the page palette so they look art-directed. Fewer, better photos beat many. Use as {type:"image", url, mode:"fill"}.
 await Photos("subject", {count?:4, orientation?}) -> [{url, …}]   quick ungraded search (first results).
 await Treat(url, {mode:"grade"|"duotone"|"mono", shadow:"#hex", highlight:"#hex", strength?:0.3, aspect?:"16/9"}) -> {url}   regrade/crop one photo (credit kept). Duotone in two page colours makes unrelated photos one family.
-    Every photo used MUST be credited on the page (put Credits() lines in the footer; graded versions credit their original).
+    Every photo used MUST be credited on the page: Credits(screenId) gives the lines for the photos on THAT screen; put them in the footer as one compact caption-size paragraph joined with " · " (not one line each), graded versions credit their original.
 await Showcase() -> list of designs you can show; await Showcase({frame:"Screen name"} | {project:"file.json", frame:"Screen name", height?:900} | {ref:"<reference id>"}) -> {url,width,height}
     A REAL design rendered to an image: a screen from this document, a screen from a saved Mini Pen project, or a researched reference screenshot. Put it inside BrowserFrame/PhoneFrame so mockups show finished work, never grey boxes.
 BrowserFrame(parent, {width, height, url, theme}) -> {id, content}   PhoneFrame(parent, {width, theme}) -> {id, screen}
     Device chrome (illustration:true). Insert the screenshot or native UI into the returned content/screen frame.
 Styles() -> archetype list;  Style(name) -> its vocabulary (identity, composition, type, imagery, colour roles, depth).
 Goodie(name, opts) -> fill (array) for grounds and textures: "color-field" {colors:[a,b,ground]}, "haze" {color, color2?, ground, from}, "dot-grid" {ground, dot}, "line-grid", "halftone" {ground, ink}, "grain" {opacity} (add as last fill over a colour/photo). Goodie() lists them.
-Mesh([colors], {seed}) -> layered radial fill;  Noise({opacity}) -> grain fill;  Credits() -> credit lines for the photos used in the document.
+Mesh([colors], {seed}) -> layered radial fill;  Noise({opacity}) -> grain fill;  Credits(screenId) -> credit lines for the photos used on that screen (no argument: the whole document).
 await Export(ids, "html-tailwind"|"html-css"|"png")  writes a file in projects/exports.
 Ids of nested children are generated: give children a "name", then find them via Get visitor, or build in steps (Insert the section, then Insert its children with the returned id).
 

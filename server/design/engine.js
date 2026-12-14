@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../docstore.js';
 import { captureReference } from './research.js';
-import { buildSpec, applyLook, mapFont } from './spec.js';
+import { buildSpec, applyLook, mapFont, SPEC_VERSION } from './spec.js';
 import { sectionPlanPrompt, normalizePlan, sectionResearchPrompt, normalizeSectionResearch, choosePrompt, tableText, resolveComposition, compositionStats, DEFAULT_PLAN } from './sections.js';
 import { withComposition, withDesigners } from './spec.js';
 import { scoreLooks, lookShortlistText, lookPickPrompt, resolveLook, FONT_PAIRS, COLOR_WORLDS } from './looks.js';
@@ -659,6 +659,10 @@ export class DesignEngine {
     this.buildSpec();
     return this.s.look;
   }
+  /** True when the saved spec was derived by an older spec version and can be rebuilt from its references. */
+  specStale() {
+    return !!(this.s.spec && (this.s.spec.v || 1) < SPEC_VERSION && this.s.selected.length);
+  }
   buildSpec() {
     const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
     const { surface, theme } = this.s.settings;
@@ -684,7 +688,8 @@ export class DesignEngine {
     const problems = Object.fromEntries(Object.entries(m.bounds).map(([id, b]) => [id, b.problems || []]));
     let credits = [];
     try {
-      credits = this.assetsDir ? photosInDoc(doc, this.assetsDir) : [];
+      // only the photos on this screen need credits on this screen (not every photo in the project)
+      credits = this.assetsDir ? photosInDoc(top, this.assetsDir) : [];
     } catch {}
     const report = critique({ doc, top, probe, problems, spec: this.s.spec, round, bounds: m.bounds, credits });
     report.rulePass = report.pass;

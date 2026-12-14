@@ -1,6 +1,7 @@
 // Page-level visual checks the token/anti-slop rules miss: section variety and rhythm, visual peaks,
 // "show, don't explain", placeholder mockups, real imagery, a complete selling page, photo credits and the
 // monochrome reflex. Pure: works on the document plus measured bounds (server/layout.js measure).
+import { cleanCreator } from './assets.js';
 import { resolveValue } from '../../shared/doc.js';
 import { chroma } from './color.js';
 
@@ -155,8 +156,8 @@ export function visualChecks({ doc, top, bounds = {}, probe = null, spec = null,
   add({ id: 'selling-page', label: 'Halaman jualan lengkap (harga, FAQ, ajakan penutup)', pass: !missing.length, detail: missing.length ? `Belum ada: ${missing.join(', ')}` : 'Lengkap', fix: 'Tambahkan section harga (paket + syarat), FAQ, dan blok ajakan penutup yang menonjol.' });
 
   // photo credits (Openverse licenses need attribution)
-  const uncredited = credits.filter((c) => c.creator && !allCopy.includes(c.creator));
-  if (credits.length) add({ id: 'photo-credits', label: 'Foto berlisensi CC diberi atribusi', severity: 'error', pass: !uncredited.length, detail: uncredited.length ? `Belum dikredit: ${uncredited.map((c) => c.creator).join(', ')}` : `${credits.length} foto dikredit`, fix: 'Tambahkan baris kredit di footer: hasil Credits().' });
+  const uncredited = credits.filter((c) => c.creator && !allCopy.includes(cleanCreator(c.creator)));
+  if (credits.length) add({ id: 'photo-credits', label: 'Foto berlisensi CC diberi atribusi', severity: 'error', pass: !uncredited.length, detail: uncredited.length ? `Belum dikredit: ${uncredited.map((c) => cleanCreator(c.creator)).join(', ')}` : `${credits.length} foto dikredit`, fix: `Tambahkan kredit di footer sebagai satu paragraf ringkas (caption, dipisah " · "): hasil Credits("${top.id}").` });
 
   // monochrome reflex when the references use colour
   if (probe && spec?.allow?.colorful) {

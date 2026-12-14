@@ -636,3 +636,68 @@ Saat generate ulang halaman Jurus, juri selera menghukum desain karena tidak men
    - Dengan komposisi, prompt juri menulisnya sebagai "REFERENCE MOOD (context only, NOT required)".
 
 Tes untuk ketiganya ada di `tests/unit/designers.test.js` dan `tests/unit/structure.test.js`.
+
+## 17. Mengejar celah polish (uji di landing uiso, proyek yang sama)
+
+Nilai polish dari juri selera tertahan di 7, sedangkan pen.dev di 8,6–8,8. Penyebabnya dicari dengan membandingkan detail v6/v7 dengan pen.dev, lalu diukur di dokumen dan di render.
+
+| Penyebab | v6/v7 (terukur) | pen.dev |
+|---|---|---|
+| Skala judul berlubang | display 80 → h1 40 → h2 18 (tidak ada langkah 24–32) | 96 → 56 → 20–22 |
+| Judul section longgar | 40px, leading 1.15–1.4, tracking −0.02em | ±52–56px, leading ±1.0, tracking ±−0.045em |
+| Teks mockup terlalu kecil | v7: 66 dari 289 teks di visual produk < 11px (11 di bawah 10px); v6: 31 di bawah 10px | teks mockup 11–13px |
+| Glow bersaing | v7: 5 objek bercahaya | tanpa glow; garis tipis |
+| Sudut tidak konsentris | radius dalam = radius luar pada jarak 5px | radius dalam = luar − jarak |
+| Dinding kredit foto | `Credits()` dan pemeriksaan kredit memakai seluruh dokumen, sehingga layar baru wajib mengkredit semua foto proyek (±4.100 karakter) | — |
+
+Perbaikan di mesin:
+
+1. **Optik judul di spesifikasi** (`headingOptics`, `fillTypeGaps` di `spec.js`):
+   - Leading dan tracking judul mengikuti ukuran: ≥ 64px leading 1.0, 40–63px 1.05, 28–39px 1.12; tracking naik menuju tracking display.
+   - Di landing, judul section ≈ 0,55 × display (80 → 48).
+   - Bila dua langkah judul berjarak > 1,75×, ditambahkan satu langkah di tengah (48 → 28 → 18), selama skala tetap ≤ 7 ukuran.
+2. **Versi spesifikasi** (`SPEC_VERSION`):
+   - Spesifikasi yang tersimpan dari turunan lama dibangun ulang dari referensi yang sama saat riset dipakai ulang.
+   - Tanpa ini, v8 masih memakai skala lama 40/1.15 walau kode sudah berubah.
+3. **Grup aturan Polish** (`polishChecks` di `critique.js`, diukur di render; `probe.js` kini juga mengukur teks di dalam visual produk dan glow):
+   - `heading-optics`: judul ≥ 28px punya leading ≤ 1.1–1.2 dan tracking negatif.
+   - `caps-tracking`: label kapital kecil diberi tracking ≥ 0.02em.
+   - `concentric-radius`: radius dalam = luar − jarak, dan tidak lebih bulat dari kontainernya.
+   - `single-glow`: paling banyak satu objek bercahaya.
+   - `stroke-weights`: garis 1px, 2px hanya untuk aktif/fokus.
+   - `illustration-text`: teks di visual produk ≥ 11px, dan tidak ada yang di bawah 10px.
+4. **Kredit foto per layar**:
+   - `Credits(screenId)` dan pemeriksaan `photo-credits` hanya memakai foto di layar itu.
+   - Kredit ditulis satu paragraf ringkas.
+   - Boilerplate nama pembuat ("This work was made by …", "(source)") dibuang.
+
+Alat: `scripts/polish-check.mjs` menjalankan grup Polish pada frame proyek tersimpan. Tes: `tests/unit/polish.test.js`.
+
+**Hasil di uiso** (brief sama, proyek sama, frame baru; 21 frame lama dan semua variabel identik):
+
+| Frame | Kode | Aturan | Selera stabil 3× | Polish (juri) | Blind vs pen.dev | vs v4-final | vs v6 |
+|---|---|---|---|---|---|---|---|
+| v7 (sebelum) | — | 85 | 79/79/79 | 7 | 5:0 | 0:5 | 2:3 |
+| v8 `0ka75` | aturan Polish (spesifikasi masih lama) | 90 | 81/81/80 | 7 | 5:0 | 5:0 | 2:3 |
+| v9 `jxxg9k` | + optik judul dan versi spesifikasi | 85 | 80/79/80 | 7 | 4:1 | 0:5 | 0:5 |
+| v10 `qmqba` | + kredit per layar | 95 | 82/80/80 | 7 | 5:0 | 4:1 | 1:4 |
+
+**Kesimpulan jujur**
+- Semua pemeriksaan Polish lulus di v8–v10; v7 gagal di tiga dan v6 di tiga.
+- Selera stabil naik sekitar +1–2 dari v7.
+- Nilai polish juri tetap 7 di setiap putaran. Di blind judge, polish v10 sekitar 7,4–8 vs pen.dev 8.
+- Variasi antar-run besar: v9 kalah dari v4-final, v10 menang 4:1.
+- Keluhan juri yang tersisa:
+  - teks kanvas hero terbaca kecil di skala halaman;
+  - mosaik yang padat;
+  - section tabel yang berulang.
+- Judul section pen.dev masih lebih rapat (±−0.045em) dan lebih berat daripada kurva kita (−0.023em di 48px).
+
+Dampak ke Jurus (tanpa run baru):
+- Desktop lulus semua pemeriksaan Polish.
+- Mobile hanya kena `stroke-weights` (cincin progres 4–6px).
+- Skala aplikasi tidak memakai `fillTypeGaps`; hanya optik judulnya yang ikut.
+
+![detail mockup](screenshots/polish/detail-mockup.jpg)
+![detail judul](screenshots/polish/detail-judul.jpg)
+![detail kredit](screenshots/polish/detail-kredit.jpg)
