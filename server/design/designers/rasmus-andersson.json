@@ -1,0 +1,69 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "rasmus-andersson",
+ "depth": "light",
+ "name": "Rasmus Andersson",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Rasmus Andersson's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Rasmus Andersson. Never present output as Rasmus Andersson speaking.",
+ "verified": true,
+ "x": "@rsms",
+ "xNote": null,
+ "site": "https://rsms.me",
+ "role": "Designer; creator of the Inter typeface",
+ "shares": "Typeface work, programming projects, writing",
+ "tools": [
+  "Inter (SIL OFL 1.1)",
+  "Markdown WASM",
+  "Estrella"
+ ],
+ "strengths": [
+  "typography for UI",
+  "type design",
+  "optical sizing"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.5,
+   "dashboard": 0.7,
+   "app": 0.8,
+   "mobile": 0.5,
+   "motion": 0.1,
+   "docs": 0.7,
+   "brand": 0.5,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "ui typography",
+   "design system type"
+  ]
+ },
+ "styleTraits": [
+  "typographic",
+  "technical",
+  "neutral"
+ ],
+ "quotes": [
+  {
+   "text": "The smaller \"text\" optical-size designs features a tall x-height to aid in legibility of lower-case text",
+   "url": "https://rsms.me/inter/",
+   "date": "undated"
+  }
+ ],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://rsms.me",
+   "date": "2026-12-14"
+  },
+  {
+   "id": "Q1",
+   "title": "Quoted page",
+   "url": "https://rsms.me/inter/",
+   "date": "undated"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

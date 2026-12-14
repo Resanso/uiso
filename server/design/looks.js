@@ -133,7 +133,7 @@ export function pairingFromReferences(refs, mapFont) {
  * Score pairings and worlds for a brief. ctx: { cls, brief, refs (with metrics/signature), taste: items, surface }
  * → { pairs: [{...pair, score, why}], worlds: [{...world, score, why}] } sorted best first.
  */
-export function scoreLooks({ cls = {}, brief = '', refs = [], taste = [], surface = 'landing', mapFont = null } = {}) {
+export function scoreLooks({ cls = {}, brief = '', refs = [], taste = [], surface = 'landing', mapFont = null, hints = null, brandFont = null } = {}) {
   const w = words([brief, cls.productType, cls.tone, cls.audience].join(' '));
   const sig = tasteSignals(taste);
   const app = surface !== 'landing';
@@ -165,6 +165,16 @@ export function scoreLooks({ cls = {}, brief = '', refs = [], taste = [], surfac
     }
     if (!app && p.cls.some((c) => ['serif', 'display', 'poster', 'expressive'].includes(c))) s += 4;
     if (app && p.displayWeight === 400 && p.cls.includes('serif')) s -= 6;
+    // a bound brand font: the pairing built on it is the one to use (its scale and weights fit the font)
+    if (brandFont && [p.display, p.text].some((f) => String(f).toLowerCase() === String(brandFont).toLowerCase())) {
+      s += 30;
+      why.push(`memakai font brand ${brandFont}`);
+    }
+    // a picked designer profile suggests this pairing (a nudge, not a decision)
+    if (hints?.pairs?.[p.id]) {
+      s += 6;
+      why.push(`disarankan prinsip ${hints.pairs[p.id].join(', ')}`);
+    }
     return { ...p, score: s, why: why.join(', ') || 'netral terhadap brief' };
   });
 
@@ -194,6 +204,10 @@ export function scoreLooks({ cls = {}, brief = '', refs = [], taste = [], surfac
     if (c.derived) {
       s += 6;
       why.push('dari palet referensi');
+    }
+    if (hints?.worlds?.[c.id]) {
+      s += 5;
+      why.push(`disarankan prinsip ${hints.worlds[c.id].join(', ')}`);
     }
     return { ...c, score: s, why: why.join(', ') || 'netral terhadap brief' };
   });

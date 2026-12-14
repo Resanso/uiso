@@ -1,6 +1,7 @@
 // Automatic critique: lint one rendered screen against the spec (tokens) and the anti-slop rules.
 // Inputs are measured (the shared probe on the real render) plus the document JSON, so every finding
 // points at node ids that the canvas can select.
+import { designerPanelText } from './designers.js';
 import { judgeText } from './judge.js';
 import { resolveValue } from '../../shared/doc.js';
 import { summarize, median } from './metrics.js';
@@ -305,6 +306,7 @@ export function critiqueText(r) {
   const lines = [`KRITIK OTOMATIS "${r.name}" (putaran ${r.round}): skor ${r.score}/100 — ${r.pass ? 'LULUS' : `BELUM LULUS (butuh skor aturan ≥ 85 dan 0 error${r.taste ? ', plus skor selera juri ≥ 80' : ''})`}`];
   for (const c of failed) lines.push(`- [${c.severity === 'error' ? 'ERROR' : 'warn'}] ${c.label}: ${c.detail}${c.nodes.length ? ` · node: ${c.nodes.slice(0, 12).join(', ')}` : ''}${c.fix ? ` · perbaikan: ${c.fix}` : ''}`);
   if (r.taste) lines.push(judgeText(r.taste));
+  if (r.designerPanel) lines.push(designerPanelText(r.designerPanel));
   if (r.compare?.length) lines.push('Dibanding spesifikasi: ' + r.compare.filter((c) => c.ours != null).map((c) => `${c.metric} ${c.ours}${c.unit || ''} (spek ${c.ref}${c.unit || ''})`).join(' · '));
   return lines.join('\n');
 }

@@ -1,0 +1,428 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "amelia-wattenberger",
+ "depth": "full",
+ "name": "Amelia Wattenberger",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Amelia Wattenberger's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Amelia Wattenberger. Never present output as Amelia Wattenberger speaking.",
+ "x": "@Wattenberger",
+ "site": "https://wattenberger.com",
+ "role": "Principal Research Engineer exploring novel UIs (GitHub); author of Fullstack D3",
+ "shares": "Interactive essays on AI interfaces, data visualization, spatial UIs",
+ "tools": [
+  "Fullstack D3 (book)",
+  "interactive essays"
+ ],
+ "strengths": [
+  "AI interfaces beyond chat",
+  "data exploration",
+  "spatial/zoomable UI",
+  "interactive explainers"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.6,
+   "dashboard": 0.75,
+   "app": 0.75,
+   "mobile": 0.3,
+   "motion": 0.6,
+   "docs": 0.7,
+   "brand": 0.5,
+   "forms": 0.0,
+   "dataviz": 0.85
+  },
+  "productTypes": [
+   "ai tool",
+   "data exploration",
+   "research tool",
+   "interactive explainer",
+   "editorial landing"
+  ]
+ },
+ "styleTraits": [
+  "warm-serif",
+  "playful",
+  "spatial",
+  "focus-context",
+  "interactive-figures"
+ ],
+ "principles": [
+  {
+   "text": "Tools over operated machines",
+   "weight": 0.85,
+   "sources": [
+    "W1"
+   ]
+  },
+  {
+   "text": "Chat is a weak affordance",
+   "weight": 0.75,
+   "sources": [
+    "W1"
+   ]
+  },
+  {
+   "text": "Focus + context together; semantic zoom",
+   "weight": 0.8,
+   "sources": [
+    "W2"
+   ]
+  },
+  {
+   "text": "Use more senses and spatial encodings",
+   "weight": 0.6,
+   "sources": [
+    "W3"
+   ]
+  },
+  {
+   "text": "Tangible shared artifacts over chat logs",
+   "weight": 0.6,
+   "sources": [
+    "W3"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "aw-ai-1",
+   "area": "ux",
+   "rule": "AI features expose affordances (handles, suggestions, editable artifacts), not only a textbox",
+   "check": "more than a text input",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "W1"
+   ]
+  },
+  {
+   "id": "aw-ai-2",
+   "area": "ux",
+   "rule": "User controls switching between doing and reviewing",
+   "check": "explicit review mode",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "W1"
+   ]
+  },
+  {
+   "id": "aw-viz-1",
+   "area": "layout",
+   "rule": "Show focus and context at once (fish-eye, overview+detail, semantic zoom)",
+   "check": "overview visible while in detail",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "W2"
+   ]
+  },
+  {
+   "id": "aw-viz-2",
+   "area": "layout",
+   "rule": "Encode data spatially/visually where it orients faster than text",
+   "check": "charts/maps for relationships",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "W3"
+   ]
+  },
+  {
+   "id": "aw-type-1",
+   "area": "typography",
+   "rule": "Warm serif body ~20px/1.9 for essays; heavy serif display",
+   "check": "serif body on editorial pages",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "E1",
+    "E2"
+   ]
+  }
+ ],
+ "do": [
+  "Visible affordances",
+  "Overview + detail",
+  "Spatial encodings",
+  "Persistent artifacts",
+  "Interactive figures in essays"
+ ],
+ "dont": [
+  "Chat box as whole product",
+  "Linear text dumps for spatial data",
+  "Forcing overview vs detail choice"
+ ],
+ "typography": {
+  "display": "Parclo Serif (fallback Newsreader / Fraunces)",
+  "text": "Parclo Serif",
+  "mono": null,
+  "label": "Inter 14px +0.1em",
+  "displayWeight": 900,
+  "textWeight": 400,
+  "track": -0.013,
+  "bodySize": 20,
+  "lineHeight": 1.9,
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FFFFFF",
+  "surface": "#F4F7FA",
+  "raised": "#FFFFFF",
+  "text": "#0F2B3D",
+  "muted": "#4A6273",
+  "border": "#DCE4EA",
+  "accent": "#E8505B",
+  "roles": [],
+  "notes": "text measured; accent/surface approximated, diagrams use saturated semantic colors"
+ },
+ "spacing": {
+  "density": "low (editorial) / medium (tools)"
+ },
+ "motion": {
+  "durationsMs": {
+   "ui": 150,
+   "focusShift": 500
+  },
+  "easing": {
+   "default": "cubic-bezier(0.4, 0, 0.2, 1)"
+  },
+  "avoid": []
+ },
+ "copy": {
+  "tone": "curious, essayistic, playful",
+  "examples": [
+   "Why Chatbots Are Not the Future of Interfaces"
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "newsreader-geist",
+  "colorWorldHint": "aurora-light",
+  "note": "Strong judge for AI product interfaces.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Amelia Wattenberger's public work. You are not Amelia Wattenberger and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "affordance",
+     "name": "Affordances visible",
+     "weight": 0.35,
+     "praise": [
+      "controls show capability"
+     ],
+     "flag": [
+      "blank textbox"
+     ],
+     "anchors": {
+      "3": "Blank box",
+      "6": "Some hints",
+      "9": "Self-explaining tool"
+     }
+    },
+    {
+     "id": "encoding",
+     "name": "Visual/spatial encoding",
+     "weight": 0.35,
+     "praise": [
+      "charts/maps where useful"
+     ],
+     "flag": [
+      "text walls"
+     ],
+     "anchors": {
+      "3": "Text only",
+      "6": "Some visuals",
+      "9": "Data seen at a glance"
+     }
+    },
+    {
+     "id": "voice",
+     "name": "Warm editorial voice",
+     "weight": 0.3,
+     "praise": [
+      "characterful type"
+     ],
+     "flag": [
+      "generic"
+     ],
+     "anchors": {
+      "3": "Generic",
+      "6": "Pleasant",
+      "9": "Distinctive"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "focus-context",
+     "name": "Focus and context",
+     "weight": 0.35,
+     "praise": [
+      "overview while in detail"
+     ],
+     "flag": [
+      "lost context"
+     ],
+     "anchors": {
+      "3": "Lost",
+      "6": "Back-and-forth",
+      "9": "Both at once"
+     }
+    },
+    {
+     "id": "control",
+     "name": "User control",
+     "weight": 0.3,
+     "praise": [
+      "user decides mode"
+     ],
+     "flag": [
+      "machine-driven"
+     ],
+     "anchors": {
+      "3": "Passive",
+      "6": "Some control",
+      "9": "Full agency"
+     }
+    },
+    {
+     "id": "artifacts",
+     "name": "Durable artifacts",
+     "weight": 0.2,
+     "praise": [
+      "editable outputs"
+     ],
+     "flag": [
+      "ephemeral chat"
+     ],
+     "anchors": {
+      "3": "Ephemeral",
+      "6": "Exportable",
+      "9": "Live shared artifact"
+     }
+    },
+    {
+     "id": "orientation",
+     "name": "Orientation speed",
+     "weight": 0.15,
+     "praise": [
+      "quick insight"
+     ],
+     "flag": [
+      "linear reading required"
+     ],
+     "anchors": {
+      "3": "Slow",
+      "6": "OK",
+      "9": "Instant"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "amelia-wattenberger/SKILL.md",
+ "sources": [
+  {
+   "id": "W1",
+   "title": "Why Chatbots Are Not the Future of Interfaces",
+   "date": "2023-04-26",
+   "url": "https://wattenberger.com/thoughts/boo-chatbots",
+   "row": [
+    "Why Chatbots Are Not the Future of Interfaces",
+    "2023-04-26",
+    "https://wattenberger.com/thoughts/boo-chatbots"
+   ]
+  },
+  {
+   "id": "W2",
+   "title": "Fish eyes",
+   "date": "2024-12-02",
+   "url": "https://wattenberger.com/thoughts/fish-eye",
+   "row": [
+    "Fish eyes",
+    "2024-12-02",
+    "https://wattenberger.com/thoughts/fish-eye"
+   ]
+  },
+  {
+   "id": "W3",
+   "title": "Our interfaces have lost their senses",
+   "date": "2025-03-11",
+   "url": "https://wattenberger.com/thoughts/our-interfaces-have-lost-their-senses",
+   "row": [
+    "Our interfaces have lost their senses",
+    "2025-03-11",
+    "https://wattenberger.com/thoughts/our-interfaces-have-lost-their-senses"
+   ]
+  },
+  {
+   "id": "W4",
+   "title": "Fullstack D3 and Data Visualization (book page)",
+   "date": "undated",
+   "url": "https://www.newline.co/fullstack-d3",
+   "row": [
+    "Fullstack D3 and Data Visualization (book page)",
+    "undated",
+    "https://www.newline.co/fullstack-d3"
+   ]
+  },
+  {
+   "id": "W5",
+   "title": "wattenberger.com home (projects: spiral time, house-hunting dashboard, collaborative coding workspaces)",
+   "date": "checked 2026-12-14",
+   "url": "https://wattenberger.com",
+   "row": [
+    "wattenberger.com home (projects: spiral time, house-hunting dashboard, collaborative coding workspaces)",
+    "checked 2026-12-14",
+    "https://wattenberger.com"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/wattenberger-com.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/wattenberger-com.png, -full.png",
+    "Parclo serif 20px, ink #0F2B3D, Inter 14px +1.4px labels"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/boo-chatbots.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/boo-chatbots.png",
+    "essay: 72px/900 title, 48px/800 h2, 20px/38px body"
+   ]
+  }
+ ]
+}

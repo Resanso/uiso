@@ -1,0 +1,71 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "josh-comeau",
+ "depth": "light",
+ "name": "Josh W. Comeau",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Josh W. Comeau's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Josh W. Comeau. Never present output as Josh W. Comeau speaking.",
+ "verified": true,
+ "x": null,
+ "xNote": "Site links Bluesky/GitHub/LinkedIn, no X link found (historically @JoshWComeau; unconfirmed)",
+ "site": "https://www.joshwcomeau.com",
+ "role": "Educator; courses CSS for JS Developers, The Joy of React, Whimsical Animations",
+ "shares": "Interactive CSS/animation tutorials with live demos",
+ "tools": [
+  "Whimsical Animations",
+  "CSS for JavaScript Developers",
+  "The Joy of React"
+ ],
+ "strengths": [
+  "whimsical motion",
+  "interactive explainers",
+  "CSS craft"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.7,
+   "dashboard": 0.2,
+   "app": 0.5,
+   "mobile": 0.4,
+   "motion": 0.9,
+   "docs": 0.8,
+   "brand": 0.6,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "course site",
+   "interactive blog",
+   "playful landing"
+  ]
+ },
+ "styleTraits": [
+  "whimsical",
+  "interactive",
+  "colorful",
+  "friendly"
+ ],
+ "quotes": [
+  {
+   "text": "in practice, I tend to pick much more subtle values.",
+   "url": "https://www.joshwcomeau.com/animation/squash-and-stretch/",
+   "date": "2026-04-13"
+  }
+ ],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://www.joshwcomeau.com",
+   "date": "2026-12-14"
+  },
+  {
+   "id": "Q1",
+   "title": "Quoted page",
+   "url": "https://www.joshwcomeau.com/animation/squash-and-stretch/",
+   "date": "2026-04-13"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

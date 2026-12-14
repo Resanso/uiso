@@ -1,0 +1,701 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "karri-saarinen",
+ "depth": "full",
+ "name": "Karri Saarinen",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Karri Saarinen's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Karri Saarinen. Never present output as Karri Saarinen speaking.",
+ "x": "@karrisaarinen",
+ "site": "https://karrisaarinen.com",
+ "role": "Co-founder & CEO, designer of Linear (earlier Airbnb design systems)",
+ "shares": "Essays on quality, craft, opinionated product design, redesigns and AI-era design; Linear product and brand",
+ "tools": [
+  "Linear",
+  "Linear Method"
+ ],
+ "strengths": [
+  "product/app UI",
+  "dense productivity tools",
+  "dark product marketing",
+  "design leadership and scope"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.75,
+   "dashboard": 0.9,
+   "app": 0.95,
+   "mobile": 0.4,
+   "motion": 0.3,
+   "docs": 0.6,
+   "brand": 0.5,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "issue tracker",
+   "project management",
+   "dev tools",
+   "b2b saas",
+   "productivity",
+   "ai workbench"
+  ]
+ },
+ "styleTraits": [
+  "dark-first",
+  "neutral",
+  "dense",
+  "keyboard-first",
+  "calm",
+  "single-accent",
+  "inter",
+  "product-as-hero"
+ ],
+ "principles": [
+  {
+   "text": "Quality is a daily choice and a strategy",
+   "weight": 0.9,
+   "sources": [
+    "K1"
+   ]
+  },
+  {
+   "text": "Design for someone specific; be opinionated, avoid settings sprawl",
+   "weight": 0.85,
+   "sources": [
+    "K2",
+    "K6"
+   ]
+  },
+  {
+   "text": "The spec is the floor; keep refining",
+   "weight": 0.7,
+   "sources": [
+    "K2"
+   ]
+  },
+  {
+   "text": "Intuition and users over A/B tests and committees",
+   "weight": 0.6,
+   "sources": [
+    "K1",
+    "K2"
+   ]
+  },
+  {
+   "text": "Form gives function context: workbench, not an empty chat box",
+   "weight": 0.7,
+   "sources": [
+    "K4"
+   ]
+  },
+  {
+   "text": "Calm, earned attention; structure felt not seen",
+   "weight": 0.8,
+   "sources": [
+    "K8"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "ks-type-1",
+   "area": "typography",
+   "rule": "One workhorse sans (Inter / Inter Display for headings), in-between weights ~510/590",
+   "check": "font-family includes Inter; heading weight 500-600; no more than 2 families in app",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "K7",
+    "E1"
+   ]
+  },
+  {
+   "id": "ks-type-2",
+   "area": "typography",
+   "rule": "Small dense UI text: 13px labels, 14-15px rows, headings tracked about -0.01 to -0.02em",
+   "check": "UI text 13-15px; h1 letter-spacing negative",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "E1"
+   ]
+  },
+  {
+   "id": "ks-color-1",
+   "area": "color",
+   "rule": "Dark neutral base near #08090A with #F7F8F8 text; one indigo accent used sparingly",
+   "check": "bg L<0.1 for dark theme; exactly one saturated accent",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "E1",
+    "E2"
+   ]
+  },
+  {
+   "id": "ks-color-2",
+   "area": "color",
+   "rule": "Neutrals low in blue; color reserved for status and actions; no colored icon tiles",
+   "check": "chroma of neutrals < 0.02; icons monochrome",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "K7",
+    "K8"
+   ]
+  },
+  {
+   "id": "ks-color-3",
+   "area": "color",
+   "rule": "Theme from base/accent/contrast in LCH/OKLCH; offer a high-contrast option",
+   "check": "tokens derived, contrast setting exists",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "K7"
+   ]
+  },
+  {
+   "id": "ks-layout-1",
+   "area": "layout",
+   "rule": "App: dim sidebar + dense list/board + inspector; command menu reaches every action",
+   "check": "sidebar visually dimmer than content; cmd-k present",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "K8",
+    "E1"
+   ]
+  },
+  {
+   "id": "ks-layout-2",
+   "area": "layout",
+   "rule": "Marketing hero shows the real product, left-aligned plain headline, two buttons",
+   "check": "hero contains product UI screenshot",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "E1"
+   ]
+  },
+  {
+   "id": "ks-motion-1",
+   "area": "motion",
+   "rule": "Functional transitions 100-160ms; no decorative motion inside the app",
+   "check": "durations <=160ms in app chrome",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "E1"
+   ]
+  },
+  {
+   "id": "ks-copy-1",
+   "area": "copy",
+   "rule": "Plain, short, named plainly ('Projects should be called projects')",
+   "check": "headline <= 9 words; no jargon",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "K6",
+    "E1"
+   ]
+  },
+  {
+   "id": "ks-scope-1",
+   "area": "ux",
+   "rule": "Opinionated defaults over configuration; tools must not make users their maintainers",
+   "check": "settings count low; one default workflow",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "K6"
+   ]
+  }
+ ],
+ "do": [
+  "Show the real product",
+  "Dim secondary chrome",
+  "Keyboard shortcuts and command menu",
+  "One accent",
+  "Refine past the spec",
+  "Ship redesigns as quick, holistic sweeps"
+ ],
+ "dont": [
+  "A/B test taste decisions",
+  "Settings sprawl",
+  "Chat box as the whole AI UI",
+  "Blue-gray saturated neutrals",
+  "Colorful icon tiles",
+  "Bouncy or slow app motion",
+  "Abstract 3D hero art"
+ ],
+ "typography": {
+  "display": "Inter Display",
+  "text": "Inter",
+  "mono": null,
+  "displayWeight": 590,
+  "textWeight": 400,
+  "track": -0.01,
+  "bodySize": 15,
+  "uiSize": 13,
+  "scale": [
+   13,
+   14,
+   15,
+   17,
+   24,
+   32,
+   44,
+   48
+  ],
+  "lineLength": "624px reading column",
+  "editorialException": "Serif display (Tiempos Headline / EB Garamond) only on long-form brand pages",
+  "measured": true
+ },
+ "color": {
+  "theme": "dark",
+  "bg": "#08090A",
+  "surface": "#0F1011",
+  "raised": "#161718",
+  "text": "#F7F8F8",
+  "muted": "#8A8F98",
+  "secondaryText": "#D0D6E0",
+  "border": "#23252A",
+  "accent": "#5E6AD2",
+  "roles": [
+   {
+    "hex": "#5E6AD2",
+    "job": "primary action / focus"
+   }
+  ],
+  "notes": "bg, text, muted, secondaryText, accent measured on linear.app; surface/raised/border are interpolations",
+  "lightVariant": {
+   "bg": "#FDFDFC",
+   "text": "#292824"
+  }
+ },
+ "spacing": {
+  "density": "high",
+  "controlHeight": 32,
+  "radius": {
+   "control": 6,
+   "pill": 9999
+  },
+  "grid": "sidebar 240-260px + content"
+ },
+ "motion": {
+  "durationsMs": {
+   "hover": 100,
+   "state": 160,
+   "panel": 200
+  },
+  "easing": {
+   "default": "cubic-bezier(0.25, 0.46, 0.45, 0.94)"
+  },
+  "spring": null,
+  "avoid": [
+   "decorative motion in app",
+   "animated keyboard actions",
+   "bounce"
+  ],
+  "measured": true
+ },
+ "copy": {
+  "tone": "plain, short, declarative, calm",
+  "examples": [
+   "Where your teams plan, build, and review software",
+   "Practices for building"
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "inter-tight",
+  "colorWorldHint": null,
+  "note": "Use the color block directly; closest library world is graphite-lime minus the lime.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Karri Saarinen's public work. You are not Karri Saarinen and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "clarity-density",
+     "name": "Calm density and hierarchy",
+     "weight": 0.25,
+     "praise": [
+      "dense yet calm",
+      "secondary chrome dimmed",
+      "weight/gray hierarchy"
+     ],
+     "flag": [
+      "equal visual weight everywhere",
+      "boxes inside boxes",
+      "loud sidebar"
+     ],
+     "anchors": {
+      "3": "Everything competes; borders and colors everywhere",
+      "6": "Readable but chrome as loud as content",
+      "9": "Information-dense, calm, structure felt not seen"
+     }
+    },
+    {
+     "id": "restraint-color",
+     "name": "Neutral palette, single accent",
+     "weight": 0.2,
+     "praise": [
+      "one accent",
+      "status-only color"
+     ],
+     "flag": [
+      "multiple accents",
+      "colored icon tiles",
+      "saturated blue-gray"
+     ],
+     "anchors": {
+      "3": "Rainbow UI",
+      "6": "Mostly neutral with a few stray colors",
+      "9": "Neutral base, one accent, color means status"
+     }
+    },
+    {
+     "id": "typography",
+     "name": "Typography craft",
+     "weight": 0.15,
+     "praise": [
+      "Inter-family discipline",
+      "in-between weights",
+      "tight heading tracking"
+     ],
+     "flag": [
+      "3+ families",
+      "bold 700 everywhere"
+     ],
+     "anchors": {
+      "3": "Mixed fonts, inconsistent sizes",
+      "6": "Consistent but generic",
+      "9": "Precise sizes and weights, crisp headings"
+     }
+    },
+    {
+     "id": "product-truth",
+     "name": "Shows the real product",
+     "weight": 0.2,
+     "praise": [
+      "product UI as hero",
+      "real data"
+     ],
+     "flag": [
+      "abstract blobs",
+      "stock illustration"
+     ],
+     "anchors": {
+      "3": "No product visible",
+      "6": "Product shown small or mocked",
+      "9": "Real, crisp product UI carries the page"
+     }
+    },
+    {
+     "id": "polish",
+     "name": "Polish beyond the spec",
+     "weight": 0.2,
+     "praise": [
+      "consistent icon sizes",
+      "empty states designed",
+      "aligned"
+     ],
+     "flag": [
+      "misalignment",
+      "unstyled states"
+     ],
+     "anchors": {
+      "3": "Visible rough edges",
+      "6": "Clean happy path only",
+      "9": "Every state considered"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "opinionated-flow",
+     "name": "Opinionated default flow",
+     "weight": 0.3,
+     "praise": [
+      "clear default",
+      "few settings"
+     ],
+     "flag": [
+      "configuration as UX",
+      "user must design workflow"
+     ],
+     "anchors": {
+      "3": "User must configure before use",
+      "6": "Works but asks too many choices",
+      "9": "One clear path, power available later"
+     }
+    },
+    {
+     "id": "speed-keyboard",
+     "name": "Speed and keyboard",
+     "weight": 0.3,
+     "praise": [
+      "shortcuts",
+      "command menu",
+      "instant feedback"
+     ],
+     "flag": [
+      "mouse-only",
+      "spinners for local actions"
+     ],
+     "anchors": {
+      "3": "Slow, mouse-only",
+      "6": "Some shortcuts",
+      "9": "Everything reachable by keyboard, optimistic and instant"
+     }
+    },
+    {
+     "id": "structure-ai",
+     "name": "Structure around function",
+     "weight": 0.2,
+     "praise": [
+      "workbench with context",
+      "AI acts on structured objects"
+     ],
+     "flag": [
+      "empty prompt as only UI"
+     ],
+     "anchors": {
+      "3": "Blank chat box",
+      "6": "Chat plus some context",
+      "9": "AI embedded in a structured workbench"
+     }
+    },
+    {
+     "id": "naming",
+     "name": "Plain naming and copy",
+     "weight": 0.2,
+     "praise": [
+      "things named plainly"
+     ],
+     "flag": [
+      "jargon",
+      "clever labels"
+     ],
+     "anchors": {
+      "3": "Confusing labels",
+      "6": "Mostly clear",
+      "9": "Every label obvious at a glance"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "karri-saarinen/SKILL.md",
+ "sources": [
+  {
+   "id": "K1",
+   "title": "Why is quality so rare? (adapted from Config keynote)",
+   "date": "2025-05-27",
+   "url": "https://linear.app/now/why-is-quality-so-rare",
+   "row": [
+    "Why is quality so rare? (adapted from Config keynote)",
+    "Karri Saarinen",
+    "2025-05-27",
+    "https://linear.app/now/why-is-quality-so-rare"
+   ]
+  },
+  {
+   "id": "K2",
+   "title": "Karri Saarinen's 10 rules for crafting products that stand out",
+   "date": "2025-03-18",
+   "url": "https://www.figma.com/blog/karri-saarinens-10-rules-for-crafting-products-that-stand-out/",
+   "row": [
+    "Karri Saarinen's 10 rules for crafting products that stand out",
+    "Karri Saarinen, via Figma blog",
+    "2025-03-18",
+    "https://www.figma.com/blog/karri-saarinens-10-rules-for-crafting-products-that-stand-out/"
+   ]
+  },
+  {
+   "id": "K3",
+   "title": "Design is more than code",
+   "date": "2025-12-19",
+   "url": "https://linear.app/blog/design-is-more-than-code",
+   "row": [
+    "Design is more than code",
+    "Karri Saarinen",
+    "2025-12-19",
+    "https://linear.app/blog/design-is-more-than-code"
+   ]
+  },
+  {
+   "id": "K4",
+   "title": "Design for the AI age",
+   "date": "2025-04-07",
+   "url": "https://linear.app/now/design-for-the-ai-age",
+   "row": [
+    "Design for the AI age",
+    "Karri Saarinen",
+    "2025-04-07",
+    "https://linear.app/now/design-for-the-ai-age"
+   ]
+  },
+  {
+   "id": "K5",
+   "title": "A design reset (part I)",
+   "date": "2024-03-27",
+   "url": "https://linear.app/now/a-design-reset",
+   "row": [
+    "A design reset (part I)",
+    "Karri Saarinen",
+    "2024-03-27",
+    "https://linear.app/now/a-design-reset"
+   ]
+  },
+  {
+   "id": "K6",
+   "title": "Linear Method: Principles & Practices",
+   "date": "undated",
+   "url": "https://linear.app/method/introduction",
+   "row": [
+    "Linear Method: Principles & Practices",
+    "team (no byline)",
+    "undated",
+    "https://linear.app/method/introduction"
+   ]
+  },
+  {
+   "id": "K7",
+   "title": "How we redesigned the Linear UI (part II)",
+   "date": "2024-03-28",
+   "url": "https://linear.app/now/how-we-redesigned-the-linear-ui",
+   "row": [
+    "How we redesigned the Linear UI (part II)",
+    "Karri Saarinen, Yann-Edern Gillet, Andreas Eldh, Romain Cascino",
+    "2024-03-28",
+    "https://linear.app/now/how-we-redesigned-the-linear-ui"
+   ]
+  },
+  {
+   "id": "K8",
+   "title": "A calmer interface for a product in motion",
+   "date": "2026-03-12",
+   "url": "https://linear.app/now/behind-the-latest-design-refresh",
+   "row": [
+    "A calmer interface for a product in motion",
+    "team: Charlie Aufmann, Maxime Heckel",
+    "2026-03-12",
+    "https://linear.app/now/behind-the-latest-design-refresh"
+   ]
+  },
+  {
+   "id": "K9",
+   "title": "Readme",
+   "date": "undated",
+   "url": "https://linear.app/readme",
+   "row": [
+    "Readme",
+    "team (no byline)",
+    "undated",
+    "https://linear.app/readme"
+   ]
+  },
+  {
+   "id": "K10",
+   "title": "Author index (post list)",
+   "date": "through 2026-12-03",
+   "url": "https://linear.app/now/author/karri-saarinen",
+   "row": [
+    "Author index (post list)",
+    "Linear",
+    "through 2026-12-03",
+    "https://linear.app/now/author/karri-saarinen"
+   ]
+  },
+  {
+   "id": "K11",
+   "title": "karrisaarinen.com (personal site)",
+   "date": "checked 2026-12-14",
+   "url": "https://karrisaarinen.com",
+   "row": [
+    "karrisaarinen.com (personal site)",
+    "Karri Saarinen",
+    "checked 2026-12-14",
+    "https://karrisaarinen.com"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/linear-home.png, linear-home-full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/linear-home.png, linear-home-full.png",
+    "linear.app: dark hero, Inter Variable h1 44px/590/-0.44px, body 15–16px, 32px pill buttons, product UI as hero, accent rgb(94,106,210); transitions 0.1–0.16s cubic-bezier(0.25,0.46,0.45,0.94)"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/linear-method.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/linear-method.png",
+    "Method page: bg #08090A, Tiempos Headline 128px/400, body 17px/27.2px color #8A8F98, measure 410px"
+   ]
+  },
+  {
+   "id": "E3",
+   "title": "evidence/linear-readme.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/linear-readme.png",
+    "Readme: EB Garamond 64–72px headings, Inter 16px/28px body color #D0D6E0"
+   ]
+  },
+  {
+   "id": "E4",
+   "title": "evidence/linear-redesign-post.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/linear-redesign-post.png, -full.png",
+    "Blog post: h1 48px/590/-1.056px, h2 24px, body 17px/27.2px, column 624px"
+   ]
+  },
+  {
+   "id": "E5",
+   "title": "evidence/karrisaarinen-com.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/karrisaarinen-com.png",
+    "Personal site: system/Inter 14px, #292824 on #FDFDFC, weights 400/450/600, single quiet column"
+   ]
+  }
+ ]
+}

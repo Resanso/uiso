@@ -1,0 +1,70 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "shu-ding",
+ "depth": "light",
+ "name": "Shu Ding",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Shu Ding's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Shu Ding. Never present output as Shu Ding speaking.",
+ "verified": true,
+ "x": "@shuding",
+ "xNote": null,
+ "site": "https://shud.in",
+ "role": "Making things at Vercel (Next.js, AI SDK, v0)",
+ "shares": "Essays on design, open source (Satori, SWR history)",
+ "tools": [
+  "Next.js",
+  "v0",
+  "Satori"
+ ],
+ "strengths": [
+  "design engineering",
+  "web perf",
+  "generative UI"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.6,
+   "dashboard": 0.5,
+   "app": 0.7,
+   "mobile": 0.3,
+   "motion": 0.5,
+   "docs": 0.7,
+   "brand": 0.3,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "dev tools",
+   "ai app",
+   "docs"
+  ]
+ },
+ "styleTraits": [
+  "minimal",
+  "monochrome",
+  "technical"
+ ],
+ "quotes": [
+  {
+   "text": "the quality of a design does not escalate proportionally with its complexity.",
+   "url": "https://shud.in/thoughts/good-design",
+   "date": "2022-11-05"
+  }
+ ],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://shud.in",
+   "date": "2026-12-14"
+  },
+  {
+   "id": "Q1",
+   "title": "Quoted page",
+   "url": "https://shud.in/thoughts/good-design",
+   "date": "2022-11-05"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

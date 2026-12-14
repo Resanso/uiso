@@ -6,12 +6,14 @@ import { writeAtomic } from '../docstore.js';
 import { captureReference } from './research.js';
 import { buildSpec, applyLook, mapFont } from './spec.js';
 import { sectionPlanPrompt, normalizePlan, sectionResearchPrompt, normalizeSectionResearch, choosePrompt, tableText, resolveComposition, compositionStats, DEFAULT_PLAN } from './sections.js';
-import { withComposition } from './spec.js';
+import { withComposition, withDesigners } from './spec.js';
 import { scoreLooks, lookShortlistText, lookPickPrompt, resolveLook, FONT_PAIRS, COLOR_WORLDS } from './looks.js';
 import { critique, critiqueText } from './critique.js';
 import { probeDoc, measure, sliceImage } from '../layout.js';
 import { topLevelOf } from '../../shared/doc.js';
 import { RULES_TEXT } from './rules.js';
+import { namedProducts, mergeNames, namedStrategy, markNamed } from './discover.js';
+import { brandFromBrief, effectiveBrand } from './brand.js';
 import { signaturePrompt, normalizeSignature, classifyPrompt, strategyPrompt, strategiesForCls, mergeCandidates, postQuality, poolStats, QUALITY, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES, isAppBrief, uiClass, appAdjust, KIND_LABEL_ID } from './discover.js';
 import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
@@ -22,7 +24,8 @@ import { judgePrompt, legacyJudgePrompt, parseJudge, heuristicJudge, runJudge, a
 export const JUDGE_MAX_PX = 20000;
 export const JUDGE_MAX_SLICES = 9;
 import { photosInDoc } from './assets.js';
-import { planPrompt, normalizeDirections, fallbackDirections, DIRECTION_CRITERIA } from './explore.js';
+import { scoreDesigners, pickPrompt, resolvePicks, designerHints, designerSpec, runDesignerPanel, loadDesigners } from './designers.js';
+import { planPrompt, normalizeDirections, fallbackDirections, DIRECTION_CRITERIA, clampNotes } from './explore.js';
 
 // research made by an older pipeline (no app-UI classification / structure) is redone, never reused
 export const CACHE_VERSION = 4;
@@ -68,7 +71,7 @@ export class DesignEngine {
   }
   publicState() {
     const { refs, selected, spec, settings, critiques, runs, research, pinned } = this.s;
-    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null, look: this.s.look || null, composition: this.s.composition ? { ...this.s.composition, research: undefined } : null };
+    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null, look: this.s.look || null, composition: this.s.composition ? { ...this.s.composition, research: undefined } : null, designers: this.s.designers || null, briefBrand: this.s.briefBrand || null };
   }
   emit(extra = {}) {
     this.broadcast({ type: 'design', state: this.publicState(), ...extra });
@@ -145,6 +148,12 @@ export class DesignEngine {
   }
   settings(patch) {
     this.s.settings = { ...this.s.settings, ...patch, brand: { ...this.s.settings.brand, ...(patch.brand || {}) } };
+    // a brand font / accent binds at once: the spec is rebuilt with it
+    if (patch.brand && this.s.spec && this.s.selected.length) {
+      try {
+        this.buildSpec();
+      } catch {}
+    }
     this.save();
     this.emit();
   }
@@ -180,6 +189,8 @@ export class DesignEngine {
     const prevForced = {};
     this.s.look = null; // a new brief chooses its own look
     this.s.composition = null; // …and its own section/component composition
+    this.s.designers = null; // …and its own designer picks
+    this.s.briefBrand = brandFromBrief(brief); // fonts / action colour the brief states bind like brand settings
     const R = (this.s.research = { v: CACHE_VERSION, brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], queries: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
     const step = (text) => {
       R.steps.push({ ms: Date.now() - t0, text });
@@ -219,8 +230,18 @@ export class DesignEngine {
       R.category = categoryKey(cls);
       const app = isAppBrief(cls);
       step(`Kategori: ${cls.productType} · layar ${cls.screenType} · ${cls.audience}`);
+      // products the brief names (model + list heuristic): searched directly, preferred as stage-1 similar products
+      R.named = mergeNames(Array.isArray(cls.namedProducts) ? cls.namedProducts.map(String) : [], namedProducts(brief)).slice(0, 24);
+      const bb = this.s.briefBrand || {};
+      if (Object.keys(bb).length) step(`Brand dari brief (mengikat, pengaturan pemilik tetap menang): ${[bb.heading ? `font ${bb.heading}` : '', bb.mono ? `mono ${bb.mono}` : '', bb.accent ? `aksi ${bb.accent}` : ''].filter(Boolean).join(', ')}.`);
+      if (R.named.length) step(`Produk yang disebut di brief (${R.named.length}): ${R.named.join(', ')}. Dicari langsung dan didahulukan sebagai produk mirip (tahap 1).`);
       // 2. cache or discover + capture + rank
-      const cached = force || candidates ? null : this.readCache(R.category);
+      let cached = force || candidates ? null : this.readCache(R.category);
+      // the brief names products the stored research never looked at: research again (they must be included)
+      if (cached && R.named.length && !markNamed(cached.candidates || [], R.named).some((c) => c.named)) {
+        step('Riset tersimpan untuk kategori ini tidak memuat produk yang disebut di brief: riset ulang.');
+        cached = null;
+      }
       if (cached) {
         R.candidates = cached.candidates;
         R.rejected = cached.rejected || [];
@@ -329,12 +350,13 @@ export class DesignEngine {
         R.rejected = [];
         // one web-search call per strategy, in parallel; merged per product
         const discover = async (skipHosts = [], round = 1) => {
-          const strategies = strategiesForCls(cls);
+          const named = round === 1 && R.named.length ? R.named.slice(0, 10) : [];
+          const strategies = [...(named.length ? [namedStrategy(named)] : []), ...strategiesForCls(cls)];
           step(`${round === 1 ? 'Mencari' : `Isi ulang ${round - 1}: mencari lagi`} UI nyata dari ${strategies.length} sudut sekaligus: ${strategies.map((s) => s.label).join(', ')}…`);
           const lists = await Promise.all(
             strategies.map(async (st) => {
               try {
-                const r = await call({ prompt: strategyPrompt(cls, st, { max: round === 1 ? 6 : 5, skipHosts }), model: RESEARCH_MODELS.judge, web: true, maxTurns: app ? 20 : 12 });
+                const r = await call({ prompt: strategyPrompt(cls, st, { max: st.key === 'named' ? named.length : round === 1 ? 6 : 5, skipHosts }), model: RESEARCH_MODELS.judge, web: true, maxTurns: app ? 20 : 12 });
                 return { strategy: st.key, list: parseJson(r.text)?.candidates || [] };
               } catch (e) {
                 step(`Pencarian "${st.label}" gagal: ${e.message}`);
@@ -342,16 +364,22 @@ export class DesignEngine {
               }
             }),
           );
-          return mergeCandidates(lists, { max: round === 1 ? 16 : 10, app, skipHosts });
+          const merged = mergeCandidates(lists, { max: (round === 1 ? 16 : 10) + Math.min(named.length, 8), app, skipHosts });
+          markNamed(merged.pool, R.named);
+          return merged;
         };
         let found;
-        if (candidates) found = mergeCandidates([{ strategy: 'tes', list: candidates }], { max: 16, app });
+        if (candidates) {
+          found = mergeCandidates([{ strategy: 'tes', list: candidates }], { max: 16, app });
+          markNamed(found.pool, R.named);
+        }
         else if (this.llm) found = await discover();
         else if (this.mockCandidates) {
           // mock mode searches the local demo pages; the feed still shows what is being looked for
           R.queries.push({ ms: Date.now() - t0, kind: 'search', text: `${cls.productType} ${cls.screenType} (halaman demo lokal)` });
           this.emit();
           found = mergeCandidates([{ strategy: 'demo', list: this.mockCandidates(cls) }], { max: 16, app });
+          markNamed(found.pool, R.named);
         } else found = { pool: [], rejected: [] };
         R.rejected.push(...found.rejected);
         if (!found.pool.length) throw new Error('Riset tidak menemukan kandidat UI nyata. Tambahkan referensi sendiri atau ulangi dengan brief yang lebih spesifik.');
@@ -372,7 +400,10 @@ export class DesignEngine {
           await evaluate(extra);
           gate(extra);
         }
+        // a product the brief names leads the layout role (stage 1 studies how it serves its UI)
+        for (const c of R.candidates) if (c.named) c.boost = { ...(c.boost || {}), layout: (c.boost?.layout || 0) + 12 };
         R.pool = poolStats(R.candidates, R.rejected);
+        if (R.named.length) step(`Produk dari brief di kolam: ${R.candidates.filter((c) => c.named).map((c) => `${c.name} (${c.quality || c.status})`).join(', ') || 'tidak ada yang tertangkap'}.`);
         step(`Kolam referensi: ${R.pool.found} ditemukan, ${R.pool.rejected} ditolak sebelum ditangkap, ${R.pool.captured} tertangkap, ${R.pool.passed} lolos mutu.`);
         if (!R.candidates.some((c) => c.status === 'ok')) throw new Error('Tidak ada kandidat yang bisa ditangkap (robots.txt, login, atau gagal dimuat).');
         R.candidates.sort((a, b) => (b.total || -1) - (a.total || -1));
@@ -387,6 +418,15 @@ export class DesignEngine {
           this.buildSpec();
         } catch (e) {
           step('Ciri khas referensi gagal dibaca: ' + e.message);
+        }
+      }
+      // designer profiles: the best-fitting principles for this brief (spec + judge panel)
+      if (!signal?.aborted) {
+        try {
+          const d = await this.chooseDesigners({ call: this.llm ? call : null, brief, cls });
+          step(`Desainer dipilih (prinsip dari karya publik): ${d.picks.map((p) => `${p.name} — ${p.why}`).join(' | ')}`);
+        } catch (e) {
+          step('Pemilihan desainer gagal: ' + e.message);
         }
       }
       // taste engine: one font pairing + one colour world for this brief (library + references + owner taste)
@@ -507,7 +547,7 @@ export class DesignEngine {
   async chooseLook({ call = null, brief = this.s.research?.brief || '', cls = this.s.research?.cls || {} } = {}) {
     const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
     const surface = this.s.settings.surface || cls.screenType || 'landing';
-    const scored = scoreLooks({ cls, brief, refs, taste: this.taste.list(), surface, mapFont });
+    const scored = scoreLooks({ cls, brief, refs, taste: this.taste.list(), surface, mapFont, hints: this.s.designers?.brief === brief ? designerHints(this.s.designers.picks) : null, brandFont: this.brand().heading || null });
     let pick = null;
     if (call) {
       const refsText = refs
@@ -526,6 +566,28 @@ export class DesignEngine {
     this.buildSpec();
     return look;
   }
+  /** Effective brand: what the brief states, overridden by the owner's explicit settings. */
+  brand() {
+    return effectiveBrand(this.s.briefBrand, this.s.settings.brand);
+  }
+  /**
+   * Designer profiles: roster score for the brief, the art director picks 3 from the shortlist (reason each),
+   * panel rules applied (UX judge for flows, motion judge when motion matters). Stores this.s.designers.
+   */
+  async chooseDesigners({ call = null, brief = this.s.research?.brief || '', cls = this.s.research?.cls || {} } = {}) {
+    const scored = scoreDesigners({ brief, cls, desired: [cls.tone, this.taste.text(brief)].join(' ') });
+    let reply = null;
+    if (call) {
+      try {
+        const shortlist = scored.filter((d) => d.depth === 'full').slice(0, 7);
+        reply = parseJson((await call({ prompt: pickPrompt({ brief, cls, shortlist, taste: this.taste.text(brief) }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
+      } catch {}
+    }
+    const picks = resolvePicks(scored, reply);
+    this.s.designers = { at: new Date().toISOString(), brief, picks, shortlist: scored.slice(0, 8).map((d) => ({ id: d.id, name: d.name, depth: d.depth, score: d.score, why: d.why })), skipped: loadDesigners().roster.skipped || [] };
+    this.buildSpec();
+    return this.s.designers;
+  }
   /**
    * Plan the page into sections + components, research each section's real variants across products and
    * domains (one web call per section, parallel), then choose one variant per section and per component
@@ -536,12 +598,13 @@ export class DesignEngine {
     // stage 1: how 1–2 similar products serve their UI (the most relevant chosen references), to plan from
     const cands = this.s.research?.candidates || [];
     const fit = (r) => Number(cands.find((c) => c.refId === r.id)?.llm?.fit) || 0;
+    const named = (r) => (cands.find((c) => c.refId === r.id)?.named ? 1 : 0);
     const studied = this.s.selected
       .map((id) => this.s.refs.find((r) => r.id === id))
       .filter((r) => r?.signature)
-      .sort((a, b) => fit(b) - fit(a))
+      .sort((a, b) => named(b) - named(a) || fit(b) - fit(a))
       .slice(0, 2)
-      .map((r) => ({ id: r.id, name: r.name, url: r.url, skeleton: r.signature.skeleton || [], hero: r.signature.hero || '', focal: r.signature.focal || '', look: [r.signature.color, r.signature.typePairing ? `${r.signature.typePairing.display} / ${r.signature.typePairing.text}` : ''].filter(Boolean).join('; ').slice(0, 200) }));
+      .map((r) => ({ id: r.id, name: r.name, url: r.url, named: !!named(r), skeleton: r.signature.skeleton || [], hero: r.signature.hero || '', focal: r.signature.focal || '', look: [r.signature.color, r.signature.typePairing ? `${r.signature.typePairing.display} / ${r.signature.typePairing.text}` : ''].filter(Boolean).join('; ').slice(0, 200) }));
     let plan = null;
     let learned = '';
     if (call) {
@@ -598,13 +661,15 @@ export class DesignEngine {
   }
   buildSpec() {
     const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
-    const { surface, theme, brand } = this.s.settings;
+    const { surface, theme } = this.s.settings;
+    const brand = this.brand();
     // roles from the automatic research, while its chosen set is still the selection
     const ch = this.s.research?.chosen;
     const roles = ch && ch.ids.length === this.s.selected.length && ch.ids.every((id) => this.s.selected.includes(id)) ? ch.roles : null;
     const base = buildSpec(refs, { surface, theme, brand, roles });
     const looked = this.s.look ? applyLook(base, this.s.look, { theme, brand }) : base;
-    this.s.spec = this.s.composition ? withComposition(looked, this.s.composition) : looked;
+    const composed = this.s.composition ? withComposition(looked, this.s.composition) : looked;
+    this.s.spec = this.s.designers?.picks?.length ? withDesigners(composed, this.s.designers.picks, { look: !!this.s.look }) : composed;
     this.save();
     this.emit();
     return this.s.spec;
@@ -624,7 +689,11 @@ export class DesignEngine {
     const report = critique({ doc, top, probe, problems, spec: this.s.spec, round, bounds: m.bounds, credits });
     report.rulePass = report.pass;
     if (judge) {
-      report.taste = await this.judge(doc, top, report).catch((e) => ({ ...heuristicJudge(report), error: e.message }));
+      // one render for the taste judge and the designer panel (the panel runs alongside, advisory)
+      const src = this.llm ? await this.renderForJudge(doc, top).catch(() => null) : null;
+      const panelP = src && this.s.designers?.picks?.length ? this.designerPanel(src).catch(() => null) : Promise.resolve(null);
+      report.taste = await this.judge(doc, top, report, { src }).catch((e) => ({ ...heuristicJudge(report), error: e.message }));
+      report.designerPanel = await panelP;
       // the server gate: a narrow pass must hold on a second, independent (uncached) judgment
       if (source === 'server' && report.rulePass && needsConfirm(report.taste)) {
         const again = await this.judge(doc, top, report, { useCache: false }).catch(() => null);
@@ -634,7 +703,7 @@ export class DesignEngine {
     }
     const prev = this.s.critiques[top.id];
     report.source = source;
-    report.history = [...(prev?.history || []), { round, source, score: report.score, taste: report.taste?.score, pass: report.pass, at: report.at }].slice(-40);
+    report.history = [...(prev?.history || []), { round, source, score: report.score, taste: report.taste?.score, panel: report.designerPanel ? { ui: report.designerPanel.ui, ux: report.designerPanel.ux } : undefined, pass: report.pass, at: report.at }].slice(-40);
     this.s.critiques[top.id] = report;
     this.save();
     this.emit({ critique: top.id });
@@ -643,10 +712,20 @@ export class DesignEngine {
   }
 
   /** Visual judge: the rendered screen (slices) next to the references and the owner's taste anchors. */
-  async judge(doc, top, report, { useCache = true } = {}) {
+  async judge(doc, top, report, { useCache = true, src = null } = {}) {
     if (!this.llm) return heuristicJudge(report);
+    return this.judgeImage(src || (await this.renderForJudge(doc, top)), { useCache, direction: this.ownerNotes(top.id) });
+  }
+  async renderForJudge(doc, top) {
     const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: JUDGE_MAX_PX });
-    return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`, { useCache, direction: this.ownerNotes(top.id) });
+    return `data:image/png;base64,${shot.png.toString('base64')}`;
+  }
+  /** Designer judge panel on a rendered page (data URL): each picked full profile scores its UI and UX rubric. */
+  async designerPanel(src, { picks = this.s.designers?.picks, useCache = true } = {}) {
+    if (!this.llm || !picks?.length) return null;
+    const res = await sliceImage(src, { targetWidth: 800, sliceHeight: 1500, maxSlices: JUDGE_MAX_SLICES });
+    const call = async (prompt, imgs) => (await this.llm({ prompt, images: imgs, model: RESEARCH_MODELS.judge, maxTurns: 1, temperature: 0 })).text;
+    return runDesignerPanel({ call, picks, images: res.slices, brief: this.s.research?.brief || '', surface: this.s.spec?.surface || 'landing', resultNote: `images 1–${res.slices.length} = the design, top to bottom${res.truncated ? ' (cut off)' : ''}.`, useCache });
   }
 
   /** The owner's direction for one screen (notes from "Lanjutkan layar"); the judge treats it as part of the brief. */
@@ -654,7 +733,7 @@ export class DesignEngine {
     return (this.s.ownerNotes || {})[frameId] || '';
   }
   setOwnerNotes(frameId, text) {
-    const t = String(text || '').trim().slice(0, 2000);
+    const t = clampNotes(text).text;
     if (!frameId || !t) return;
     this.s.ownerNotes = { ...(this.s.ownerNotes || {}), [frameId]: t };
     this.save();

@@ -50,8 +50,62 @@ export function classifyPrompt(brief) {
  "screenType": "landing" | "dashboard" | "app",
  "audience": "<siapa penggunanya, singkat>",
  "tone": "<karakter visual yang cocok, 3-6 kata>",
- "searchTerms": ["<3-5 frasa bahasa Inggris untuk mencari produk sejenis yang desainnya bagus>"]}
-Brief: """${String(brief).slice(0, 2000)}"""`;
+ "searchTerms": ["<3-5 frasa bahasa Inggris untuk mencari produk sejenis yang desainnya bagus>"],
+ "namedProducts": ["<produk/situs nyata yang DISEBUT di brief sebagai contoh, pesaing, atau referensi, urut seperti di brief; [] bila tidak ada; JANGAN produk yang sedang didesain>"]}
+Brief: """${String(brief).slice(0, 4000)}"""`;
+}
+
+// ---------- products named in the brief ----------
+const NAME_WORD = /^(?:[A-Z0-9][\w.+'&-]*|[a-z]+\.[a-z]{2,}|de|of|and|for)$/;
+const NOT_NAMES = /^(?:CPNS|SKD|TIU|TWK|TKP|UTBK|XP|UI|UX|AI|API|HTML|CSS|SaaS|PNG|SVG|Figma|Claude|Geist|Inter|Tailwind|Desktop|Mobile|Landing|Dashboard)$/;
+/**
+ * Products named in the brief as examples / competitors (no model): list items of at least two capitalised
+ * names in one sentence, parentheses removed first (e.g. "Duolingo (path, leagues), Khan Academy (mastery), …").
+ */
+export function namedProducts(brief) {
+  const out = [];
+  const raw = String(brief || '');
+  const inner = [...raw.matchAll(/\(([^()]*)\)/g)].map((m) => m[1]);
+  const text = raw.replace(/\([^()]*\)/g, ' ');
+  for (const sentence of [...text.split(/(?<=[.!?])\s+|\n+/), ...inner]) {
+    const after = sentence.includes(':') ? sentence.slice(sentence.lastIndexOf(':') + 1) : sentence;
+    const names = after
+      .split(/,|;|\/|\s+dan\s+|\s+and\s+|\s+atau\s+/)
+      .map((x) => x.trim().replace(/^(?:e\.g\.|mis\.|seperti|mirip|ala|contoh)\s+/i, '').replace(/[.:]+$/, ''))
+      .filter((x) => x && x.split(/\s+/).length <= 3 && x.split(/\s+/).every((w) => NAME_WORD.test(w)) && /^[A-Z0-9]|^[a-z]+\.[a-z]/.test(x) && !NOT_NAMES.test(x));
+    if (names.length >= 2) out.push(...names);
+  }
+  return mergeNames(out);
+}
+/** Union of name lists, de-duplicated by product key, first spelling kept. */
+export function mergeNames(...lists) {
+  const seen = new Set();
+  const out = [];
+  for (const n of lists.flat()) {
+    const k = String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(String(n).trim());
+  }
+  return out;
+}
+/** Search strategy for named products: their own pages, one per product. */
+export function namedStrategy(names) {
+  return {
+    key: 'named',
+    label: 'produk yang disebut di brief',
+    hint: (cls) => `The brief NAMES these products: ${names.join(', ')}. Find each one's own page that shows its ${cls.screenType === 'landing' ? 'marketing home page' : `real ${cls.screenType} screen (help/docs/changelog/tour page with large screenshots of the logged-in screen)`}. Return exactly these products (one URL each, in this order), no others; skip a product only when it has no public page.`,
+  };
+}
+/** Mark pool candidates that are products named in the brief. */
+export function markNamed(pool, names) {
+  const keys = (names || []).map((n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '')).filter(Boolean);
+  for (const c of pool || []) {
+    const k = String(c.name || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '');
+    const host = String(c.host || '').replace(/^www\./, '').split('.')[0];
+    if (keys.some((n) => k === n || (k && (k.startsWith(n) || n.startsWith(k)) && Math.min(k.length, n.length) >= 4) || host === n)) c.named = true;
+  }
+  return pool;
 }
 
 export function discoverPrompt(cls, { max = 8 } = {}) {

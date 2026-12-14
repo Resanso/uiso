@@ -1,0 +1,474 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "shadcn",
+ "depth": "full",
+ "name": "shadcn",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from shadcn's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by shadcn. Never present output as shadcn speaking.",
+ "x": "@shadcn",
+ "site": "https://ui.shadcn.com",
+ "role": "Creator of shadcn/ui, at Vercel",
+ "shares": "Components, blocks, charts, registry, design-system distribution ideas",
+ "tools": [
+  "shadcn/ui",
+  "shadcn registry",
+  "blocks",
+  "charts"
+ ],
+ "strengths": [
+  "app UI",
+  "dashboards",
+  "design systems",
+  "neutral defaults",
+  "AI-readable components"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.55,
+   "dashboard": 0.95,
+   "app": 0.9,
+   "mobile": 0.5,
+   "motion": 0.2,
+   "docs": 0.85,
+   "brand": 0.2,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "admin dashboard",
+   "saas app",
+   "internal tools",
+   "auth",
+   "settings",
+   "docs"
+  ]
+ },
+ "styleTraits": [
+  "neutral",
+  "token-driven",
+  "oklch",
+  "composable",
+  "geist",
+  "bordered-cards"
+ ],
+ "principles": [
+  {
+   "text": "Own the code; open and composable",
+   "weight": 0.85,
+   "sources": [
+    "C1"
+   ]
+  },
+  {
+   "text": "Beautiful defaults",
+   "weight": 0.8,
+   "sources": [
+    "C1"
+   ]
+  },
+  {
+   "text": "Semantic tokens, one radius knob",
+   "weight": 0.75,
+   "sources": [
+    "C2"
+   ]
+  },
+  {
+   "text": "AI-ready, no lock-in wrappers",
+   "weight": 0.5,
+   "sources": [
+    "C1",
+    "C3"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "sc-token-1",
+   "area": "color",
+   "rule": "All colors via semantic tokens (background/foreground/primary/muted/accent/destructive/border/ring) in OKLCH",
+   "check": "no raw hex in components",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "C2"
+   ]
+  },
+  {
+   "id": "sc-token-2",
+   "area": "components",
+   "rule": "One --radius (0.625rem) drives the scale",
+   "check": "radius values derived",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "C2"
+   ]
+  },
+  {
+   "id": "sc-neutral-1",
+   "area": "color",
+   "rule": "One neutral base family (Neutral/Zinc/Stone...) used consistently; primary near-black",
+   "check": "single neutral family",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "C2"
+   ]
+  },
+  {
+   "id": "sc-layout-1",
+   "area": "layout",
+   "rule": "Dashboard: sidebar (~288px) + header + KPI cards + chart + data table",
+   "check": "pattern present",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "C4"
+   ]
+  },
+  {
+   "id": "sc-auth-1",
+   "area": "layout",
+   "rule": "Auth: centered card on muted bg, min-h-svh",
+   "check": "centered card",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "C4"
+   ]
+  },
+  {
+   "id": "sc-chart-1",
+   "area": "components",
+   "rule": "Charts colored by --chart-1..5 tokens; container has min height",
+   "check": "chart tokens used",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "C3"
+   ]
+  },
+  {
+   "id": "sc-a11y-1",
+   "area": "a11y",
+   "rule": "Accessible primitives with focus ring token",
+   "check": "focus-visible ring",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "C1"
+   ]
+  }
+ ],
+ "do": [
+  "Semantic tokens",
+  "Composable parts",
+  "Neutral palette, near-black primary",
+  "Sidebar dashboards",
+  "Accessible primitives"
+ ],
+ "dont": [
+  "Raw hex in components",
+  "Monolithic config components",
+  "Heavy gradients/shadows in app chrome",
+  "Multiple accent colors"
+ ],
+ "typography": {
+  "display": "Geist",
+  "text": "Geist",
+  "mono": "Geist Mono",
+  "displayWeight": 600,
+  "textWeight": 400,
+  "track": -0.05,
+  "bodySize": 14,
+  "scale": [
+   12,
+   12.8,
+   14,
+   16,
+   18,
+   30,
+   48
+  ],
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FFFFFF",
+  "surface": "#F5F5F5",
+  "raised": "#FFFFFF",
+  "text": "#0A0A0A",
+  "muted": "#737373",
+  "border": "#E5E5E5",
+  "accent": "#171717",
+  "roles": [
+   {
+    "hex": "#E7000B",
+    "job": "destructive"
+   }
+  ],
+  "oklch": {
+   "primary": "oklch(0.205 0 0)",
+   "primaryForeground": "oklch(0.985 0 0)",
+   "chart1": "oklch(0.646 0.222 41.116)"
+  },
+  "notes": "primary/chart tokens quoted from theming docs; hex are sRGB approximations of neutral defaults"
+ },
+ "spacing": {
+  "density": "medium",
+  "controlHeight": 36,
+  "radius": {
+   "base": 10,
+   "sm": 6
+  },
+  "sidebarWidth": 288
+ },
+ "motion": {
+  "durationsMs": {
+   "default": 150,
+   "small": 100
+  },
+  "easing": {
+   "default": "cubic-bezier(0.4, 0, 0.2, 1)"
+  },
+  "spring": null,
+  "avoid": [
+   "decorative motion"
+  ]
+ },
+ "copy": {
+  "tone": "terse, developer-facing",
+  "examples": [
+   "Clean, modern building blocks. Copy and paste into your apps."
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "geist-mono",
+  "colorWorldHint": null,
+  "note": "Neutral token world; good default for dashboards.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from shadcn's public work. You are not shadcn and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "tokens",
+     "name": "Token discipline",
+     "weight": 0.25,
+     "praise": [
+      "semantic tokens",
+      "one neutral"
+     ],
+     "flag": [
+      "raw colors"
+     ],
+     "anchors": {
+      "3": "Ad hoc colors",
+      "6": "Mostly tokens",
+      "9": "Fully tokenized"
+     }
+    },
+    {
+     "id": "defaults",
+     "name": "Clean defaults",
+     "weight": 0.3,
+     "praise": [
+      "neutral, crisp"
+     ],
+     "flag": [
+      "noisy chrome"
+     ],
+     "anchors": {
+      "3": "Cluttered",
+      "6": "Clean",
+      "9": "Effortlessly polished"
+     }
+    },
+    {
+     "id": "layout",
+     "name": "App layout pattern",
+     "weight": 0.25,
+     "praise": [
+      "sidebar/header/cards/table"
+     ],
+     "flag": [
+      "random layout"
+     ],
+     "anchors": {
+      "3": "Disorganized",
+      "6": "Standard",
+      "9": "Clear and efficient"
+     }
+    },
+    {
+     "id": "consistency",
+     "name": "Component consistency",
+     "weight": 0.2,
+     "praise": [
+      "same radius/borders"
+     ],
+     "flag": [
+      "mixed styles"
+     ],
+     "anchors": {
+      "3": "Mixed",
+      "6": "Mostly",
+      "9": "Uniform"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "a11y",
+     "name": "Accessible components",
+     "weight": 0.35,
+     "praise": [
+      "focus",
+      "aria",
+      "keyboard"
+     ],
+     "flag": [
+      "div soup"
+     ],
+     "anchors": {
+      "3": "Inaccessible",
+      "6": "Basic",
+      "9": "Fully accessible"
+     }
+    },
+    {
+     "id": "data",
+     "name": "Data tasks",
+     "weight": 0.35,
+     "praise": [
+      "sort/filter tables",
+      "readable charts"
+     ],
+     "flag": [
+      "unusable tables"
+     ],
+     "anchors": {
+      "3": "Hard",
+      "6": "Adequate",
+      "9": "Efficient"
+     }
+    },
+    {
+     "id": "states",
+     "name": "States",
+     "weight": 0.3,
+     "praise": [
+      "loading/empty/error"
+     ],
+     "flag": [
+      "missing states"
+     ],
+     "anchors": {
+      "3": "Missing",
+      "6": "Some",
+      "9": "Complete"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "shadcn/SKILL.md",
+ "sources": [
+  {
+   "id": "C1",
+   "title": "Introduction",
+   "date": null,
+   "url": "https://ui.shadcn.com/docs",
+   "row": [
+    "Introduction",
+    "https://ui.shadcn.com/docs"
+   ]
+  },
+  {
+   "id": "C2",
+   "title": "Theming",
+   "date": null,
+   "url": "https://ui.shadcn.com/docs/theming",
+   "row": [
+    "Theming",
+    "https://ui.shadcn.com/docs/theming"
+   ]
+  },
+  {
+   "id": "C3",
+   "title": "Chart",
+   "date": null,
+   "url": "https://ui.shadcn.com/docs/components/base/chart",
+   "row": [
+    "Chart",
+    "https://ui.shadcn.com/docs/components/base/chart"
+   ]
+  },
+  {
+   "id": "C4",
+   "title": "Blocks",
+   "date": null,
+   "url": "https://ui.shadcn.com/blocks",
+   "row": [
+    "Blocks",
+    "https://ui.shadcn.com/blocks"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/shadcn-ui-home.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/shadcn-ui-home.png, -full.png",
+    "Geist h1 48px/600/-2.4px, 14px UI, 32px controls radius 10px, 150ms transitions"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/shadcn-docs.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/shadcn-docs.png",
+    "docs h1 30px/600/-0.75px, 12.8px nav, muted body"
+   ]
+  },
+  {
+   "id": "E3",
+   "title": "evidence/shadcn-blocks.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/shadcn-blocks.png",
+    "blocks gallery (dashboard, login)"
+   ]
+  }
+ ]
+}

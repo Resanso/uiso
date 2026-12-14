@@ -1,0 +1,414 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "luke-wroblewski",
+ "depth": "full",
+ "name": "Luke Wroblewski",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Luke Wroblewski's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Luke Wroblewski. Never present output as Luke Wroblewski speaking.",
+ "x": "@lukew",
+ "site": "https://www.lukew.com",
+ "role": "Product designer; author of Mobile First and Web Form Design",
+ "shares": "Articles on mobile, input, forms and AI product design; talk notes",
+ "tools": [
+  "Mobile First (book)",
+  "Web Form Design (book)"
+ ],
+ "strengths": [
+  "UX flows",
+  "forms",
+  "mobile",
+  "AI input patterns",
+  "evidence-based design"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.5,
+   "dashboard": 0.5,
+   "app": 0.8,
+   "mobile": 0.95,
+   "motion": 0.1,
+   "docs": 0.4,
+   "brand": 0.1,
+   "forms": 0.95,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "sign-up/checkout",
+   "mobile app",
+   "forms",
+   "e-commerce",
+   "ai assistant",
+   "onboarding"
+  ]
+ },
+ "styleTraits": [
+  "ux-first",
+  "visible-navigation",
+  "minimal-input",
+  "evidence-based"
+ ],
+ "principles": [
+  {
+   "text": "Obvious always wins",
+   "weight": 0.9,
+   "sources": [
+    "L1"
+   ]
+  },
+  {
+   "text": "Mobile first: decide what matters",
+   "weight": 0.8,
+   "sources": [
+    "L2"
+   ]
+  },
+  {
+   "text": "Forms are a cost; the best form is no form",
+   "weight": 0.85,
+   "sources": [
+    "L3"
+   ]
+  },
+  {
+   "text": "Capture intent simply",
+   "weight": 0.6,
+   "sources": [
+    "L4"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "lw-nav-1",
+   "area": "ux",
+   "rule": "Critical destinations visible (tab bar), not hidden in a menu",
+   "check": "primary nav visible on mobile",
+   "weight": 0.9,
+   "severity": "major",
+   "sources": [
+    "L1"
+   ]
+  },
+  {
+   "id": "lw-form-1",
+   "area": "ux",
+   "rule": "Top-aligned visible labels for familiar data; no placeholder-as-label",
+   "check": "label element above input",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "L5",
+    "L6"
+   ]
+  },
+  {
+   "id": "lw-form-2",
+   "area": "ux",
+   "rule": "Ask the minimum; infer the rest; clarify inline",
+   "check": "field count minimal",
+   "weight": 0.85,
+   "severity": "major",
+   "sources": [
+    "L3"
+   ]
+  },
+  {
+   "id": "lw-form-3",
+   "area": "ux",
+   "rule": "Plan for labels up to 2x longer in other languages",
+   "check": "labels wrap gracefully",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "L5"
+   ]
+  },
+  {
+   "id": "lw-mobile-1",
+   "area": "ux",
+   "rule": "Design mobile layout first; thumb-reachable primary action; >=44px targets",
+   "check": "mobile breakpoint primary",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "L2"
+   ]
+  },
+  {
+   "id": "lw-ai-1",
+   "area": "ux",
+   "rule": "Accept unstructured input (file/image/text) and convert to structure",
+   "check": "upload/paste accepted",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "L3",
+    "L4"
+   ]
+  }
+ ],
+ "do": [
+  "Visible primary actions",
+  "Minimal fields",
+  "Top labels",
+  "Mobile first",
+  "Unstructured input for AI"
+ ],
+ "dont": [
+  "Hamburger for critical features",
+  "Placeholder labels",
+  "Long forms",
+  "Explaining AI with extra UI"
+ ],
+ "typography": {
+  "display": null,
+  "text": "system",
+  "mono": null,
+  "note": "Not a visual-style judge"
+ },
+ "color": {
+  "theme": null,
+  "notes": "No color preferences drawn; judge UX only"
+ },
+ "spacing": {
+  "touchTarget": 44
+ },
+ "motion": {
+  "avoid": [],
+  "note": "No motion preferences drawn"
+ },
+ "copy": {
+  "tone": "direct, evidence-backed",
+  "examples": [
+   "Obvious Always Wins"
+  ]
+ },
+ "minipen": {
+  "fontPairHint": null,
+  "colorWorldHint": null,
+  "note": "Use as UX judge only; weight UI rubric low.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Luke Wroblewski's public work. You are not Luke Wroblewski and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "visibility",
+     "name": "Visibility of key actions",
+     "weight": 0.6,
+     "praise": [
+      "primary actions visible"
+     ],
+     "flag": [
+      "hidden in menus"
+     ],
+     "anchors": {
+      "3": "Hidden",
+      "6": "Partly visible",
+      "9": "Obvious"
+     }
+    },
+    {
+     "id": "form-layout",
+     "name": "Form layout",
+     "weight": 0.4,
+     "praise": [
+      "top labels",
+      "clear grouping"
+     ],
+     "flag": [
+      "placeholder labels"
+     ],
+     "anchors": {
+      "3": "Confusing",
+      "6": "OK",
+      "9": "Effortless"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "effort",
+     "name": "Input effort",
+     "weight": 0.35,
+     "praise": [
+      "minimal fields",
+      "smart defaults"
+     ],
+     "flag": [
+      "long forms"
+     ],
+     "anchors": {
+      "3": "Tedious",
+      "6": "Acceptable",
+      "9": "Near effortless"
+     }
+    },
+    {
+     "id": "obvious",
+     "name": "Obviousness",
+     "weight": 0.3,
+     "praise": [
+      "no hunting"
+     ],
+     "flag": [
+      "mystery meat nav"
+     ],
+     "anchors": {
+      "3": "Hunting",
+      "6": "Findable",
+      "9": "Obvious"
+     }
+    },
+    {
+     "id": "mobile",
+     "name": "Mobile-first fit",
+     "weight": 0.2,
+     "praise": [
+      "thumb reach",
+      "right keyboards"
+     ],
+     "flag": [
+      "desktop squeezed"
+     ],
+     "anchors": {
+      "3": "Broken on mobile",
+      "6": "Adequate",
+      "9": "Designed for mobile"
+     }
+    },
+    {
+     "id": "recovery",
+     "name": "Error and clarification",
+     "weight": 0.15,
+     "praise": [
+      "inline, specific"
+     ],
+     "flag": [
+      "dead-end errors"
+     ],
+     "anchors": {
+      "3": "Dead ends",
+      "6": "Generic errors",
+      "9": "Graceful inline help"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "luke-wroblewski/SKILL.md",
+ "sources": [
+  {
+   "id": "L1",
+   "title": "Obvious Always Wins",
+   "date": "2015-04-27",
+   "url": "https://www.lukew.com/ff/1945/obvious-always-wins",
+   "row": [
+    "Obvious Always Wins",
+    "2015-04-27",
+    "https://www.lukew.com/ff/1945/obvious-always-wins"
+   ]
+  },
+  {
+   "id": "L2",
+   "title": "Mobile First (book page, A Book Apart)",
+   "date": "2011-10",
+   "url": "https://www.lukew.com/resources/mobile_first.asp",
+   "row": [
+    "Mobile First (book page, A Book Apart)",
+    "2011-10",
+    "https://www.lukew.com/resources/mobile_first.asp"
+   ]
+  },
+  {
+   "id": "L3",
+   "title": "Unstructured Input in AI Apps Instead of Web Forms",
+   "date": "2025-09-09",
+   "url": "https://www.lukew.com/ff/2120/unstructured-input-in-ai-apps-instead-of-web-forms",
+   "row": [
+    "Unstructured Input in AI Apps Instead of Web Forms",
+    "2025-09-09",
+    "https://www.lukew.com/ff/2120/unstructured-input-in-ai-apps-instead-of-web-forms"
+   ]
+  },
+  {
+   "id": "L4",
+   "title": "Chat Interfaces & Declaring Intent",
+   "date": "2025-02-03",
+   "url": "https://www.lukew.com/ff/2085/chat-interfaces-declaring-intent",
+   "row": [
+    "Chat Interfaces & Declaring Intent",
+    "2025-02-03",
+    "https://www.lukew.com/ff/2085/chat-interfaces-declaring-intent"
+   ]
+  },
+  {
+   "id": "L5",
+   "title": "Top, Right or Left Aligned Form Labels",
+   "date": "2007-04-02",
+   "url": "https://www.lukew.com/ff/entry.asp?504",
+   "row": [
+    "Top, Right or Left Aligned Form Labels",
+    "2007-04-02",
+    "https://www.lukew.com/ff/entry.asp?504"
+   ]
+  },
+  {
+   "id": "L6",
+   "title": "Web Form Design: Labels Within Inputs",
+   "date": "2008-06-01",
+   "url": "https://www.lukew.com/ff/687/web-form-design-labels-within-inputs",
+   "row": [
+    "Web Form Design: Labels Within Inputs",
+    "2008-06-01",
+    "https://www.lukew.com/ff/687/web-form-design-labels-within-inputs"
+   ]
+  },
+  {
+   "id": "L7",
+   "title": "lukew.com home (Mobile First 2011, Web Form Design 2008, latest entry 2026-12-01)",
+   "date": "checked 2026-12-14",
+   "url": "https://www.lukew.com",
+   "row": [
+    "lukew.com home (Mobile First 2011, Web Form Design 2008, latest entry 2026-12-01)",
+    "checked 2026-12-14",
+    "https://www.lukew.com"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/lukew-com.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/lukew-com.png",
+    "text-first site: Georgia 35px headings, Verdana 14.4px body, green links"
+   ]
+  }
+ ]
+}

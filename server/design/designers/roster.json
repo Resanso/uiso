@@ -1,0 +1,908 @@
+{
+ "schema": "designer-taste-roster/v1",
+ "checked": "2026-12-14",
+ "framing": "Every profile holds principles drawn from a designer's public work, not the designer's voice or endorsement.",
+ "screens": [
+  "landing",
+  "dashboard",
+  "app",
+  "mobile",
+  "motion",
+  "docs",
+  "brand",
+  "forms",
+  "dataviz"
+ ],
+ "selection": {
+  "inputs": [
+   "screen type(s) from brief",
+   "product type keywords",
+   "desired style traits (optional)",
+   "owner taste library (overrides)"
+  ],
+  "score": "0.5*fits.screens[screen] + 0.3*overlap(productTypes, brief words) + 0.2*overlap(styleTraits, desired) ; full profiles x1.0, light x0.6",
+  "panel": "Take top 3 full profiles; ensure at least one UX-weighted judge (luke-wroblewski or vitaly-friedman light) for flows/forms, and one motion judge (emil-kowalski or rauno-freiberg) when motion matters. Report the reason per pick from pickWhen + matched tags.",
+  "conflicts": "Owner taste library and brief win over any designer profile."
+ },
+ "people": [
+  {
+   "id": "karri-saarinen",
+   "name": "Karri Saarinen",
+   "depth": "full",
+   "x": "@karrisaarinen",
+   "site": "https://karrisaarinen.com",
+   "role": "Co-founder & CEO, designer of Linear (earlier Airbnb design systems)",
+   "tools": [
+    "Linear",
+    "Linear Method"
+   ],
+   "strengths": [
+    "product/app UI",
+    "dense productivity tools",
+    "dark product marketing",
+    "design leadership and scope"
+   ],
+   "screens": {
+    "landing": 0.75,
+    "dashboard": 0.9,
+    "app": 0.95,
+    "mobile": 0.4,
+    "motion": 0.3,
+    "docs": 0.6,
+    "brand": 0.5,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "issue tracker",
+    "project management",
+    "dev tools",
+    "b2b saas",
+    "productivity",
+    "ai workbench"
+   ],
+   "styleTraits": [
+    "dark-first",
+    "neutral",
+    "dense",
+    "keyboard-first",
+    "calm",
+    "single-accent",
+    "inter",
+    "product-as-hero"
+   ],
+   "pickWhen": "app, dashboard; issue tracker, project management, dev tools",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "karri-saarinen/profile.json",
+   "skill": "karri-saarinen/SKILL.md"
+  },
+  {
+   "id": "rauno-freiberg",
+   "name": "Rauno Freiberg",
+   "depth": "full",
+   "x": "@raunofreiberg",
+   "site": "https://rauno.me",
+   "role": "Staff Design Engineer at Vercel; ex The Browser Company (Arc); Devouring Details",
+   "tools": [
+    "Devouring Details",
+    "craft prototypes on rauno.me"
+   ],
+   "strengths": [
+    "interaction design",
+    "gestures",
+    "motion judgement",
+    "Swiss-minimal portfolio pages"
+   ],
+   "screens": {
+    "landing": 0.7,
+    "dashboard": 0.5,
+    "app": 0.8,
+    "mobile": 0.7,
+    "motion": 0.95,
+    "docs": 0.6,
+    "brand": 0.6,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "dev tools",
+    "browser",
+    "creative tools",
+    "portfolio",
+    "launch page",
+    "design system"
+   ],
+   "styleTraits": [
+    "swiss-minimal",
+    "monochrome",
+    "one-bold-moment",
+    "gesture-driven",
+    "interruptible",
+    "neo-grotesk"
+   ],
+   "pickWhen": "motion, app; dev tools, browser, creative tools",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "rauno-freiberg/profile.json",
+   "skill": "rauno-freiberg/SKILL.md"
+  },
+  {
+   "id": "paco-coursey",
+   "name": "Paco Coursey",
+   "depth": "full",
+   "x": "@pacocoursey",
+   "site": "https://paco.me",
+   "role": "Webmaster at Linear; previously built Vercel's design system, website and dashboard",
+   "tools": [
+    "cmdk",
+    "next-themes",
+    "Writer"
+   ],
+   "strengths": [
+    "marketing/landing craft",
+    "web performance",
+    "typography",
+    "command menus",
+    "dark mode correctness"
+   ],
+   "screens": {
+    "landing": 0.9,
+    "dashboard": 0.6,
+    "app": 0.75,
+    "mobile": 0.5,
+    "motion": 0.6,
+    "docs": 0.85,
+    "brand": 0.6,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "marketing site",
+    "docs",
+    "personal site",
+    "dev tools",
+    "saas"
+   ],
+   "styleTraits": [
+    "monochrome",
+    "minimal",
+    "typographic",
+    "fast",
+    "keyboard-first",
+    "italic-serif-accent"
+   ],
+   "pickWhen": "landing, docs; marketing site, docs, personal site",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "paco-coursey/profile.json",
+   "skill": "paco-coursey/SKILL.md"
+  },
+  {
+   "id": "emil-kowalski",
+   "name": "Emil Kowalski",
+   "depth": "full",
+   "x": "@emilkowalski",
+   "site": "https://emilkowal.ski",
+   "role": "Design engineer; ex Vercel and Linear; AI for UI, animations.dev",
+   "tools": [
+    "Sonner",
+    "Vaul",
+    "animations.dev",
+    "AI for UI"
+   ],
+   "strengths": [
+    "motion design",
+    "component craft",
+    "toasts/drawers/popovers",
+    "taste education"
+   ],
+   "screens": {
+    "landing": 0.7,
+    "dashboard": 0.6,
+    "app": 0.85,
+    "mobile": 0.8,
+    "motion": 0.95,
+    "docs": 0.75,
+    "brand": 0.5,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "component library",
+    "saas",
+    "consumer web app",
+    "course/landing",
+    "dev tools"
+   ],
+   "styleTraits": [
+    "warm-off-white",
+    "weight-hierarchy",
+    "purposeful-motion",
+    "ease-out",
+    "subtle-press",
+    "clean"
+   ],
+   "pickWhen": "motion, app; component library, saas, consumer web app",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "emil-kowalski/profile.json",
+   "skill": "emil-kowalski/SKILL.md"
+  },
+  {
+   "id": "benji-taylor",
+   "name": "Benji Taylor",
+   "depth": "full",
+   "x": "@benjitaylor",
+   "site": "https://benji.org",
+   "role": "Designer; Family & Honk (Los Feliz Engineering), CPO Aave Labs, Head of Design Base, now SpaceX",
+   "tools": [
+    "Family",
+    "Honk",
+    "Agentation",
+    "Liveline",
+    "Stageshow"
+   ],
+   "strengths": [
+    "consumer mobile",
+    "fluid transitions",
+    "delight",
+    "wallet/fintech",
+    "playful marketing"
+   ],
+   "screens": {
+    "landing": 0.75,
+    "dashboard": 0.3,
+    "app": 0.8,
+    "mobile": 0.95,
+    "motion": 0.9,
+    "docs": 0.3,
+    "brand": 0.8,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "crypto wallet",
+    "fintech",
+    "social app",
+    "messaging",
+    "consumer mobile",
+    "playful landing"
+   ],
+   "styleTraits": [
+    "fluid",
+    "tray-sheets",
+    "playful",
+    "warm-neutral",
+    "illustrated",
+    "haptic",
+    "morphing-icons"
+   ],
+   "pickWhen": "mobile, motion; crypto wallet, fintech, social app",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "benji-taylor/profile.json",
+   "skill": "benji-taylor/SKILL.md"
+  },
+  {
+   "id": "jakub-krehel",
+   "name": "Jakub Krehel",
+   "depth": "full",
+   "x": "@jakubkrehel",
+   "site": "https://jakub.kr",
+   "role": "Founding Design Engineer at Interfere; Interfaces magazine",
+   "tools": [
+    "Interfaces magazine",
+    "oklch.fyi",
+    "loading.dev",
+    "Interfere design system"
+   ],
+   "strengths": [
+    "component polish",
+    "depth and shadows",
+    "color science (OKLCH)",
+    "entrance animations"
+   ],
+   "screens": {
+    "landing": 0.8,
+    "dashboard": 0.65,
+    "app": 0.8,
+    "mobile": 0.5,
+    "motion": 0.8,
+    "docs": 0.6,
+    "brand": 0.5,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "saas",
+    "dev tools",
+    "landing",
+    "component library",
+    "ai app"
+   ],
+   "styleTraits": [
+    "refined",
+    "shadow-rings",
+    "concentric-radius",
+    "oklch",
+    "blur-entrance",
+    "inter"
+   ],
+   "pickWhen": "motion, landing; saas, dev tools, landing",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "jakub-krehel/profile.json",
+   "skill": "jakub-krehel/SKILL.md"
+  },
+  {
+   "id": "steve-schoger",
+   "name": "Steve Schoger",
+   "depth": "full",
+   "x": "@steveschoger",
+   "site": "https://steveschoger.com",
+   "role": "Visual designer at Tailwind Labs; co-author of Refactoring UI",
+   "tools": [
+    "Refactoring UI",
+    "Heroicons",
+    "Hero Patterns",
+    "Zondicons",
+    "Tailwind UI"
+   ],
+   "strengths": [
+    "SaaS landing",
+    "dashboards",
+    "hierarchy",
+    "systematic scales",
+    "practical polish"
+   ],
+   "screens": {
+    "landing": 0.9,
+    "dashboard": 0.9,
+    "app": 0.8,
+    "mobile": 0.55,
+    "motion": 0.2,
+    "docs": 0.7,
+    "brand": 0.5,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "saas",
+    "admin dashboard",
+    "marketing site",
+    "settings",
+    "forms",
+    "e-commerce"
+   ],
+   "styleTraits": [
+    "systematic",
+    "clean",
+    "slate-grays",
+    "two-part-shadows",
+    "fewer-borders",
+    "tailwind"
+   ],
+   "pickWhen": "landing, dashboard; saas, admin dashboard, marketing site",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "steve-schoger/profile.json",
+   "skill": "steve-schoger/SKILL.md"
+  },
+  {
+   "id": "luke-wroblewski",
+   "name": "Luke Wroblewski",
+   "depth": "full",
+   "x": "@lukew",
+   "site": "https://www.lukew.com",
+   "role": "Product designer; author of Mobile First and Web Form Design",
+   "tools": [
+    "Mobile First (book)",
+    "Web Form Design (book)"
+   ],
+   "strengths": [
+    "UX flows",
+    "forms",
+    "mobile",
+    "AI input patterns",
+    "evidence-based design"
+   ],
+   "screens": {
+    "landing": 0.5,
+    "dashboard": 0.5,
+    "app": 0.8,
+    "mobile": 0.95,
+    "motion": 0.1,
+    "docs": 0.4,
+    "brand": 0.1,
+    "forms": 0.95,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "sign-up/checkout",
+    "mobile app",
+    "forms",
+    "e-commerce",
+    "ai assistant",
+    "onboarding"
+   ],
+   "styleTraits": [
+    "ux-first",
+    "visible-navigation",
+    "minimal-input",
+    "evidence-based"
+   ],
+   "pickWhen": "mobile, forms; sign-up/checkout, mobile app, forms",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "luke-wroblewski/profile.json",
+   "skill": "luke-wroblewski/SKILL.md"
+  },
+  {
+   "id": "shadcn",
+   "name": "shadcn",
+   "depth": "full",
+   "x": "@shadcn",
+   "site": "https://ui.shadcn.com",
+   "role": "Creator of shadcn/ui, at Vercel",
+   "tools": [
+    "shadcn/ui",
+    "shadcn registry",
+    "blocks",
+    "charts"
+   ],
+   "strengths": [
+    "app UI",
+    "dashboards",
+    "design systems",
+    "neutral defaults",
+    "AI-readable components"
+   ],
+   "screens": {
+    "landing": 0.55,
+    "dashboard": 0.95,
+    "app": 0.9,
+    "mobile": 0.5,
+    "motion": 0.2,
+    "docs": 0.85,
+    "brand": 0.2,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "admin dashboard",
+    "saas app",
+    "internal tools",
+    "auth",
+    "settings",
+    "docs"
+   ],
+   "styleTraits": [
+    "neutral",
+    "token-driven",
+    "oklch",
+    "composable",
+    "geist",
+    "bordered-cards"
+   ],
+   "pickWhen": "dashboard, app; admin dashboard, saas app, internal tools",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "shadcn/profile.json",
+   "skill": "shadcn/SKILL.md"
+  },
+  {
+   "id": "amelia-wattenberger",
+   "name": "Amelia Wattenberger",
+   "depth": "full",
+   "x": "@Wattenberger",
+   "site": "https://wattenberger.com",
+   "role": "Principal Research Engineer exploring novel UIs (GitHub); author of Fullstack D3",
+   "tools": [
+    "Fullstack D3 (book)",
+    "interactive essays"
+   ],
+   "strengths": [
+    "AI interfaces beyond chat",
+    "data exploration",
+    "spatial/zoomable UI",
+    "interactive explainers"
+   ],
+   "screens": {
+    "landing": 0.6,
+    "dashboard": 0.75,
+    "app": 0.75,
+    "mobile": 0.3,
+    "motion": 0.6,
+    "docs": 0.7,
+    "brand": 0.5,
+    "forms": 0.0,
+    "dataviz": 0.85
+   },
+   "productTypes": [
+    "ai tool",
+    "data exploration",
+    "research tool",
+    "interactive explainer",
+    "editorial landing"
+   ],
+   "styleTraits": [
+    "warm-serif",
+    "playful",
+    "spatial",
+    "focus-context",
+    "interactive-figures"
+   ],
+   "pickWhen": "dataviz, dashboard; ai tool, data exploration, research tool",
+   "hasJudge": true,
+   "verified": true,
+   "profile": "amelia-wattenberger/profile.json",
+   "skill": "amelia-wattenberger/SKILL.md"
+  },
+  {
+   "id": "josh-comeau",
+   "name": "Josh W. Comeau",
+   "depth": "light",
+   "x": null,
+   "site": "https://www.joshwcomeau.com",
+   "role": "Educator; courses CSS for JS Developers, The Joy of React, Whimsical Animations",
+   "tools": [
+    "Whimsical Animations",
+    "CSS for JavaScript Developers",
+    "The Joy of React"
+   ],
+   "strengths": [
+    "whimsical motion",
+    "interactive explainers",
+    "CSS craft"
+   ],
+   "screens": {
+    "landing": 0.7,
+    "dashboard": 0.2,
+    "app": 0.5,
+    "mobile": 0.4,
+    "motion": 0.9,
+    "docs": 0.8,
+    "brand": 0.6,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "course site",
+    "interactive blog",
+    "playful landing"
+   ],
+   "styleTraits": [
+    "whimsical",
+    "interactive",
+    "colorful",
+    "friendly"
+   ],
+   "pickWhen": "motion, docs; course site, interactive blog, playful landing",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "josh-comeau/profile.json",
+   "skill": null
+  },
+  {
+   "id": "brian-lovin",
+   "name": "Brian Lovin",
+   "depth": "light",
+   "x": "@brian_lovin",
+   "site": "https://brianlovin.com",
+   "role": "Software designer making AI products at Notion",
+   "tools": [
+    "Staff Design",
+    "Design Details podcast",
+    "HN reader",
+    "Shiori"
+   ],
+   "strengths": [
+    "product/app design",
+    "app breakdowns",
+    "keyboard productivity",
+    "design-engineering"
+   ],
+   "screens": {
+    "landing": 0.5,
+    "dashboard": 0.6,
+    "app": 0.85,
+    "mobile": 0.7,
+    "motion": 0.5,
+    "docs": 0.5,
+    "brand": 0.3,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "ai app",
+    "productivity",
+    "mobile app",
+    "personal site"
+   ],
+   "styleTraits": [
+    "clean",
+    "native-feel",
+    "pragmatic"
+   ],
+   "pickWhen": "app, mobile; ai app, productivity, mobile app",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "brian-lovin/profile.json",
+   "skill": null
+  },
+  {
+   "id": "rasmus-andersson",
+   "name": "Rasmus Andersson",
+   "depth": "light",
+   "x": "@rsms",
+   "site": "https://rsms.me",
+   "role": "Designer; creator of the Inter typeface",
+   "tools": [
+    "Inter (SIL OFL 1.1)",
+    "Markdown WASM",
+    "Estrella"
+   ],
+   "strengths": [
+    "typography for UI",
+    "type design",
+    "optical sizing"
+   ],
+   "screens": {
+    "landing": 0.5,
+    "dashboard": 0.7,
+    "app": 0.8,
+    "mobile": 0.5,
+    "motion": 0.1,
+    "docs": 0.7,
+    "brand": 0.5,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "ui typography",
+    "design system type"
+   ],
+   "styleTraits": [
+    "typographic",
+    "technical",
+    "neutral"
+   ],
+   "pickWhen": "app, docs; ui typography, design system type",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "rasmus-andersson/profile.json",
+   "skill": null
+  },
+  {
+   "id": "pablo-stanley",
+   "name": "Pablo Stanley",
+   "depth": "light",
+   "x": "@pablostanley",
+   "site": "https://pablostanley.com",
+   "role": "Member of technical staff at Anthropic (Duet); co-founded Lummi, Blush",
+   "tools": [
+    "Humaaans",
+    "Open Peeps",
+    "Open Doodles",
+    "Avataaars",
+    "Blush",
+    "Lummi"
+   ],
+   "strengths": [
+    "illustration",
+    "brand character",
+    "playful systems"
+   ],
+   "screens": {
+    "landing": 0.8,
+    "dashboard": 0.2,
+    "app": 0.4,
+    "mobile": 0.5,
+    "motion": 0.3,
+    "docs": 0.3,
+    "brand": 0.9,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "consumer landing",
+    "illustration system",
+    "onboarding"
+   ],
+   "styleTraits": [
+    "illustrated",
+    "playful",
+    "character",
+    "colorful"
+   ],
+   "pickWhen": "brand, landing; consumer landing, illustration system, onboarding",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "pablo-stanley/profile.json",
+   "skill": null
+  },
+  {
+   "id": "brad-frost",
+   "name": "Brad Frost",
+   "depth": "light",
+   "x": null,
+   "site": "https://bradfrost.com",
+   "role": "Design systems consultant; Atomic Design author",
+   "tools": [
+    "Atomic Design",
+    "Subatomic: design tokens course"
+   ],
+   "strengths": [
+    "design systems",
+    "tokens",
+    "component architecture"
+   ],
+   "screens": {
+    "landing": 0.3,
+    "dashboard": 0.6,
+    "app": 0.7,
+    "mobile": 0.4,
+    "motion": 0.1,
+    "docs": 0.8,
+    "brand": 0.3,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "design system",
+    "enterprise app",
+    "component library"
+   ],
+   "styleTraits": [
+    "systematic",
+    "atomic",
+    "token-driven"
+   ],
+   "pickWhen": "docs, app; design system, enterprise app, component library",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "brad-frost/profile.json",
+   "skill": null
+  },
+  {
+   "id": "vitaly-friedman",
+   "name": "Vitaly Friedman",
+   "depth": "light",
+   "x": "@vitalyf",
+   "site": "https://smart-interface-design-patterns.com",
+   "role": "Co-founder of Smashing Magazine; UX educator",
+   "tools": [
+    "Smart Interface Design Patterns",
+    "Design Patterns for AI Interfaces",
+    "Measure UX & Design Impact"
+   ],
+   "strengths": [
+    "UX patterns",
+    "forms",
+    "enterprise UX",
+    "AI interface patterns"
+   ],
+   "screens": {
+    "landing": 0.4,
+    "dashboard": 0.7,
+    "app": 0.8,
+    "mobile": 0.7,
+    "motion": 0.1,
+    "docs": 0.5,
+    "brand": 0.1,
+    "forms": 0.9,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "enterprise app",
+    "forms",
+    "e-commerce",
+    "ai assistant"
+   ],
+   "styleTraits": [
+    "ux-first",
+    "pattern-driven",
+    "evidence-based"
+   ],
+   "pickWhen": "forms, app; enterprise app, forms, e-commerce",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "vitaly-friedman/profile.json",
+   "skill": null
+  },
+  {
+   "id": "adam-wathan",
+   "name": "Adam Wathan",
+   "depth": "light",
+   "x": "@adamwathan",
+   "site": "https://adamwathan.me",
+   "role": "Creator of Tailwind CSS; co-author of Refactoring UI",
+   "tools": [
+    "Tailwind CSS",
+    "Tailwind Plus",
+    "Refactoring UI"
+   ],
+   "strengths": [
+    "utility-first systems",
+    "SaaS templates",
+    "dev-friendly design"
+   ],
+   "screens": {
+    "landing": 0.8,
+    "dashboard": 0.75,
+    "app": 0.7,
+    "mobile": 0.5,
+    "motion": 0.2,
+    "docs": 0.7,
+    "brand": 0.4,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "saas landing",
+    "templates",
+    "docs"
+   ],
+   "styleTraits": [
+    "systematic",
+    "tailwind",
+    "clean"
+   ],
+   "pickWhen": "landing, dashboard; saas landing, templates, docs",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "adam-wathan/profile.json",
+   "skill": null
+  },
+  {
+   "id": "shu-ding",
+   "name": "Shu Ding",
+   "depth": "light",
+   "x": "@shuding",
+   "site": "https://shud.in",
+   "role": "Making things at Vercel (Next.js, AI SDK, v0)",
+   "tools": [
+    "Next.js",
+    "v0",
+    "Satori"
+   ],
+   "strengths": [
+    "design engineering",
+    "web perf",
+    "generative UI"
+   ],
+   "screens": {
+    "landing": 0.6,
+    "dashboard": 0.5,
+    "app": 0.7,
+    "mobile": 0.3,
+    "motion": 0.5,
+    "docs": 0.7,
+    "brand": 0.3,
+    "forms": 0.0,
+    "dataviz": 0.0
+   },
+   "productTypes": [
+    "dev tools",
+    "ai app",
+    "docs"
+   ],
+   "styleTraits": [
+    "minimal",
+    "monochrome",
+    "technical"
+   ],
+   "pickWhen": "docs, app; dev tools, ai app, docs",
+   "hasJudge": false,
+   "verified": true,
+   "profile": "shu-ding/profile.json",
+   "skill": null
+  }
+ ],
+ "skipped": [
+  "joey-banks",
+  "jordan-singer",
+  "ryo-lu"
+ ]
+}

@@ -1,0 +1,672 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "emil-kowalski",
+ "depth": "full",
+ "name": "Emil Kowalski",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Emil Kowalski's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Emil Kowalski. Never present output as Emil Kowalski speaking.",
+ "x": "@emilkowalski",
+ "site": "https://emilkowal.ski",
+ "role": "Design engineer; ex Vercel and Linear; AI for UI, animations.dev",
+ "shares": "Animation and component craft posts, open source components, course, agent skills",
+ "tools": [
+  "Sonner",
+  "Vaul",
+  "animations.dev",
+  "AI for UI"
+ ],
+ "strengths": [
+  "motion design",
+  "component craft",
+  "toasts/drawers/popovers",
+  "taste education"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.7,
+   "dashboard": 0.6,
+   "app": 0.85,
+   "mobile": 0.8,
+   "motion": 0.95,
+   "docs": 0.75,
+   "brand": 0.5,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "component library",
+   "saas",
+   "consumer web app",
+   "course/landing",
+   "dev tools"
+  ]
+ },
+ "styleTraits": [
+  "warm-off-white",
+  "weight-hierarchy",
+  "purposeful-motion",
+  "ease-out",
+  "subtle-press",
+  "clean"
+ ],
+ "principles": [
+  {
+   "text": "Decide whether to animate by frequency and purpose",
+   "weight": 0.9,
+   "sources": [
+    "M11",
+    "M2"
+   ]
+  },
+  {
+   "text": "Fast UI motion (<300ms), ease-out for enter/exit, custom curves",
+   "weight": 0.85,
+   "sources": [
+    "M2",
+    "M6"
+   ]
+  },
+  {
+   "text": "Nothing appears from nothing; origin-aware popovers",
+   "weight": 0.7,
+   "sources": [
+    "M6",
+    "M7"
+   ]
+  },
+  {
+   "text": "Good defaults and beauty are leverage",
+   "weight": 0.7,
+   "sources": [
+    "M4"
+   ]
+  },
+  {
+   "text": "Taste is trained: rationalize why something feels great",
+   "weight": 0.6,
+   "sources": [
+    "M3"
+   ]
+  },
+  {
+   "text": "Friction filters ideas; prototyping is thinking",
+   "weight": 0.4,
+   "sources": [
+    "M9"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "ek-motion-1",
+   "area": "motion",
+   "rule": "No animation on keyboard-initiated or 100+/day actions",
+   "check": "cmd palette toggle instant",
+   "weight": 0.9,
+   "severity": "major",
+   "sources": [
+    "M11"
+   ]
+  },
+  {
+   "id": "ek-motion-2",
+   "area": "motion",
+   "rule": "UI animations under 300ms; micro 100-150ms; tooltips/dropdowns 150-250ms; modals/drawers 200-300ms",
+   "check": "durations within ranges",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "M1",
+    "M11"
+   ]
+  },
+  {
+   "id": "ek-motion-3",
+   "area": "motion",
+   "rule": "ease-out (custom e.g. cubic-bezier(0.23,1,0.32,1)) for enter/exit; never ease-in for entrance",
+   "check": "no ease-in on entering elements",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "M6",
+    "M7"
+   ]
+  },
+  {
+   "id": "ek-motion-4",
+   "area": "motion",
+   "rule": "Enter from scale >=0.9 (0.93-0.95) with opacity, never scale(0); press scale 0.97",
+   "check": "no scale(0)",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "M6"
+   ]
+  },
+  {
+   "id": "ek-motion-5",
+   "area": "motion",
+   "rule": "Popovers scale from trigger (transform-origin), modals from center",
+   "check": "transform-origin set",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "M7"
+   ]
+  },
+  {
+   "id": "ek-type-1",
+   "area": "typography",
+   "rule": "Body capped ~65ch; uppercase labels get looser tracking; avoid italic as hierarchy",
+   "check": "max-width <= 70ch; uppercase letter-spacing > 0",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "M1"
+   ]
+  },
+  {
+   "id": "ek-color-1",
+   "area": "color",
+   "rule": "Warm off-white bg (#FDFDFC), warm near-black text (#21201C), warm gray secondary (#63635E)",
+   "check": "bg not pure #FFF on reading pages",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "E1"
+   ]
+  },
+  {
+   "id": "ek-a11y-1",
+   "area": "a11y",
+   "rule": "44px minimum hit area via pseudo-element; reduced motion keeps opacity, drops movement",
+   "check": "targets >= 44px on touch",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "M1",
+    "M2"
+   ]
+  }
+ ],
+ "do": [
+  "Ask how often it is seen",
+  "ease-out custom curves",
+  "scale(0.97) on press",
+  "Origin-aware popovers",
+  "Interruptible transitions for dynamic UI",
+  "Drawer instead of modal on mobile"
+ ],
+ "dont": [
+  "Animate keyboard actions",
+  "scale(0) entrances",
+  "ease-in UI",
+  "transition: all",
+  "Durations over 300ms in product UI",
+  "Italic hierarchy"
+ ],
+ "typography": {
+  "display": "Inter",
+  "text": "Inter (site uses a custom Sans)",
+  "mono": null,
+  "displayWeight": 575,
+  "textWeight": 400,
+  "track": -0.025,
+  "bodySize": 16,
+  "lineHeight": 1.65,
+  "scale": [
+   13,
+   14,
+   16,
+   20,
+   24,
+   48,
+   72
+  ],
+  "lineLength": "65ch",
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FDFDFC",
+  "surface": "#F7F7F5",
+  "raised": "#FFFFFF",
+  "text": "#21201C",
+  "muted": "#63635E",
+  "border": "#E8E8E4",
+  "accent": "#171717",
+  "roles": [],
+  "notes": "bg/text/muted measured on emilkowal.ski; surface/border interpolated"
+ },
+ "spacing": {
+  "density": "medium",
+  "controlHeight": 40,
+  "radius": {
+   "control": 6,
+   "card": 8,
+   "pill": 9999
+  }
+ },
+ "motion": {
+  "durationsMs": {
+   "press": 125,
+   "micro": 150,
+   "tooltip": 175,
+   "dropdown": 200,
+   "modal": 250,
+   "toast": 400,
+   "iosSheet": 500
+  },
+  "easing": {
+   "out": "cubic-bezier(0.23, 1, 0.32, 1)",
+   "inOut": "cubic-bezier(0.77, 0, 0.175, 1)",
+   "drawer": "cubic-bezier(0.32, 0.72, 0, 1)",
+   "toast": "ease"
+  },
+  "spring": {
+   "type": "spring",
+   "duration": 0.5,
+   "bounce": 0.2,
+   "note": "bounce 0.1-0.3 only for drag/playful"
+  },
+  "pressScale": 0.97,
+  "enterScale": 0.95,
+  "toastStackScaleStep": 0.05,
+  "swipeVelocity": 0.11,
+  "avoid": [
+   "keyboard-triggered animation",
+   "scale(0)",
+   "ease-in entrance",
+   "keyframes on rapidly re-triggered UI"
+  ]
+ },
+ "copy": {
+  "tone": "plain one-liners, warm first person",
+  "examples": [
+   "An opinionated toast component for React.",
+   "Drawer component for React."
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "inter-tight",
+  "colorWorldHint": null,
+  "note": "Pair with existing emil-design-eng skill for motion details.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Emil Kowalski's public work. You are not Emil Kowalski and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "motion-purpose",
+     "name": "Motion purpose and frequency",
+     "weight": 0.3,
+     "praise": [
+      "animation only where seen occasionally",
+      "keyboard paths instant"
+     ],
+     "flag": [
+      "animated cmd palette",
+      "hover animations on dense lists"
+     ],
+     "anchors": {
+      "3": "Animation everywhere or broken",
+      "6": "Mostly fine, a few unnecessary",
+      "9": "Every animation has a reason"
+     }
+    },
+    {
+     "id": "motion-craft",
+     "name": "Motion craft",
+     "weight": 0.25,
+     "praise": [
+      "ease-out custom",
+      "<300ms",
+      "origin-aware",
+      "press feedback"
+     ],
+     "flag": [
+      "ease-in",
+      "scale(0)",
+      "transition: all"
+     ],
+     "anchors": {
+      "3": "Sluggish or popping",
+      "6": "Smooth but generic",
+      "9": "Crisp, cohesive, interruptible"
+     }
+    },
+    {
+     "id": "defaults",
+     "name": "Beautiful defaults",
+     "weight": 0.2,
+     "praise": [
+      "looks great untouched"
+     ],
+     "flag": [
+      "needs configuration to look good"
+     ],
+     "anchors": {
+      "3": "Rough defaults",
+      "6": "Decent",
+      "9": "Delightful out of the box"
+     }
+    },
+    {
+     "id": "type-color",
+     "name": "Type and color calm",
+     "weight": 0.25,
+     "praise": [
+      "65ch",
+      "weight hierarchy",
+      "warm neutrals"
+     ],
+     "flag": [
+      "full-width text",
+      "cramped uppercase"
+     ],
+     "anchors": {
+      "3": "Hard to read",
+      "6": "Readable",
+      "9": "Calm and refined"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "responsiveness",
+     "name": "Feels responsive",
+     "weight": 0.35,
+     "praise": [
+      "instant press feedback",
+      "fast perceived speed"
+     ],
+     "flag": [
+      "delayed feedback"
+     ],
+     "anchors": {
+      "3": "Feels laggy",
+      "6": "OK",
+      "9": "Feels instant"
+     }
+    },
+    {
+     "id": "gestures",
+     "name": "Gestures and dismissal",
+     "weight": 0.25,
+     "praise": [
+      "momentum dismiss",
+      "damping at bounds"
+     ],
+     "flag": [
+      "threshold-only",
+      "hard stops"
+     ],
+     "anchors": {
+      "3": "Frustrating",
+      "6": "Works",
+      "9": "Natural"
+     }
+    },
+    {
+     "id": "edge-cases",
+     "name": "Invisible edge cases",
+     "weight": 0.2,
+     "praise": [
+      "pause on hover/hidden tab",
+      "multi-touch safe"
+     ],
+     "flag": [
+      "timers ignore context"
+     ],
+     "anchors": {
+      "3": "Edge cases break",
+      "6": "Some handled",
+      "9": "Handled invisibly"
+     }
+    },
+    {
+     "id": "a11y",
+     "name": "Accessible motion",
+     "weight": 0.2,
+     "praise": [
+      "reduced motion honored",
+      "44px targets"
+     ],
+     "flag": [
+      "motion forced"
+     ],
+     "anchors": {
+      "3": "Ignores a11y",
+      "6": "Partial",
+      "9": "Fully respectful"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "emil-kowalski/SKILL.md",
+ "sources": [
+  {
+   "id": "M1",
+   "title": "Agents with Taste",
+   "date": "updated 2026-12-12",
+   "url": "https://aiforui.dev/agents-with-taste",
+   "row": [
+    "Agents with Taste",
+    "updated 2026-12-12",
+    "https://aiforui.dev/agents-with-taste"
+   ]
+  },
+  {
+   "id": "M2",
+   "title": "Great Animations",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/great-animations",
+   "row": [
+    "Great Animations",
+    "undated",
+    "https://emilkowal.ski/ui/great-animations"
+   ]
+  },
+  {
+   "id": "M3",
+   "title": "Developing Taste",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/developing-taste",
+   "row": [
+    "Developing Taste",
+    "undated",
+    "https://emilkowal.ski/ui/developing-taste"
+   ]
+  },
+  {
+   "id": "M4",
+   "title": "Building a toast component (Sonner)",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/building-a-toast-component",
+   "row": [
+    "Building a toast component (Sonner)",
+    "undated",
+    "https://emilkowal.ski/ui/building-a-toast-component"
+   ]
+  },
+  {
+   "id": "M5",
+   "title": "Building a drawer component (Vaul)",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/building-a-drawer-component",
+   "row": [
+    "Building a drawer component (Vaul)",
+    "undated",
+    "https://emilkowal.ski/ui/building-a-drawer-component"
+   ]
+  },
+  {
+   "id": "M6",
+   "title": "7 Practical Animation Tips",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/7-practical-animation-tips",
+   "row": [
+    "7 Practical Animation Tips",
+    "undated",
+    "https://emilkowal.ski/ui/7-practical-animation-tips"
+   ]
+  },
+  {
+   "id": "M7",
+   "title": "Good vs Great Animations",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/good-vs-great-animations",
+   "row": [
+    "Good vs Great Animations",
+    "undated",
+    "https://emilkowal.ski/ui/good-vs-great-animations"
+   ]
+  },
+  {
+   "id": "M8",
+   "title": "The Magic of Clip Path",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/the-magic-of-clip-path",
+   "row": [
+    "The Magic of Clip Path",
+    "undated",
+    "https://emilkowal.ski/ui/the-magic-of-clip-path"
+   ]
+  },
+  {
+   "id": "M9",
+   "title": "Friction as a Feature",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/friction-as-a-feature",
+   "row": [
+    "Friction as a Feature",
+    "undated",
+    "https://emilkowal.ski/ui/friction-as-a-feature"
+   ]
+  },
+  {
+   "id": "M10",
+   "title": "Building an animation course (presale Jan 2024)",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/building-an-animation-course",
+   "row": [
+    "Building an animation course (presale Jan 2024)",
+    "undated",
+    "https://emilkowal.ski/ui/building-an-animation-course"
+   ]
+  },
+  {
+   "id": "M11",
+   "title": "You Don't Need Animations",
+   "date": "undated",
+   "url": "https://emilkowal.ski/ui/you-dont-need-animations",
+   "row": [
+    "You Don't Need Animations",
+    "undated",
+    "https://emilkowal.ski/ui/you-dont-need-animations"
+   ]
+  },
+  {
+   "id": "M12",
+   "title": "animations.dev (course outline; 13,000+ students)",
+   "date": "checked 2026-12-14",
+   "url": "https://animations.dev",
+   "row": [
+    "animations.dev (course outline; 13,000+ students)",
+    "checked 2026-12-14",
+    "https://animations.dev"
+   ]
+  },
+  {
+   "id": "M13",
+   "title": "Installed skill reviewed (read only)",
+   "date": "Oct 2025 file date",
+   "url": null,
+   "row": [
+    "Installed skill reviewed (read only)",
+    "Oct 2025 file date",
+    "~/.agents/skills/emil-design-eng/SKILL.md"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/emilkowal-ski.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/emilkowal-ski.png, -full.png",
+    "#FDFDFC bg, #21201C/#63635E text, 16px/26.4px, label + one-liner lists"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/animations-dev.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/animations-dev.png",
+    "Inter h1 48px/575/-1.2px, 20px lead, measure 540px"
+   ]
+  },
+  {
+   "id": "E3",
+   "title": "evidence/sonner-site.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/sonner-site.png",
+    "Inter 13px dense docs, dark 40px button radius 6px"
+   ]
+  },
+  {
+   "id": "E4",
+   "title": "evidence/vaul-site.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/vaul-site.png",
+    "72px/600/-1.8px title, pill button"
+   ]
+  },
+  {
+   "id": "E5",
+   "title": "evidence/great-animations-post.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/great-animations-post.png",
+    "post layout; title 16px/600 same size as body"
+   ]
+  }
+ ],
+ "complements": {
+  "skill": "~/.agents/skills/emil-design-eng/SKILL.md",
+  "relation": "addendum; load both"
+ }
+}

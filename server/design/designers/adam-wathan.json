@@ -1,0 +1,70 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "adam-wathan",
+ "depth": "light",
+ "name": "Adam Wathan",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Adam Wathan's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Adam Wathan. Never present output as Adam Wathan speaking.",
+ "verified": true,
+ "x": "@adamwathan",
+ "xNote": null,
+ "site": "https://adamwathan.me",
+ "role": "Creator of Tailwind CSS; co-author of Refactoring UI",
+ "shares": "Tailwind releases, utility-first CSS thinking, templates",
+ "tools": [
+  "Tailwind CSS",
+  "Tailwind Plus",
+  "Refactoring UI"
+ ],
+ "strengths": [
+  "utility-first systems",
+  "SaaS templates",
+  "dev-friendly design"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.8,
+   "dashboard": 0.75,
+   "app": 0.7,
+   "mobile": 0.5,
+   "motion": 0.2,
+   "docs": 0.7,
+   "brand": 0.4,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "saas landing",
+   "templates",
+   "docs"
+  ]
+ },
+ "styleTraits": [
+  "systematic",
+  "tailwind",
+  "clean"
+ ],
+ "quotes": [
+  {
+   "text": "Why “separation of concerns” is the wrong way to think about CSS and why presentational classes scale better than semantic classes.",
+   "url": "https://adamwathan.me/articles",
+   "date": "undated"
+  }
+ ],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://adamwathan.me",
+   "date": "2026-12-14"
+  },
+  {
+   "id": "Q1",
+   "title": "Quoted page",
+   "url": "https://adamwathan.me/articles",
+   "date": "undated"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

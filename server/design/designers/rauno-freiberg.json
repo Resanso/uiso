@@ -1,0 +1,590 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "rauno-freiberg",
+ "depth": "full",
+ "name": "Rauno Freiberg",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Rauno Freiberg's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Rauno Freiberg. Never present output as Rauno Freiberg speaking.",
+ "x": "@raunofreiberg",
+ "site": "https://rauno.me",
+ "role": "Staff Design Engineer at Vercel; ex The Browser Company (Arc); Devouring Details",
+ "shares": "Interaction prototypes (toolbar morph, radial menu, spatial tooltip), essays on interaction design and novelty",
+ "tools": [
+  "Devouring Details",
+  "craft prototypes on rauno.me"
+ ],
+ "strengths": [
+  "interaction design",
+  "gestures",
+  "motion judgement",
+  "Swiss-minimal portfolio pages"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.7,
+   "dashboard": 0.5,
+   "app": 0.8,
+   "mobile": 0.7,
+   "motion": 0.95,
+   "docs": 0.6,
+   "brand": 0.6,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "dev tools",
+   "browser",
+   "creative tools",
+   "portfolio",
+   "launch page",
+   "design system"
+  ]
+ },
+ "styleTraits": [
+  "swiss-minimal",
+  "monochrome",
+  "one-bold-moment",
+  "gesture-driven",
+  "interruptible",
+  "neo-grotesk"
+ ],
+ "principles": [
+  {
+   "text": "Interaction design responds fluidly to intent",
+   "weight": 0.9,
+   "sources": [
+    "R1"
+   ]
+  },
+  {
+   "text": "Reuse metaphors so learning transfers",
+   "weight": 0.7,
+   "sources": [
+    "R1"
+   ]
+  },
+  {
+   "text": "Interruptible, kinetic, real-world physics",
+   "weight": 0.85,
+   "sources": [
+    "R1"
+   ]
+  },
+  {
+   "text": "Frequency decides animation; keyboard paths instant",
+   "weight": 0.9,
+   "sources": [
+    "R1"
+   ]
+  },
+  {
+   "text": "90% familiar, 10% novel",
+   "weight": 0.75,
+   "sources": [
+    "R2"
+   ]
+  },
+  {
+   "text": "Quality is patience and focus; work with the material",
+   "weight": 0.6,
+   "sources": [
+    "R4"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "rf-motion-1",
+   "area": "motion",
+   "rule": "No animation on keyboard-triggered or high-frequency actions",
+   "check": "cmd-k open/close has no transition",
+   "weight": 0.9,
+   "severity": "major",
+   "sources": [
+    "R1"
+   ]
+  },
+  {
+   "id": "rf-motion-2",
+   "area": "motion",
+   "rule": "Gestures apply deltas live, keep momentum and angle on release, commit on gesture end",
+   "check": "drag uses velocity; dismiss on release",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "R1"
+   ]
+  },
+  {
+   "id": "rf-motion-3",
+   "area": "motion",
+   "rule": "Short functional timings: color 100ms, opacity 150ms, transform 150ms ease-out; small delays for choreography",
+   "check": "durations 100-200ms; stagger only on intro",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "E2",
+    "E3",
+    "R7"
+   ]
+  },
+  {
+   "id": "rf-novel-1",
+   "area": "layout",
+   "rule": "At most one novel/unexpected moment per screen",
+   "check": "count of custom interactions per view <= 1",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "R2"
+   ]
+  },
+  {
+   "id": "rf-type-1",
+   "area": "typography",
+   "rule": "Neo-grotesk, weights 400/500, hierarchy by weight and gray not size on reading pages",
+   "check": "reading page title <= 1.5x body",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "E2"
+   ]
+  },
+  {
+   "id": "rf-color-1",
+   "area": "color",
+   "rule": "Monochrome base (#EDEDED/#FCFCFC, #171717) with one loud color shape at most",
+   "check": "accent count <= 1",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "E1"
+   ]
+  },
+  {
+   "id": "rf-a11y-1",
+   "area": "a11y",
+   "rule": "Visible :focus-visible ring; hit areas >=24px desktop, >=44px mobile",
+   "check": "focus ring present; target sizes",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "R6"
+   ]
+  },
+  {
+   "id": "rf-copy-1",
+   "area": "copy",
+   "rule": "Curly quotes, ellipsis character, tabular numbers, nbsp in units and shortcuts",
+   "check": "no straight quotes or '...'",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "R6"
+   ]
+  }
+ ],
+ "do": [
+  "Decide animation by frequency",
+  "Live feedback during gestures",
+  "Preserve momentum",
+  "One memorable moment",
+  "Inline playable demos",
+  "Swiss type, monochrome"
+ ],
+ "dont": [
+  "Animate cmd-k or keyboard nav",
+  "Threshold dismiss mid-gesture",
+  "Novelty everywhere",
+  "Arbitrary decorative excess",
+  "transition: all"
+ ],
+ "typography": {
+  "display": "Neo-grotesk (custom; fallback Geist / Inter)",
+  "text": "Geist",
+  "mono": "Geist Mono",
+  "displayWeight": 500,
+  "textWeight": 400,
+  "track": -0.02,
+  "bodySize": 16,
+  "scale": [
+   13,
+   16,
+   24,
+   32,
+   48,
+   85
+  ],
+  "lineLength": "single column ~600-700px",
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#EDEDED",
+  "surface": "#FCFCFC",
+  "raised": "#FFFFFF",
+  "text": "#171717",
+  "muted": "#6F6F6F",
+  "border": "#E2E2E2",
+  "accent": "#FFFF00",
+  "roles": [
+   {
+    "hex": "#FFFF00",
+    "job": "single novelty moment"
+   }
+  ],
+  "notes": "measured on rauno.me; border interpolated"
+ },
+ "spacing": {
+  "density": "low on portfolio, medium in tools",
+  "radius": {
+   "control": 6
+  },
+  "grid": "white panels on gray field"
+ },
+ "motion": {
+  "durationsMs": {
+   "color": 100,
+   "opacity": 150,
+   "transform": 150,
+   "panel": 200
+  },
+  "easing": {
+   "out": "ease-out",
+   "dd": "cubic-bezier(0.23, 0.88, 0.26, 0.92)",
+   "vercel": "cubic-bezier(0.4, 0, 0.2, 1)"
+  },
+  "spring": "momentum-preserving for gestures",
+  "avoid": [
+   "keyboard-triggered animation",
+   "non-interruptible keyframes"
+  ],
+  "measured": true
+ },
+ "copy": {
+  "tone": "short, plain, manifesto-like rhythm",
+  "examples": [
+   "Make it fast. Make it beautiful. Make it consistent."
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "geist-mono",
+  "colorWorldHint": "swiss-red",
+  "note": "Swap swiss-red accent for a single bright novelty color.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Rauno Freiberg's public work. You are not Rauno Freiberg and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "restraint",
+     "name": "Swiss restraint with one bold move",
+     "weight": 0.25,
+     "praise": [
+      "monochrome base",
+      "one memorable element"
+     ],
+     "flag": [
+      "many competing tricks",
+      "decoration without intent"
+     ],
+     "anchors": {
+      "3": "Visual noise, many accents",
+      "6": "Clean but forgettable",
+      "9": "Restrained system plus one intentional novel moment"
+     }
+    },
+    {
+     "id": "type",
+     "name": "Typographic rhythm",
+     "weight": 0.2,
+     "praise": [
+      "weight/gray hierarchy",
+      "tight display"
+     ],
+     "flag": [
+      "size-only hierarchy",
+      "mixed families"
+     ],
+     "anchors": {
+      "3": "Inconsistent type",
+      "6": "Neat but default",
+      "9": "Confident Swiss rhythm"
+     }
+    },
+    {
+     "id": "details",
+     "name": "Invisible details",
+     "weight": 0.25,
+     "praise": [
+      "focus rings",
+      "hit areas",
+      "correct quotes/numbers"
+     ],
+     "flag": [
+      "missing focus",
+      "tiny targets"
+     ],
+     "anchors": {
+      "3": "Details ignored",
+      "6": "Main details right",
+      "9": "Every detail considered"
+     }
+    },
+    {
+     "id": "motion-fit",
+     "name": "Motion fit",
+     "weight": 0.3,
+     "praise": [
+      "purposeful, interruptible",
+      "nothing on keyboard paths"
+     ],
+     "flag": [
+      "animation everywhere",
+      "slow menus"
+     ],
+     "anchors": {
+      "3": "Gratuitous or broken motion",
+      "6": "Pleasant but over-used",
+      "9": "Motion only where it explains or responds"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "intent",
+     "name": "Responds to intent",
+     "weight": 0.35,
+     "praise": [
+      "immediate feedback",
+      "predictable"
+     ],
+     "flag": [
+      "lag",
+      "ambiguous state"
+     ],
+     "anchors": {
+      "3": "Feels laggy or confusing",
+      "6": "Works with small delays",
+      "9": "Feels like an extension of the hand"
+     }
+    },
+    {
+     "id": "metaphor",
+     "name": "Consistent metaphors",
+     "weight": 0.25,
+     "praise": [
+      "same gesture same result"
+     ],
+     "flag": [
+      "inconsistent gestures"
+     ],
+     "anchors": {
+      "3": "Every screen behaves differently",
+      "6": "Mostly consistent",
+      "9": "Learn once, use everywhere"
+     }
+    },
+    {
+     "id": "gesture",
+     "name": "Gesture quality",
+     "weight": 0.2,
+     "praise": [
+      "interruptible",
+      "momentum",
+      "commit on release"
+     ],
+     "flag": [
+      "hard stops",
+      "threshold-only"
+     ],
+     "anchors": {
+      "3": "Gestures break or snap",
+      "6": "Basic drag works",
+      "9": "Physical, interruptible, forgiving"
+     }
+    },
+    {
+     "id": "frequency",
+     "name": "Frequency awareness",
+     "weight": 0.2,
+     "praise": [
+      "frequent paths instant"
+     ],
+     "flag": [
+      "animating frequent actions"
+     ],
+     "anchors": {
+      "3": "Frequent actions slowed",
+      "6": "Some unnecessary motion",
+      "9": "Speed where it is used most"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "rauno-freiberg/SKILL.md",
+ "sources": [
+  {
+   "id": "R1",
+   "title": "Invisible Details of Interaction Design",
+   "date": "July 2023",
+   "url": "https://rauno.me/craft/interaction-design",
+   "row": [
+    "Invisible Details of Interaction Design",
+    "Rauno Freiberg (rauno.me)",
+    "July 2023",
+    "https://rauno.me/craft/interaction-design (also republished https://every.to/p/invisible-details-of-interaction-design)"
+   ]
+  },
+  {
+   "id": "R2",
+   "title": "Novelty",
+   "date": "February 2026",
+   "url": "https://rauno.me/craft/novelty",
+   "row": [
+    "Novelty",
+    "Rauno Freiberg",
+    "February 2026",
+    "https://rauno.me/craft/novelty"
+   ]
+  },
+  {
+   "id": "R3",
+   "title": "Contrasting Aesthetics",
+   "date": "January 2024",
+   "url": "https://rauno.me/craft/contrasting-aesthetics",
+   "row": [
+    "Contrasting Aesthetics",
+    "Rauno Freiberg",
+    "January 2024",
+    "https://rauno.me/craft/contrasting-aesthetics"
+   ]
+  },
+  {
+   "id": "R4",
+   "title": "Interview with Rauno Freiberg, Lovers Magazine (Spaces)",
+   "date": "2025-07-07",
+   "url": "https://spaces.is/loversmagazine/interviews/rauno-freiberg",
+   "row": [
+    "Interview with Rauno Freiberg, Lovers Magazine (Spaces)",
+    "interview",
+    "2025-07-07",
+    "https://spaces.is/loversmagazine/interviews/rauno-freiberg"
+   ]
+  },
+  {
+   "id": "R5",
+   "title": "rauno.me home (manifesto line, bio)",
+   "date": "checked 2026-12-14",
+   "url": "https://rauno.me",
+   "row": [
+    "rauno.me home (manifesto line, bio)",
+    "Rauno Freiberg",
+    "checked 2026-12-14",
+    "https://rauno.me"
+   ]
+  },
+  {
+   "id": "R5c",
+   "title": "Craft index (dated prototypes 2021–2026)",
+   "date": "2021-11 to 2026-08",
+   "url": "https://rauno.me/craft",
+   "row": [
+    "Craft index (dated prototypes 2021–2026)",
+    "Rauno Freiberg",
+    "2021-11 to 2026-08",
+    "https://rauno.me/craft"
+   ]
+  },
+  {
+   "id": "R6",
+   "title": "Web Interface Guidelines (team; thanks line names Paco, not Rauno)",
+   "date": "checked 2026-12-14",
+   "url": "https://vercel.com/design/guidelines,",
+   "row": [
+    "Web Interface Guidelines (team; thanks line names Paco, not Rauno)",
+    "Vercel",
+    "checked 2026-12-14",
+    "https://vercel.com/design/guidelines, https://github.com/vercel-labs/web-interface-guidelines (MIT)"
+   ]
+  },
+  {
+   "id": "R7",
+   "title": "Devouring Details (23 chapters, interactive manual)",
+   "date": "site live 2025–",
+   "url": "https://devouringdetails.com",
+   "row": [
+    "Devouring Details (23 chapters, interactive manual)",
+    "Rauno Freiberg",
+    "site live 2025–",
+    "https://devouringdetails.com"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/rauno-me.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/rauno-me.png, -full.png",
+    "Home: #EDEDED field, white card, custom sans \"X\" 32–85px, indented lines, pure yellow disk"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/rauno-interaction-design.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/rauno-interaction-design.png, -full.png",
+    "Essay: 16px everywhere, title 16px/500 gray #6F6F6F, bg #FCFCFC, inline demos; transitions color .1s ease-out, opacity .15s"
+   ]
+  },
+  {
+   "id": "E3",
+   "title": "evidence/devouring-details.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/devouring-details.png",
+    "DD: font \"DD\", 24px/40px weight 500 lead, 48px/500/-1px heads, cubic-bezier(0.23,0.88,0.26,0.92)"
+   ]
+  },
+  {
+   "id": "E4",
+   "title": "evidence/vercel-home.png, vercel-home-full.png, vercel-geist.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/vercel-home.png, vercel-home-full.png, vercel-geist.png",
+    "Vercel context (team): Geist 64px/400/-3.84px h1, #FAFAFA bg, 32px buttons radius 6px, 0.15s cubic-bezier(0.4,0,0.2,1)"
+   ]
+  }
+ ]
+}

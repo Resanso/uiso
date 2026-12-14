@@ -1,0 +1,69 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "brad-frost",
+ "depth": "light",
+ "name": "Brad Frost",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Brad Frost's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Brad Frost. Never present output as Brad Frost speaking.",
+ "verified": true,
+ "x": null,
+ "xNote": "Site links Bluesky, Mastodon, Threads, LinkedIn, GitHub; no X link",
+ "site": "https://bradfrost.com",
+ "role": "Design systems consultant; Atomic Design author",
+ "shares": "Design systems writing, courses (Atomic Design, Subatomic design tokens, AI & Design Systems)",
+ "tools": [
+  "Atomic Design",
+  "Subatomic: design tokens course"
+ ],
+ "strengths": [
+  "design systems",
+  "tokens",
+  "component architecture"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.3,
+   "dashboard": 0.6,
+   "app": 0.7,
+   "mobile": 0.4,
+   "motion": 0.1,
+   "docs": 0.8,
+   "brand": 0.3,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "design system",
+   "enterprise app",
+   "component library"
+  ]
+ },
+ "styleTraits": [
+  "systematic",
+  "atomic",
+  "token-driven"
+ ],
+ "quotes": [
+  {
+   "text": "We need a new separation of concerns.",
+   "url": "https://bradfrost.com/blog/post/the-new-separation-of-concerns/",
+   "date": "2025-06-18"
+  }
+ ],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://bradfrost.com",
+   "date": "2026-12-14"
+  },
+  {
+   "id": "Q1",
+   "title": "Quoted page",
+   "url": "https://bradfrost.com/blog/post/the-new-separation-of-concerns/",
+   "date": "2025-06-18"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

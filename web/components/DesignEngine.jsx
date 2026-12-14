@@ -7,6 +7,9 @@ import { runSummary } from '@shared/runSummary.js';
 const QUICK = ['https://linear.app', 'https://vercel.com', 'https://stripe.com'];
 const GROUPS = ['Selera visual', 'Kesetiaan referensi', 'Variasi & visual', 'Token & spesifikasi', 'Anti-slop', 'Hierarki & ritme', 'Perataan', 'Kontras & aksesibilitas'];
 
+// owner notes limit (same as server/design/explore.js NOTES_MAX)
+const NOTES_MAX = 12000;
+
 function host(u) {
   try {
     return new URL(u).hostname.replace(/^www\./, '');
@@ -20,6 +23,50 @@ const STATUS_LABEL = { antre: 'antre', menangkap: 'menangkap…', ok: 'terukur',
 const KIND_LABEL = { help: 'pusat bantuan', docs: 'dokumentasi', changelog: 'changelog', demo: 'demo publik', gallery: 'galeri layar', tour: 'tur produk', marketing: 'situs pemasaran' };
 
 /** Section/component research: stage 1 (similar products studied) and stage 2 (section → chosen variant → why → sources). */
+function Designers({ D }) {
+  if (!D?.picks?.length) return null;
+  return (
+    <div className="de-composition" data-testid="designers">
+      <div className="de-sub">Desainer terpilih (prinsip dari karya publik, bukan suara orangnya)</div>
+      <ol className="de-comp-list">
+        {D.picks.map((p) => (
+          <li key={p.id} data-testid={`designer-${p.id}`}>
+            <div>
+              <strong>{p.name}</strong> <span className="de-meta">skor roster {p.score}{p.by === 'model' ? ' · dipilih model' : p.by === 'aturan' ? ' · aturan panel' : ''}</span>
+            </div>
+            <div className="de-reason">{p.why}</div>
+            {p.tags && <div className="de-meta">{p.tags}</div>}
+          </li>
+        ))}
+      </ol>
+      {D.shortlist?.length > 0 && (
+        <div className="de-meta">Daftar pendek: {D.shortlist.map((d) => `${d.name} ${d.score}${d.depth === 'light' ? ' (ringan)' : ''}`).join(' · ')}</div>
+      )}
+    </div>
+  );
+}
+
+function DesignerPanel({ P }) {
+  if (!P?.judges?.length) return null;
+  return (
+    <div className="de-judge" data-testid="designer-panel">
+      <div className="de-sub">
+        Panel juri desainer <span className="de-meta">UI {P.ui ?? '–'}/10 · UX {P.ux ?? '–'}/10 · saran, bukan gerbang</span>
+      </div>
+      {P.judges.map((j) => (
+        <div key={j.id} className="de-meta" data-testid={`panel-${j.id}`}>
+          <b>Prinsip {j.name}</b>: UI {j.ui?.score ?? '–'} · UX {j.ux?.score ?? '–'}. {j.verdict}
+          {j.fixes?.map((f, i) => (
+            <div key={i}>
+              · {f.criterion} {f.score}: {f.fix}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Composition({ C }) {
   if (!C?.sections?.length) return null;
   const st = C.stats || {};
@@ -91,7 +138,7 @@ function Research({ R, pinned, busy, onChoose, onPin }) {
         </div>
       )}
       <ol className="de-steps" data-testid="research-steps">
-        {R.steps.slice(-6).map((s, i) => (
+        {R.steps.slice(-8).map((s, i) => (
           <li key={i}>
             <span className="de-meta">{Math.round(s.ms / 1000)}s</span> {s.text}
           </li>
@@ -400,6 +447,7 @@ function Critique({ report, editor }) {
           ))}
         </div>
       )}
+      <DesignerPanel P={report.designerPanel} />
       {report.compare?.length > 0 && (
         <table className="de-compare">
           <thead>
@@ -590,6 +638,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
                 </button>
               )}
             </div>
+            <Designers D={ds.designers} />
             <Composition C={ds.composition} />
             <Research R={ds.research} pinned={ds.pinned || []} busy={!!work || busy || !!ds.busy} onChoose={(role, id) => api('/api/design/research/choose', { body: { role, id } }).catch((e) => toast(e.message))} onPin={(id, on) => api('/api/design/pin', { body: { id, on } }).catch((e) => toast(e.message))} />
           </>
@@ -671,6 +720,27 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           <Segmented value={settings.theme} onChange={(v) => setSettings({ theme: v })} options={[{ value: 'auto', label: 'Ikut ref' }, { value: 'light', label: 'Terang' }, { value: 'dark', label: 'Gelap' }]} />
         </div>
         <div className="de-field">
+          <span>Font brand</span>
+          <input
+            type="text"
+            placeholder={ds.briefBrand?.heading ? `${ds.briefBrand.heading} (dari brief)` : 'dari look / referensi'}
+            defaultValue={settings.brand?.heading || ''}
+            key={settings.brand?.heading || ''}
+            onBlur={(e) => setSettings({ brand: { heading: e.target.value.trim(), body: e.target.value.trim() } })}
+            aria-label="Font brand (mengikat)"
+            data-testid="brand-font"
+          />
+          <input
+            type="text"
+            placeholder={ds.briefBrand?.mono ? `${ds.briefBrand.mono} (dari brief)` : 'mono (opsional)'}
+            defaultValue={settings.brand?.mono || ''}
+            key={'m' + (settings.brand?.mono || '')}
+            onBlur={(e) => setSettings({ brand: { mono: e.target.value.trim() } })}
+            aria-label="Font mono brand"
+            data-testid="brand-mono"
+          />
+        </div>
+        <div className="de-field">
           <span>Aksen brand</span>
           <input type="color" value={settings.brand?.accent || '#5b5bd6'} onChange={(e) => setSettings({ brand: { accent: e.target.value } })} aria-label="Warna aksen brand" />
           {settings.brand?.accent ? (
@@ -738,6 +808,10 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           aria-label="Catatan pemilik"
           data-testid="engine-notes"
         />
+        <div className={`de-meta ${notes.length > NOTES_MAX ? 'de-warn' : ''}`} data-testid="engine-notes-count">
+          {notes.length.toLocaleString('id-ID')} / {NOTES_MAX.toLocaleString('id-ID')} karakter
+          {notes.length > NOTES_MAX ? ` — ${(notes.length - NOTES_MAX).toLocaleString('id-ID')} karakter terakhir tidak akan ikut; pindahkan yang penting ke awal atau ke brief` : ''}
+        </div>
         <label className="de-check-row">
           <input type="checkbox" checked={explore} onChange={(e) => setExplore(e.target.checked)} data-testid="engine-explore" /> Jelajahi 3 arah layar pertama dulu, juri memilih pemenang
         </label>

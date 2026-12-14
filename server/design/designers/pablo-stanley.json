@@ -1,0 +1,62 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "pablo-stanley",
+ "depth": "light",
+ "name": "Pablo Stanley",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Pablo Stanley's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Pablo Stanley. Never present output as Pablo Stanley speaking.",
+ "verified": true,
+ "x": "@pablostanley",
+ "xNote": null,
+ "site": "https://pablostanley.com",
+ "role": "Member of technical staff at Anthropic (Duet); co-founded Lummi, Blush",
+ "shares": "Illustration libraries, comics, design+AI tools",
+ "tools": [
+  "Humaaans",
+  "Open Peeps",
+  "Open Doodles",
+  "Avataaars",
+  "Blush",
+  "Lummi"
+ ],
+ "strengths": [
+  "illustration",
+  "brand character",
+  "playful systems"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.8,
+   "dashboard": 0.2,
+   "app": 0.4,
+   "mobile": 0.5,
+   "motion": 0.3,
+   "docs": 0.3,
+   "brand": 0.9,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "consumer landing",
+   "illustration system",
+   "onboarding"
+  ]
+ },
+ "styleTraits": [
+  "illustrated",
+  "playful",
+  "character",
+  "colorful"
+ ],
+ "quotes": [],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://pablostanley.com",
+   "date": "2026-12-14"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

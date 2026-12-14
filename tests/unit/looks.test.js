@@ -174,6 +174,11 @@ describe('taste engine: library, scoring, applying', () => {
     const b = applyLook(base, { pair, world }, { brand: { heading: 'Geist', accent: '#ff0000' } });
     expect(b.fonts.heading).toBe('Geist');
     expect(b.look.world.accent).toBe('#ff0000');
+    // a brand mono binds too, and the spec says the fonts are binding
+    const m = applyLook(base, { pair, world }, { brand: { heading: 'Geist', body: 'Geist', mono: 'Geist Mono' } });
+    expect(m.fonts).toMatchObject({ heading: 'Geist', body: 'Geist', mono: 'Geist Mono', brand: true });
+    expect(m.markdown).toMatch(/FONT BRAND, mengikat/);
+    expect(buildSpec([{ id: 'a', name: 'Ref', metrics: metrics() }], { brand: { heading: 'Geist', body: 'Geist', mono: 'Geist Mono' } }).fonts.mono).toBe('Geist Mono');
   });
   it('landing: the pairing sets a confident headline scale (display ≈ ratio × body) and a one-family pairing ranks lower', () => {
     const base = buildSpec([{ id: 'a', name: 'Ref', metrics: metrics({ type: { display: 44, body: 15, sizes: [{ size: 44, share: 0.02, weight: 600, lineHeight: 48 }, { size: 32, share: 0.05, weight: 600, lineHeight: 38 }, { size: 15, share: 0.5, weight: 400, lineHeight: 24 }, { size: 13, share: 0.2, weight: 400, lineHeight: 20 }] } }) }], { roles: { layout: 'a', type: 'a', details: 'a' } });

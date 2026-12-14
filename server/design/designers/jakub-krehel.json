@@ -1,0 +1,537 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "jakub-krehel",
+ "depth": "full",
+ "name": "Jakub Krehel",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Jakub Krehel's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Jakub Krehel. Never present output as Jakub Krehel speaking.",
+ "x": "@jakubkrehel",
+ "site": "https://jakub.kr",
+ "role": "Founding Design Engineer at Interfere; Interfaces magazine",
+ "shares": "Interface detail breakdowns, OKLCH and gradients, shared layout animations, design engineering notes",
+ "tools": [
+  "Interfaces magazine",
+  "oklch.fyi",
+  "loading.dev",
+  "Interfere design system"
+ ],
+ "strengths": [
+  "component polish",
+  "depth and shadows",
+  "color science (OKLCH)",
+  "entrance animations"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.8,
+   "dashboard": 0.65,
+   "app": 0.8,
+   "mobile": 0.5,
+   "motion": 0.8,
+   "docs": 0.6,
+   "brand": 0.5,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "saas",
+   "dev tools",
+   "landing",
+   "component library",
+   "ai app"
+  ]
+ },
+ "styleTraits": [
+  "refined",
+  "shadow-rings",
+  "concentric-radius",
+  "oklch",
+  "blur-entrance",
+  "inter"
+ ],
+ "principles": [
+  {
+   "text": "Small details compound",
+   "weight": 0.85,
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "text": "Removing is harder than adding; often don't animate",
+   "weight": 0.75,
+   "sources": [
+    "J2"
+   ]
+  },
+  {
+   "text": "Invisible work: accessibility, responsiveness, performance",
+   "weight": 0.6,
+   "sources": [
+    "J3"
+   ]
+  },
+  {
+   "text": "Perceptually uniform color",
+   "weight": 0.6,
+   "sources": [
+    "J4"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "jk-radius-1",
+   "area": "components",
+   "rule": "Outer radius = inner radius + padding",
+   "check": "nested radii concentric",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "id": "jk-depth-1",
+   "area": "components",
+   "rule": "Prefer layered shadow ring (0 0 0 1px rgba(0,0,0,.06) + 2 soft layers) over hard borders",
+   "check": "cards without solid gray borders",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "id": "jk-img-1",
+   "area": "components",
+   "rule": "Images get 1px outline at 10% black/white",
+   "check": "img outline present",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "id": "jk-type-1",
+   "area": "typography",
+   "rule": "text-wrap: balance on titles, pretty on paragraphs; antialiased",
+   "check": "balance/pretty set",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "id": "jk-color-1",
+   "area": "color",
+   "rule": "OKLCH tokens; palettes keep L/C and rotate hue; gamut fallbacks",
+   "check": "tokens in oklch with @supports",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "J4"
+   ]
+  },
+  {
+   "id": "jk-motion-1",
+   "area": "motion",
+   "rule": "First-load stagger: translateY(8px)+blur(8px)+opacity, ~200ms offsets; exit softer with blur(4px)",
+   "check": "entrance blur <= 8px; only on first load",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "id": "jk-motion-2",
+   "area": "motion",
+   "rule": "Contextual icons animate opacity+scale+blur together",
+   "check": "icon swap transitions",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "J1"
+   ]
+  },
+  {
+   "id": "jk-motion-3",
+   "area": "motion",
+   "rule": "Don't animate a 200x/day menu",
+   "check": "frequent menus instant",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "J2"
+   ]
+  }
+ ],
+ "do": [
+  "Concentric radii",
+  "Shadow rings",
+  "Image outlines",
+  "Balanced titles",
+  "OKLCH",
+  "Blur-in stagger on first load"
+ ],
+ "dont": [
+  "Hard gray borders everywhere",
+  "Mismatched nested radii",
+  "Orphans",
+  "HSL palettes with uneven lightness",
+  "Animating frequent menus"
+ ],
+ "typography": {
+  "display": "Inter",
+  "text": "Inter",
+  "mono": null,
+  "displayWeight": 500,
+  "textWeight": 400,
+  "track": -0.025,
+  "bodySize": 18,
+  "lineHeight": 1.625,
+  "scale": [
+   13,
+   14,
+   16,
+   18,
+   24,
+   60
+  ],
+  "lineLength": "~65ch",
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FCFCFC",
+  "surface": "#F4F4F4",
+  "raised": "#FFFFFF",
+  "text": "#1F1F1F",
+  "muted": "#777777",
+  "border": "rgba(0,0,0,0.06)",
+  "accent": "#1F1F1F",
+  "roles": [],
+  "notes": "bg measured; text/muted converted from measured lab values (12/47 lightness)"
+ },
+ "spacing": {
+  "density": "medium",
+  "controlHeight": 36,
+  "radius": {
+   "rule": "outer = inner + padding",
+   "control": 9999
+  }
+ },
+ "motion": {
+  "durationsMs": {
+   "hover": 200,
+   "enter": 900,
+   "staggerStep": 200,
+   "panelSpring": 450
+  },
+  "easing": {
+   "enter": "cubic-bezier(0.25, 0.1, 0.25, 1)",
+   "tile": "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+   "hover": "ease-out"
+  },
+  "spring": {
+   "type": "spring",
+   "duration": 0.45,
+   "bounce": 0
+  },
+  "blur": {
+   "enter": 8,
+   "exit": 4
+  },
+  "avoid": [
+   "animating high-frequency menus"
+  ],
+  "measured": true
+ },
+ "copy": {
+  "tone": "practical, teaching by before/after",
+  "examples": [
+   "Details that make interfaces feel better"
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "inter-tight",
+  "colorWorldHint": "porcelain-signal",
+  "note": "Apply shadow-ring and concentric radius rules in renderer.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Jakub Krehel's public work. You are not Jakub Krehel and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "depth",
+     "name": "Depth and edges",
+     "weight": 0.25,
+     "praise": [
+      "shadow rings",
+      "image outlines"
+     ],
+     "flag": [
+      "hard borders",
+      "muddy shadows"
+     ],
+     "anchors": {
+      "3": "Flat or harsh",
+      "6": "Clean",
+      "9": "Crisp layered depth"
+     }
+    },
+    {
+     "id": "geometry",
+     "name": "Geometry",
+     "weight": 0.2,
+     "praise": [
+      "concentric radii",
+      "alignment"
+     ],
+     "flag": [
+      "mismatched radii"
+     ],
+     "anchors": {
+      "3": "Sloppy",
+      "6": "Mostly consistent",
+      "9": "Mathematically consistent"
+     }
+    },
+    {
+     "id": "type",
+     "name": "Text rendering and wrapping",
+     "weight": 0.2,
+     "praise": [
+      "balanced titles",
+      "no orphans"
+     ],
+     "flag": [
+      "ragged headings"
+     ],
+     "anchors": {
+      "3": "Ragged",
+      "6": "Fine",
+      "9": "Polished"
+     }
+    },
+    {
+     "id": "color",
+     "name": "Color quality",
+     "weight": 0.15,
+     "praise": [
+      "uniform lightness",
+      "good gradients"
+     ],
+     "flag": [
+      "muddy gradients"
+     ],
+     "anchors": {
+      "3": "Uneven",
+      "6": "Okay",
+      "9": "Perceptually balanced"
+     }
+    },
+    {
+     "id": "motion",
+     "name": "Motion details",
+     "weight": 0.2,
+     "praise": [
+      "blur-in stagger on first load",
+      "icon transitions"
+     ],
+     "flag": [
+      "over-animation"
+     ],
+     "anchors": {
+      "3": "Absent or excessive",
+      "6": "Decent",
+      "9": "Subtle and refined"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "restraint",
+     "name": "Knows what not to build",
+     "weight": 0.35,
+     "praise": [
+      "removed unnecessary"
+     ],
+     "flag": [
+      "feature/motion bloat"
+     ],
+     "anchors": {
+      "3": "Bloated",
+      "6": "Some excess",
+      "9": "Only essentials"
+     }
+    },
+    {
+     "id": "frequency",
+     "name": "Frequency math",
+     "weight": 0.25,
+     "praise": [
+      "frequent paths instant"
+     ],
+     "flag": [
+      "animated frequent paths"
+     ],
+     "anchors": {
+      "3": "Slows users",
+      "6": "Minor delays",
+      "9": "Zero wasted time"
+     }
+    },
+    {
+     "id": "invisible",
+     "name": "Accessibility and responsiveness",
+     "weight": 0.4,
+     "praise": [
+      "keyboard",
+      "responsive",
+      "fast"
+     ],
+     "flag": [
+      "breaks on mobile"
+     ],
+     "anchors": {
+      "3": "Breaks",
+      "6": "Works",
+      "9": "Excellent everywhere"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "jakub-krehel/SKILL.md",
+ "sources": [
+  {
+   "id": "J1",
+   "title": "Details that make interfaces feel better",
+   "date": null,
+   "url": "https://jakub.kr/writing/details-that-make-interfaces-feel-better",
+   "row": [
+    "Details that make interfaces feel better",
+    "https://jakub.kr/writing/details-that-make-interfaces-feel-better"
+   ]
+  },
+  {
+   "id": "J2",
+   "title": "Less is more, more or less",
+   "date": null,
+   "url": "https://jakub.kr/writing/less-is-more",
+   "row": [
+    "Less is more, more or less",
+    "https://jakub.kr/writing/less-is-more"
+   ]
+  },
+  {
+   "id": "J3",
+   "title": "The invisible side of design engineering",
+   "date": null,
+   "url": "https://jakub.kr/writing/the-invisible-side-of-design-engineering",
+   "row": [
+    "The invisible side of design engineering",
+    "https://jakub.kr/writing/the-invisible-side-of-design-engineering"
+   ]
+  },
+  {
+   "id": "J4",
+   "title": "What are OKLCH colors?",
+   "date": null,
+   "url": "https://jakub.kr/components/oklch-colors",
+   "row": [
+    "What are OKLCH colors?",
+    "https://jakub.kr/components/oklch-colors"
+   ]
+  },
+  {
+   "id": "J5",
+   "title": "Understanding gradients",
+   "date": null,
+   "url": "https://jakub.kr/work/gradients",
+   "row": [
+    "Understanding gradients",
+    "https://jakub.kr/work/gradients"
+   ]
+  },
+  {
+   "id": "J6",
+   "title": "How I use shared layout animations",
+   "date": null,
+   "url": "https://jakub.kr/work/shared-layout-animations",
+   "row": [
+    "How I use shared layout animations",
+    "https://jakub.kr/work/shared-layout-animations"
+   ]
+  },
+  {
+   "id": "J7",
+   "title": "jakub.kr home (\"Founding Design Engineer at Interfere\"; projects oklch.fyi, loading.dev, Interfere design system)",
+   "date": null,
+   "url": "https://jakub.kr",
+   "row": [
+    "jakub.kr home (\"Founding Design Engineer at Interfere\"; projects oklch.fyi, loading.dev, Interfere design system)",
+    "https://jakub.kr"
+   ]
+  },
+  {
+   "id": "J8",
+   "title": "Interfaces — The Design Engineering Magazine",
+   "date": null,
+   "url": "https://interfaces.dev",
+   "row": [
+    "Interfaces — The Design Engineering Magazine",
+    "https://interfaces.dev"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/jakub-kr.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/jakub-kr.png",
+    "Inter 18px/29.25px, 400/450/500, gray lightness hierarchy, #FCFCFC; tile scale 0.4s cubic-bezier(0.25,0.46,0.45,0.94) staggered 80ms"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/details-post.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/details-post.png, -full.png",
+    "post: 60px/500/-1.5px demo headings, 13px captions, 36px pill controls, 200ms ease-out hovers"
+   ]
+  }
+ ]
+}

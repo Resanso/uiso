@@ -542,3 +542,82 @@ Juri menilai v6 hanya meminjam konvensi umum alat developer (mock editor di hero
 ![Layar atas v6](screenshots/riset-section/layar-atas.jpg)
 ![Panel: tahap 1](screenshots/riset-section/panel-tahap1.png)
 ![Panel: komposisi per section](screenshots/riset-section/panel-komposisi.png)
+
+## 14. Profil desainer: pilih per brief, masuk ke spesifikasi, jadi panel juri (uji di landing uiso)
+
+**Data.** `server/design/designers/` berisi `roster.json` dan 18 profil terverifikasi, disalin dari `designer-taste-skills` tanpa folder `evidence`. Joey Banks, Jordan Singer, dan Ryo Lu (`verified: false`) tidak dipakai. Setiap profil adalah prinsip yang ditarik dari karya publik desainernya, bukan suara orangnya (lihat `SUMBER.md`). Kode: `server/design/designers.js`.
+
+**Cara kerja:**
+1. **Pilih.** Skor roster dihitung dengan rumus 0,5 × kecocokan layar + 0,3 × tipe produk + 0,2 × gaya; profil ringan dikali 0,6. Art director model lalu memilih 3 profil penuh dari daftar pendek, dengan satu alasan per orang. Aturan panel ditambahkan: wajib ada juri UX untuk alur/formulir dan juri motion bila brief menyebut animasi. Bila riset dipakai ulang, desainer tetap dipilih untuk brief itu.
+2. **Spesifikasi.** Blok "PRINSIP DESAINER TERPILIH" berisi 5 aturan terberat tiap profil, lengkap dengan id aturan dan sumbernya, plus daftar lakukan/hindari. Aturan warna dibuang bila look sudah dipilih. Selera pemilik, brief, brand, look, dan komposisi section menang bila bertentangan. Saran font/warna dari profil hanya mendorong skor look (+6 / +5).
+3. **Panel juri.** Setiap putaran kritik bervisi, tiap profil terpilih menilai render yang sama dengan rubrik UI dan UX miliknya, berjalan paralel dengan juri selera. Kriteria yang tidak terlihat di gambar statis (kecepatan, keyboard) diberi `null`, lalu bobotnya dinormalkan ulang. Hasilnya **saran, bukan gerbang**: ditampilkan di panel dan perbaikan terlemahnya ikut dikirim ke putaran revisi. Juri buta melawan pen.dev tetap menjadi cek luar dan tidak diubah.
+4. **Panel UI.** "Desainer terpilih" menampilkan nama, alasan, dan tag yang cocok, plus daftar pendek. "Panel juri desainer" menampilkan UI/UX per profil, kesimpulan, dan perbaikan.
+
+**Pilihan untuk brief uiso** (model, dari daftar pendek: Paco 0,95, Karri 0,88, Rauno 0,85, Jakub 0,8, …):
+
+| Desainer | Alasan |
+|---|---|
+| Steve Schoger | hierarki dan skala sistematis agar section bervariasi; pricing, FAQ, dan CTA jelas untuk developer/founder |
+| Karri Saarinen | kanvas sebagai hero (product-as-hero); satu tugas per warna |
+| Jakub Krehel | kedalaman, bayangan, dan detail halus, karena pemilik menolak tampilan datar seperti wireframe |
+
+Paco Coursey (skor tertinggi) tidak dipilih. Prinsipnya yang monokrom bertentangan dengan selera pemilik.
+
+### Hasil (brief sama, proyek sama, frame baru "uiso — Landing (Senja Studio Foto)")
+
+**Alur run.** Arah A 79, B 73, C 72; A menang. Run awal berakhir di aturan 75 / selera 79. Satu kali "Lanjutkan layar" menaikkannya ke **aturan 85 (0 error) / selera 83**. 18 frame lama dan 486 variabel lama identik.
+
+| | v6 (riset section) | **v7 (profil desainer)** |
+|---|---|---|
+| Aturan | 85 | **85** |
+| Selera saat gerbang | 81 | **83** |
+| Selera stabil (3×) | 83 / 81 / 81 | **79 / 79 / 79** |
+| Panel desainer UI / UX | 6,8 / 7,1 | **6,6 / 7,1** |
+
+**Juri buta (5 run, opus), v7 sebagai A:**
+
+| Lawan | Skor v7 vs lawan | v7 dipilih |
+|---|---|---|
+| pen.dev | 8,1 vs 7,7 | **5/5** |
+| v4-final | 8,0 vs 8,1 | 0/5 |
+| v6 | 8,2 vs 8,5 | 2/5 |
+
+**Panel desainer pada semua versi** (profil sama: Steve, Karri, Jakub):
+
+| | UI | UX |
+|---|---|---|
+| v7 | 6,6 | 7,1 |
+| v6 | 6,8 | 7,1 |
+| v5b | 7,0 | 7,2 |
+| v4-final | 6,9 | 7,2 |
+| pen.dev | 6,9 | 7,3 |
+
+**Kesimpulan jujur:**
+- Profil desainer **belum membuat hasil lebih baik**. v7 tetap menang 5/5 atas pen.dev, tetapi kalah dari v6 dan v4-final, dan selera stabilnya (79) di bawah v6.
+- Panel desainer hampir tidak membedakan kelima versi (rentang UI 6,6–7,0). Panel juga menilai pen.dev setara atau sedikit di atas versi kita, berlawanan dengan juri selera dan juri buta.
+- Penyebabnya, prinsip yang dipilih (satu aksen, kepadatan tenang, aksesibilitas teks kecil) berbeda dari selera pemilik (beberapa peran warna, momen visual besar). Karena itu panel tetap berstatus saran, bukan gerbang.
+- Yang berguna dari panel adalah perbaikan konkretnya: teks kecil kontras rendah, ukuran target sentuh, dan state kosong/loading. Ini sejalan dengan celah polish yang masih 7.
+
+![v6 / v7 / pen.dev](screenshots/profil-desainer/v6-v7-pendev.jpg)
+![Layar atas v7](screenshots/profil-desainer/layar-atas.jpg)
+![Desainer terpilih](screenshots/profil-desainer/panel-desainer.png)
+![Panel juri desainer](screenshots/profil-desainer/panel-juri-desainer.png)
+
+## 15. Tiga celah dari uji Jurus gamifikasi
+
+1. **Catatan pemilik tidak lagi terpotong diam-diam di 2.000 karakter.**
+   - Batasnya sekarang 12.000 karakter (`NOTES_MAX`), dan panel menampilkan penghitung karakter.
+   - Bila batas terlewati, panel memberi peringatan, dan run mengirim status yang menyebut berapa karakter yang tidak ikut.
+   - Juri menerima catatan sampai 6.000 karakter (sebelumnya 1.500).
+2. **Produk yang disebut di brief ikut diriset.**
+   - Klasifikasi mengembalikan `namedProducts`, digabung dengan heuristik daftar nama (termasuk nama di dalam kurung dan yang dipisah garis miring).
+   - Riset menambah sudut pencarian "produk yang disebut di brief" yang mengembalikan halaman produk-produk itu.
+   - Kandidat yang cocok diberi tanda `named` dan dorongan +12 untuk peran layout. Tahap 1 mendahulukan produk ini dan menandainya "[disebut di brief]".
+   - Cache kategori yang tidak memuat satu pun produk yang disebut tidak dipakai.
+3. **Font brand dari brief mengikat.**
+   - `brandFromBrief` membaca "font Geist, Geist Mono …" dan aksen di dekat kata "aksi/aksen/utama" (mis. #0071E3).
+   - Nilainya diperlakukan seperti pengaturan brand pemilik; pengaturan pemilik yang eksplisit tetap menang.
+   - Look memilih pasangan huruf yang memakai font itu (+30). Spesifikasi menulis "FONT BRAND, mengikat", dan mono brand ikut terikat.
+   - Panel sekarang punya kolom "Font brand" dan "mono", di samping aksen.
+
+Tes: `tests/unit/brief-gaps.test.js`, `tests/unit/designers.test.js`, dan tambahan di `looks.test.js` serta `research.spec.js`.

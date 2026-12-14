@@ -17,8 +17,9 @@ import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
 import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
+import { brandFromBrief } from './design/brand.js';
 import { brandSafeSpec, freePrefix } from './design/brand.js';
-import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, ownerNotesText, pageNameFor, betterRound, shouldRestore } from './design/explore.js';
+import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, ownerNotesText, clampNotes, NOTES_MAX, pageNameFor, betterRound, shouldRestore } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -274,11 +275,23 @@ app.post('/api/chat', async (req, res) => {
         emit({ type: 'status', text: `Riset selesai dalam ${Math.round(de.s.research.ms / 1000)} dtk${de.s.research.cached ? ' (dari cache kategori)' : ''}: ${c.calls} panggilan model, ${c.searches} pencarian web, estimasi ≈ $${c.usd.toFixed(2)}.` });
       }
       else phase('riset', { skipped: true, label: wantResearch ? 'Memakai riset sebelumnya' : 'Riset dilewati', estimate });
+      // reused research from before the designer profiles existed (or for another brief): pick them now
+      if (wantResearch && !needResearch && de.s.designers?.brief !== String(text).trim()) {
+        if (de.s.briefBrand === undefined) de.s.briefBrand = brandFromBrief(text);
+        try {
+          const d = await de.chooseDesigners({ call: de.llm ? (o) => de.llm(o) : null, brief: String(text).trim() });
+          emit({ type: 'status', text: `Desainer dipilih (prinsip dari karya publik): ${d.picks.map((p) => `${p.name} — ${p.why}`).join(' | ')}` });
+        } catch (e) {
+          emit({ type: 'status', text: 'Pemilihan desainer gagal: ' + e.message });
+        }
+      }
       phase('spec', { label: 'Menyusun token spesifikasi dari referensi', estimate });
       // continue one existing screen: its deliberate bold type scale becomes the spec (no shrinking back)
       const cont = !engine.fresh && engine.continueId ? store.doc.children.find((t) => t.id === engine.continueId && t.type === 'frame') : null;
       session.focusId = cont ? cont.id : null;
-      session.ownerNotes = String(engine.notes || '').trim().slice(0, 2000);
+      const notes = clampNotes(engine.notes);
+      session.ownerNotes = notes.text;
+      if (notes.cut) emit({ type: 'status', text: `Peringatan: catatan pemilik ${notes.length} karakter, melebihi batas ${NOTES_MAX}; ${notes.length - NOTES_MAX} karakter terakhir tidak ikut. Pindahkan bagian penting ke awal atau ke brief.` });
       // the owner's direction for a continued screen also reaches the judge (stored per screen)
       if (cont && session.ownerNotes) de.setOwnerNotes(cont.id, session.ownerNotes);
       if (cont && !session.ownerNotes) session.ownerNotes = de.ownerNotes(cont.id);
@@ -335,6 +348,7 @@ app.post('/api/chat', async (req, res) => {
         name: top.name || r.name,
         score: r.score,
         taste: r.taste ? { score: r.taste.score, pass: r.taste.pass, criteria: r.taste.criteria || null, verdict: r.taste.verdict, heuristic: !!r.taste.heuristic, sections: (r.taste.sections || []).slice(0, 4) } : null,
+        designers: r.designerPanel ? { ui: r.designerPanel.ui, ux: r.designerPanel.ux, score: r.designerPanel.score, judges: r.designerPanel.judges.map((j) => ({ id: j.id, name: j.name, ui: j.ui.score, ux: j.ux.score, verdict: j.verdict })) } : null,
         pass: r.pass,
         round: r.round || 1,
         source: r.source,

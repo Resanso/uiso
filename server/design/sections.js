@@ -118,7 +118,7 @@ const isApp = (cls) => cls?.screenType === 'dashboard' || cls?.screenType === 'a
 export function servingText(studied = []) {
   if (!studied.length) return '';
   return studied
-    .map((p) => `${p.name}${p.url ? ` (${p.url})` : ''}: urutan ${p.skeleton.length ? p.skeleton.map((k) => `${k.kind}${k.note ? ` [${k.note}]` : ''}`).join(' → ') : '-'}; layar pertama: ${p.hero || '-'}; fokus: ${p.focal || '-'}; tampilan: ${p.look || '-'}`)
+    .map((p) => `${p.name}${p.named ? ' [disebut di brief]' : ''}${p.url ? ` (${p.url})` : ''}: urutan ${p.skeleton.length ? p.skeleton.map((k) => `${k.kind}${k.note ? ` [${k.note}]` : ''}`).join(' → ') : '-'}; layar pertama: ${p.hero || '-'}; fokus: ${p.focal || '-'}; tampilan: ${p.look || '-'}`)
     .join('\n');
 }
 

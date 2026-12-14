@@ -227,8 +227,15 @@ export function adoptPageScale(spec, doc, frame) {
 
 /** Continue one existing screen in place (polish to the gates) without losing its boldness. */
 /** Owner's notes for this run: they hold for every round (continuation and revise messages). */
+/** Owner notes limit (characters). Longer notes are cut with a visible warning, never silently. */
+export const NOTES_MAX = 12000;
+/** { text, cut, length }: the notes within the limit and whether they were cut. */
+export function clampNotes(notes) {
+  const t = String(notes || '').trim();
+  return { text: t.slice(0, NOTES_MAX), cut: t.length > NOTES_MAX, length: t.length };
+}
 export function ownerNotesText(notes) {
-  const t = String(notes || '').trim().slice(0, 2000);
+  const t = clampNotes(notes).text;
   return t ? `CATATAN PEMILIK UNTUK RUN INI (wajib, berlaku di setiap putaran; jangan dilonggarkan demi skor):\n${t}` : '';
 }
 

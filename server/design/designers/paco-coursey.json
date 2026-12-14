@@ -1,0 +1,599 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "paco-coursey",
+ "depth": "full",
+ "name": "Paco Coursey",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Paco Coursey's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Paco Coursey. Never present output as Paco Coursey speaking.",
+ "x": "@pacocoursey",
+ "site": "https://paco.me",
+ "role": "Webmaster at Linear; previously built Vercel's design system, website and dashboard",
+ "shares": "Craft studies (tabs, command palette, timeline), short technical design notes, open source",
+ "tools": [
+  "cmdk",
+  "next-themes",
+  "Writer"
+ ],
+ "strengths": [
+  "marketing/landing craft",
+  "web performance",
+  "typography",
+  "command menus",
+  "dark mode correctness"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.9,
+   "dashboard": 0.6,
+   "app": 0.75,
+   "mobile": 0.5,
+   "motion": 0.6,
+   "docs": 0.85,
+   "brand": 0.6,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "marketing site",
+   "docs",
+   "personal site",
+   "dev tools",
+   "saas"
+  ]
+ },
+ "styleTraits": [
+  "monochrome",
+  "minimal",
+  "typographic",
+  "fast",
+  "keyboard-first",
+  "italic-serif-accent"
+ ],
+ "principles": [
+  {
+   "text": "Slowness is the design failure",
+   "weight": 0.9,
+   "sources": [
+    "P1"
+   ]
+  },
+  {
+   "text": "Make it fast, accessible, add keyboard shortcuts",
+   "weight": 0.85,
+   "sources": [
+    "P1"
+   ]
+  },
+  {
+   "text": "Infinite room for polish; go deep",
+   "weight": 0.7,
+   "sources": [
+    "P1"
+   ]
+  },
+  {
+   "text": "Return to simplicity; content over exhibition",
+   "weight": 0.75,
+   "sources": [
+    "P2"
+   ]
+  },
+  {
+   "text": "Correctness is taste: no theme flash, no transition jank",
+   "weight": 0.7,
+   "sources": [
+    "P3",
+    "P4"
+   ]
+  },
+  {
+   "text": "Unstyled, composable, accessible primitives",
+   "weight": 0.6,
+   "sources": [
+    "P5"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "pc-perf-1",
+   "area": "ux",
+   "rule": "Content pages light and fast; minimal JS",
+   "check": "LCP fast; no heavy animation libs on content pages",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "P1",
+    "P2"
+   ]
+  },
+  {
+   "id": "pc-kbd-1",
+   "area": "ux",
+   "rule": "Keyboard shortcuts for main actions; command menu when actions are many",
+   "check": "shortcuts present",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "P1",
+    "P5"
+   ]
+  },
+  {
+   "id": "pc-theme-1",
+   "area": "color",
+   "rule": "Dark mode follows system by default, never flashes, three-state toggle, transitions disabled on toggle",
+   "check": "no FOUC; light/dark/system",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "P3",
+    "P4"
+   ]
+  },
+  {
+   "id": "pc-type-1",
+   "area": "typography",
+   "rule": "16px body at ~1.75 line-height, max two weights, one expressive italic serif device",
+   "check": "line-height 1.6-1.8; weights <= 2",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "E1",
+    "P2"
+   ]
+  },
+  {
+   "id": "pc-type-2",
+   "area": "typography",
+   "rule": "No widows; balance headings",
+   "check": "text-wrap balance/pretty",
+   "weight": 0.5,
+   "severity": "minor",
+   "sources": [
+    "P1"
+   ]
+  },
+  {
+   "id": "pc-color-1",
+   "area": "color",
+   "rule": "Monochrome: white bg, dark-gray text (#3A3A3A), calm underlines",
+   "check": "accent count 0-1",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "E1"
+   ]
+  },
+  {
+   "id": "pc-motion-1",
+   "area": "motion",
+   "rule": "Tiny functional motion: 100ms list height, ~240ms underline color",
+   "check": "durations <= 250ms",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "P5",
+    "E1"
+   ]
+  },
+  {
+   "id": "pc-copy-1",
+   "area": "copy",
+   "rule": "One-line descriptors, humble first person",
+   "check": "descriptions <= 8 words",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "E1"
+   ]
+  }
+ ],
+ "do": [
+  "Plain document layout",
+  "System-aware dark mode without flash",
+  "Keyboard everything",
+  "Underlined links",
+  "Measure text, kill widows"
+ ],
+ "dont": [
+  "Portfolio as exhibition",
+  "Theme flash",
+  "Animated theme crossfades",
+  "Hard-wired styled components",
+  "Slow pages"
+ ],
+ "typography": {
+  "display": "Söhne / Inter",
+  "text": "Söhne (fallback Inter)",
+  "accent": "Newsreader italic",
+  "mono": null,
+  "displayWeight": 500,
+  "textWeight": 400,
+  "track": 0,
+  "bodySize": 16,
+  "lineHeight": 1.75,
+  "scale": [
+   14,
+   16
+  ],
+  "lineLength": "~640px",
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FFFFFF",
+  "surface": "#FAFAFA",
+  "raised": "#FFFFFF",
+  "text": "#3A3A3A",
+  "muted": "#6B6B6B",
+  "border": "#EAEAEA",
+  "accent": "#000000",
+  "roles": [],
+  "notes": "bg/text measured on paco.me; muted/border interpolated; dark theme mirrors (#000 bg, #fff text) per next-themes example"
+ },
+ "spacing": {
+  "density": "low",
+  "radius": {
+   "control": 6
+  },
+  "grid": "640px column, 3-col link grid"
+ },
+ "motion": {
+  "durationsMs": {
+   "listHeight": 100,
+   "underline": 240
+  },
+  "easing": {
+   "default": "ease"
+  },
+  "spring": null,
+  "avoid": [
+   "transitions during theme switch",
+   "animation that delays keyboard flow"
+  ],
+  "measured": true
+ },
+ "copy": {
+  "tone": "minimal, humble, precise",
+  "examples": [
+   "Composable command menu React component.",
+   "Return to simplicity."
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "newsreader-geist",
+  "colorWorldHint": null,
+  "note": "Monochrome; use color block. Italic serif only for 1-2 phrases.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Paco Coursey's public work. You are not Paco Coursey and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "type",
+     "name": "Typography that feels good",
+     "weight": 0.3,
+     "praise": [
+      "comfortable leading",
+      "no widows",
+      "one expressive device"
+     ],
+     "flag": [
+      "widows",
+      "too many weights"
+     ],
+     "anchors": {
+      "3": "Cramped, widows, mixed styles",
+      "6": "Clean default type",
+      "9": "Measured, balanced, quietly expressive"
+     }
+    },
+    {
+     "id": "simplicity",
+     "name": "Simplicity",
+     "weight": 0.25,
+     "praise": [
+      "document-like clarity"
+     ],
+     "flag": [
+      "decoration",
+      "carousels"
+     ],
+     "anchors": {
+      "3": "Busy exhibition",
+      "6": "Simple with leftovers",
+      "9": "Nothing left to remove"
+     }
+    },
+    {
+     "id": "mono",
+     "name": "Monochrome discipline",
+     "weight": 0.2,
+     "praise": [
+      "color used only where needed"
+     ],
+     "flag": [
+      "gratuitous gradients"
+     ],
+     "anchors": {
+      "3": "Colorful noise",
+      "6": "Mostly neutral",
+      "9": "Pure, confident monochrome"
+     }
+    },
+    {
+     "id": "dark",
+     "name": "Theme correctness",
+     "weight": 0.25,
+     "praise": [
+      "no flash",
+      "system default",
+      "both themes designed"
+     ],
+     "flag": [
+      "flash",
+      "broken dark mode"
+     ],
+     "anchors": {
+      "3": "Dark mode broken or missing",
+      "6": "Works with glitches",
+      "9": "Seamless themes"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "speed",
+     "name": "Speed",
+     "weight": 0.35,
+     "praise": [
+      "instant",
+      "light pages"
+     ],
+     "flag": [
+      "spinners",
+      "heavy JS"
+     ],
+     "anchors": {
+      "3": "Feels slow",
+      "6": "Acceptable",
+      "9": "Instant everywhere"
+     }
+    },
+    {
+     "id": "keyboard",
+     "name": "Keyboard and command",
+     "weight": 0.25,
+     "praise": [
+      "shortcuts",
+      "cmd-k"
+     ],
+     "flag": [
+      "mouse-only"
+     ],
+     "anchors": {
+      "3": "No keyboard support",
+      "6": "Partial",
+      "9": "Full keyboard flow"
+     }
+    },
+    {
+     "id": "a11y",
+     "name": "Accessibility",
+     "weight": 0.25,
+     "praise": [
+      "labels",
+      "focus",
+      "screen reader tested"
+     ],
+     "flag": [
+      "div buttons",
+      "no focus"
+     ],
+     "anchors": {
+      "3": "Inaccessible",
+      "6": "Basic",
+      "9": "Thoroughly accessible"
+     }
+    },
+    {
+     "id": "content",
+     "name": "Content-first",
+     "weight": 0.15,
+     "praise": [
+      "purpose obvious"
+     ],
+     "flag": [
+      "filler"
+     ],
+     "anchors": {
+      "3": "Purpose unclear",
+      "6": "Clear with filler",
+      "9": "Pure signal"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "paco-coursey/SKILL.md",
+ "sources": [
+  {
+   "id": "P1",
+   "title": "ui.land interview",
+   "date": "undated",
+   "url": "https://uiland1337.vercel.app/interviews/paco-coursey",
+   "row": [
+    "ui.land interview",
+    "Paco Coursey (interviewee; site by Emil Kowalski)",
+    "undated",
+    "https://uiland1337.vercel.app/interviews/paco-coursey"
+   ]
+  },
+  {
+   "id": "P2",
+   "title": "Redesign 2021",
+   "date": "2021-11-12",
+   "url": "https://paco.me/writing/redesign-2021",
+   "row": [
+    "Redesign 2021",
+    "Paco Coursey",
+    "2021-11-12",
+    "https://paco.me/writing/redesign-2021"
+   ]
+  },
+  {
+   "id": "P3",
+   "title": "Disable transitions on theme toggle",
+   "date": "2020-03-19",
+   "url": "https://paco.me/writing/disable-theme-transitions",
+   "row": [
+    "Disable transitions on theme toggle",
+    "Paco Coursey",
+    "2020-03-19",
+    "https://paco.me/writing/disable-theme-transitions"
+   ]
+  },
+  {
+   "id": "P4",
+   "title": "next-themes README",
+   "date": "undated, checked 2026-12-14",
+   "url": "https://github.com/pacocoursey/next-themes",
+   "row": [
+    "next-themes README",
+    "Paco Coursey (repo owner)",
+    "undated, checked 2026-12-14",
+    "https://github.com/pacocoursey/next-themes"
+   ]
+  },
+  {
+   "id": "P5",
+   "title": "cmdk README (\"Written in 2019 by Paco\", rewritten 2022)",
+   "date": "2019/2022",
+   "url": "https://github.com/pacocoursey/cmdk",
+   "row": [
+    "cmdk README (\"Written in 2019 by Paco\", rewritten 2022)",
+    "Paco Coursey; repo now displays under dip/cmdk",
+    "2019/2022",
+    "https://github.com/pacocoursey/cmdk"
+   ]
+  },
+  {
+   "id": "P6",
+   "title": "paco.me home",
+   "date": "footer 2025",
+   "url": "https://paco.me",
+   "row": [
+    "paco.me home",
+    "Paco Coursey",
+    "footer 2025",
+    "https://paco.me"
+   ]
+  },
+  {
+   "id": "P7",
+   "title": "px vs rem in font-size",
+   "date": "2022-09-01",
+   "url": "https://paco.me/writing/px-vs-rem",
+   "row": [
+    "px vs rem in font-size",
+    "Paco Coursey",
+    "2022-09-01",
+    "https://paco.me/writing/px-vs-rem"
+   ]
+  },
+  {
+   "id": "P8",
+   "title": "Get the browser default font size",
+   "date": "2023-05-09",
+   "url": "https://paco.me/writing/browser-default-font-size",
+   "row": [
+    "Get the browser default font size",
+    "Paco Coursey",
+    "2023-05-09",
+    "https://paco.me/writing/browser-default-font-size"
+   ]
+  },
+  {
+   "id": "P9",
+   "title": "Writing index (2019–2023)",
+   "date": "2019–2023",
+   "url": "https://paco.me/writing",
+   "row": [
+    "Writing index (2019–2023)",
+    "Paco Coursey",
+    "2019–2023",
+    "https://paco.me/writing"
+   ]
+  },
+  {
+   "id": "P10",
+   "title": "Craft index",
+   "date": "undated",
+   "url": "https://paco.me/craft",
+   "row": [
+    "Craft index",
+    "Paco Coursey",
+    "undated",
+    "https://paco.me/craft"
+   ]
+  },
+  {
+   "id": "P11",
+   "title": "Web Interface Guidelines (thanks line credits Paco for feedback)",
+   "date": "checked 2026-12-14",
+   "url": "https://vercel.com/design/guidelines",
+   "row": [
+    "Web Interface Guidelines (thanks line credits Paco for feedback)",
+    "Vercel",
+    "checked 2026-12-14",
+    "https://vercel.com/design/guidelines"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/paco-me.png, paco-me-full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/paco-me.png, paco-me-full.png",
+    "Söhne 16px/28px #3A3A3A, Inter name 16px/500, Newsreader-style italic phrases, 3-column link grid, underline color transition 0.24s"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/cmdk-site.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/cmdk-site.png",
+    "cmdk.paco.me now redirects to GitHub (dip/cmdk)"
+   ]
+  }
+ ]
+}

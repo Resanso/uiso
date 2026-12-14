@@ -79,3 +79,30 @@ export function freePrefix(doc, base = 'app') {
   }
   return `${base}${Date.now()}`;
 }
+
+// ---------- brand named in the brief ----------
+const FONT_CUE = /\b(?:font|fonta|huruf|typeface|tipografi|typography)\s*:?\s+(?:brand\s+)?([A-Z][A-Za-z0-9]*(?:\s+(?:Sans|Serif|Mono|Display|Text|Grotesk|Grotesque|Pro|Tight|Neue|Code|Slab))*)/g;
+const MONO_NAME = /\b([A-Z][A-Za-z0-9]*(?:\s+[A-Z][A-Za-z0-9]*)?\s+Mono)\b/;
+const ACCENT_NEAR = /(#[0-9a-fA-F]{6}\b)[^.;\n]{0,50}\b(?:aksi|aksen|accent|primary|primer|utama|cta|tombol)|\b(?:aksen|accent|primary|primer|warna utama|warna brand)[^.;\n#]{0,30}(#[0-9a-fA-F]{6}\b)/i;
+/**
+ * Brand fonts (and the action colour) the brief states, e.g. "font Geist, Geist Mono untuk label/angka;
+ * biru #0071E3 hanya untuk aksi utama" → { heading: 'Geist', body: 'Geist', mono: 'Geist Mono', accent: '#0071E3' }.
+ * They bind like the owner's brand settings (the owner's explicit settings still win).
+ */
+export function brandFromBrief(brief) {
+  const b = String(brief || '');
+  const out = {};
+  const fonts = [...b.matchAll(FONT_CUE)].map((m) => m[1].trim()).filter((f) => !/^(?:Yang|Ini|Untuk|Dan|The)$/.test(f));
+  const text = fonts.find((f) => !/\sMono$/.test(f));
+  if (text) out.heading = out.body = text;
+  const mono = fonts.find((f) => /\sMono$/.test(f)) || (text && b.match(MONO_NAME)?.[1]);
+  if (mono) out.mono = mono;
+  const acc = b.match(ACCENT_NEAR);
+  if (acc) out.accent = (acc[1] || acc[2]).toUpperCase();
+  return out;
+}
+/** Effective brand: the brief's statements, overridden by the owner's explicit (non-empty) settings. */
+export function effectiveBrand(fromBrief = {}, settings = {}) {
+  const own = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v));
+  return { ...(fromBrief || {}), ...own };
+}

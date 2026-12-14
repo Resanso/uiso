@@ -35,6 +35,13 @@ test('riset otomatis dari brief: kandidat, skor, pilihan per peran, tukar, semat
   await expect(page.getByTestId('composition')).toBeVisible();
   await expect(page.getByTestId('comp-hero')).toContainText('hero');
   await expect(page.getByTestId('composition-stats')).toContainText('section');
+  // designer profiles: 3 picked per brief (verified full profiles), reasons shown, principles in the spec
+  expect(d.designers.picks).toHaveLength(3);
+  expect(d.designers.skipped).toContain('ryo-lu');
+  expect(d.spec.designers.picks[0].rules.length).toBeGreaterThan(0);
+  expect(d.spec.markdown).toMatch(/PRINSIP DESAINER TERPILIH/);
+  await expect(page.getByTestId('designers')).toBeVisible();
+  await expect(page.getByTestId(`designer-${d.designers.picks[0].id}`)).toContainText(d.designers.picks[0].name);
   await expect(page.getByTestId('cand-score-0')).toHaveText(String(R.candidates[0].total));
   // swap: make another candidate the typography reference
   const other = R.candidates.findIndex((c) => c.status === 'ok' && c.refId !== R.chosen.roles.type);

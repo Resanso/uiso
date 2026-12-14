@@ -1,0 +1,73 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "brian-lovin",
+ "depth": "light",
+ "name": "Brian Lovin",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Brian Lovin's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Brian Lovin. Never present output as Brian Lovin speaking.",
+ "verified": true,
+ "x": "@brian_lovin",
+ "xNote": null,
+ "site": "https://brianlovin.com",
+ "role": "Software designer making AI products at Notion",
+ "shares": "Essays, App Dissection breakdowns, Staff Design, Design Details podcast, Stack, TIL",
+ "tools": [
+  "Staff Design",
+  "Design Details podcast",
+  "HN reader",
+  "Shiori"
+ ],
+ "strengths": [
+  "product/app design",
+  "app breakdowns",
+  "keyboard productivity",
+  "design-engineering"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.5,
+   "dashboard": 0.6,
+   "app": 0.85,
+   "mobile": 0.7,
+   "motion": 0.5,
+   "docs": 0.5,
+   "brand": 0.3,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "ai app",
+   "productivity",
+   "mobile app",
+   "personal site"
+  ]
+ },
+ "styleTraits": [
+  "clean",
+  "native-feel",
+  "pragmatic"
+ ],
+ "quotes": [
+  {
+   "text": "The Hyper key essentially guarantees that a shortcut will never conflict with another shortcut from your active app or OS.",
+   "url": "https://brianlovin.com/writing/use-the-hyper-key-o5ozwGC",
+   "date": "2026-02-11"
+  }
+ ],
+ "sources": [
+  {
+   "id": "SITE",
+   "title": "Own site (checked)",
+   "url": "https://brianlovin.com",
+   "date": "2026-12-14"
+  },
+  {
+   "id": "Q1",
+   "title": "Quoted page",
+   "url": "https://brianlovin.com/writing/use-the-hyper-key-o5ozwGC",
+   "date": "2026-02-11"
+  }
+ ],
+ "deepenNext": "Read 3-5 first-hand posts/threads, capture evidence screenshots, then write SKILL.md, rules and judge rubric like the full profiles.",
+ "judge": null
+}

@@ -7,6 +7,7 @@ import { signatureMoves } from './discover.js';
 import { hexToOklch, oklchStr, darkFor, chroma, lightness, contrast, toHex } from './color.js';
 import { FONT_WEIGHTS, clampWeight, onAccent } from './looks.js';
 import { compositionText } from './sections.js';
+import { designerSpec, designerSpecText } from './designers.js';
 
 const FONT_MAP = [
   [/^geist ?mono|^geistmono/i, 'Geist Mono'],
@@ -130,7 +131,7 @@ export function buildSpec(refs, opts = {}) {
   const fontHeading = brand.heading || mapFont(MT[0].type.headingFamily);
   const fontBody = brand.body || mapFont(MT[0].type.bodyFamily, fontHeading);
   const monoSrc = MT.flatMap((m) => m.type.families).find((f) => /mono|code/i.test(f.family));
-  const fontMono = monoSrc ? mapFont(monoSrc.family, 'JetBrains Mono') : null;
+  const fontMono = brand.mono || (monoSrc ? mapFont(monoSrc.family, 'JetBrains Mono') : null);
 
   // ---- spacing ----
   const grid4 = median(ML.map((m) => m.spacing.grid4)) || 0;
@@ -204,7 +205,7 @@ export function buildSpec(refs, opts = {}) {
     mobile,
     theme,
     sources: list.map((r) => ({ id: r.id, name: r.name, url: r.url })),
-    fonts: { heading: fontHeading, body: fontBody, mono: fontMono, measured: { heading: MT[0].type.headingFamily, body: MT[0].type.bodyFamily } },
+    fonts: { heading: fontHeading, body: fontBody, mono: fontMono, brand: !!(brand.heading || brand.body), measured: { heading: MT[0].type.headingFamily, body: MT[0].type.bodyFamily } },
     type: { scale, sizes: scale.map((s) => s.size), body, display, maxSizes: scale.length },
     spacing: { base, scale: spaceScale, sectionPad, grid4: Math.round(grid4), grid8: Math.round(grid8) },
     color: { tokens, accentShareMax, accentIsBrand: !!brand.accent, refTheme },
@@ -287,7 +288,7 @@ export function applyLook(spec, look, { theme = 'auto', brand = {} } = {}) {
   const s = JSON.parse(JSON.stringify(spec));
   const P = look.pair;
   const C = look.world;
-  s.fonts = { ...s.fonts, heading: brand.heading || P.display, body: brand.body || P.text, mono: P.mono || s.fonts.mono || null };
+  s.fonts = { ...s.fonts, heading: brand.heading || P.display, body: brand.body || P.text, mono: brand.mono || P.mono || s.fonts.mono || null, brand: !!(brand.heading || brand.body) };
   const dw = clampWeight(s.fonts.heading, P.displayWeight);
   // landing: the pairing sets the headline scale (display ≈ ratio × body); the reference may be timid
   if ((s.surface || 'landing') === 'landing' && P.ratio && !s.mobile) {
@@ -359,6 +360,15 @@ export function withComposition(spec, comp) {
   return s;
 }
 
+/** Designer principles (picked per brief) into the spec: summary + the markdown block. */
+export function withDesigners(spec, picks, { look = false } = {}) {
+  if (!spec || !picks?.length) return spec;
+  const s = JSON.parse(JSON.stringify(spec));
+  s.designers = { ...designerSpec(picks, { look }), text: designerSpecText(picks, { look }) };
+  s.markdown = specMarkdown(s, s.sources || []);
+  return s;
+}
+
 export function specVariables(spec) {
   const v = {};
   for (const [k, val] of Object.entries(spec.color.tokens)) v[`color.${k}`] = { type: 'color', value: val };
@@ -382,7 +392,7 @@ function specMarkdown(spec, refs) {
     `DESIGN SPEC (diekstrak dari ${refs.length} referensi: ${refs.map((r) => r.name).join(', ')}; ukuran ${spec.mobile ? 'mobile 390' : 'desktop 1440'}; tema ${spec.theme})`,
     ...(spec.roles ? [`- Peran referensi: layout & ritme dari ${spec.roles.layout.name}; tipografi dari ${spec.roles.type.name}; detail komponen dari ${spec.roles.details.name}.`] : []),
     ...(spec.fidelity?.structure ? [`- Struktur layout (ikuti susunannya, dari ${spec.fidelity.structure.name}): ${structureText(spec.fidelity.structure)}.`] : []),
-    `- Font: heading "${spec.fonts.heading}", body "${spec.fonts.body}"${spec.fonts.mono ? `, mono "${spec.fonts.mono}" (hanya data/kode)` : ''}. Terukur di referensi: ${spec.fonts.measured.heading} / ${spec.fonts.measured.body}.`,
+    `- Font${spec.fonts.brand ? ' (FONT BRAND, mengikat: jangan diganti font lain)' : ''}: heading "${spec.fonts.heading}", body "${spec.fonts.body}"${spec.fonts.mono ? `, mono "${spec.fonts.mono}" (hanya data/kode)` : ''}. Terukur di referensi: ${spec.fonts.measured.heading} / ${spec.fonts.measured.body}.`,
     ...(spec.look
       ? [
           `- LOOK DARI PUSTAKA SELERA (wajib, struktural): pasangan huruf ${spec.look.pair.name}: judul "${spec.look.pair.display}" w${spec.look.pair.displayWeight} tracking ${spec.look.pair.track}em (${spec.look.pair.note}), isi "${spec.look.pair.text}"${spec.look.pair.mono ? `, mono "${spec.look.pair.mono}" untuk data` : ''}. Dunia warna ${spec.look.world.name} (${spec.look.world.theme}; ${spec.look.world.from}). ${spec.look.reason}`,
@@ -406,6 +416,7 @@ function specMarkdown(spec, refs) {
     ...(spec.extract?.palette?.length ? [`- PALET REFERENSI (terbaca dari layar, dengan luas pemakaiannya): ${spec.extract.palette.map((p) => `${p.hex} ${p.job}${p.area ? ` [${p.area}]` : ''} (${p.from})`).join(' · ')}.`] : []),
     ...(spec.extract?.type ? [`- PASANGAN TIPE REFERENSI (${spec.extract.type.from}): judul ${spec.extract.type.display}; isi ${spec.extract.type.text}; kontras: ${spec.extract.type.contrast}${spec.extract.type.case && spec.extract.type.case !== 'normal' ? `; huruf ${spec.extract.type.case}` : ''}. Terukur: ${spec.extract.type.measured}.`] : []),
     ...(spec.composition ? [compositionText(spec.composition)] : []),
+    ...(spec.designers?.text ? [spec.designers.text] : []),
     ...(!spec.composition && spec.extract?.skeleton?.length ? [`- KERANGKA HALAMAN (urutan bagian dari ${spec.extract.skeletonFrom}; ikuti iramanya, isi dengan konten brief ini): ${spec.extract.skeleton.map((k, i) => `${i + 1}. ${k.kind}${k.note ? ` (${k.note})` : ''}`).join(' → ')}.`] : []),
     ...(!spec.composition && spec.extract?.focal ? [`- PERANGKAT FOKUS (satu benda visual yang paling diingat, dari ${spec.extract.focal.from}; buat versimu sendiri untuk brief ini): ${spec.extract.focal.device}.`] : []),
     `- Radius: sm ${spec.radius.sm}, md ${spec.radius.md}, lg ${spec.radius.lg}${spec.radius.pill ? ', tombol pill' : ''} ($radius.*).`,

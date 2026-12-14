@@ -1,0 +1,537 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "benji-taylor",
+ "depth": "full",
+ "name": "Benji Taylor",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Benji Taylor's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Benji Taylor. Never present output as Benji Taylor speaking.",
+ "x": "@benjitaylor",
+ "site": "https://benji.org",
+ "role": "Designer; Family & Honk (Los Feliz Engineering), CPO Aave Labs, Head of Design Base, now SpaceX",
+ "shares": "Essays on product principles, morphing icons, agent annotation tools; playful mobile UI",
+ "tools": [
+  "Family",
+  "Honk",
+  "Agentation",
+  "Liveline",
+  "Stageshow"
+ ],
+ "strengths": [
+  "consumer mobile",
+  "fluid transitions",
+  "delight",
+  "wallet/fintech",
+  "playful marketing"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.75,
+   "dashboard": 0.3,
+   "app": 0.8,
+   "mobile": 0.95,
+   "motion": 0.9,
+   "docs": 0.3,
+   "brand": 0.8,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "crypto wallet",
+   "fintech",
+   "social app",
+   "messaging",
+   "consumer mobile",
+   "playful landing"
+  ]
+ },
+ "styleTraits": [
+  "fluid",
+  "tray-sheets",
+  "playful",
+  "warm-neutral",
+  "illustrated",
+  "haptic",
+  "morphing-icons"
+ ],
+ "principles": [
+  {
+   "text": "Simplicity, fluidity, delight",
+   "weight": 0.9,
+   "sources": [
+    "B1"
+   ]
+  },
+  {
+   "text": "Fly instead of teleport: spatial continuity",
+   "weight": 0.85,
+   "sources": [
+    "B1"
+   ]
+  },
+  {
+   "text": "Delight is selective emphasis",
+   "weight": 0.75,
+   "sources": [
+    "B1"
+   ]
+  },
+  {
+   "text": "Toy and utility at once",
+   "weight": 0.6,
+   "sources": [
+    "B2"
+   ]
+  },
+  {
+   "text": "Transform, don't swap",
+   "weight": 0.6,
+   "sources": [
+    "B3"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "bt-flow-1",
+   "area": "ux",
+   "rule": "Multi-step flows live in trays/sheets that morph between steps; each tray a different height",
+   "check": "no full-screen jump per step",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "B1"
+   ]
+  },
+  {
+   "id": "bt-flow-2",
+   "area": "ux",
+   "rule": "Fundamentals at your fingertips: one primary action per tray",
+   "check": "1 primary CTA per sheet",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "B1"
+   ]
+  },
+  {
+   "id": "bt-color-1",
+   "area": "color",
+   "rule": "Context color: dark flows get dark trays; destructive actions turn the background red",
+   "check": "destructive screens visually distinct",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "B1",
+    "B2"
+   ]
+  },
+  {
+   "id": "bt-motion-1",
+   "area": "motion",
+   "rule": "Motion keeps orientation (shared elements, morphs); none for its own sake",
+   "check": "transitions connect origin and destination",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "B1"
+   ]
+  },
+  {
+   "id": "bt-icon-1",
+   "area": "components",
+   "rule": "Icons morph via shared lines (3 lines, rotate 45/90deg) instead of crossfading",
+   "check": "no opacity swap for icon state",
+   "weight": 0.5,
+   "severity": "minor",
+   "sources": [
+    "B3"
+   ]
+  },
+  {
+   "id": "bt-delight-1",
+   "area": "ux",
+   "rule": "Sound/haptics at meaningful completions only",
+   "check": "feedback on completion, not every tap",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "B1",
+    "B2"
+   ]
+  },
+  {
+   "id": "bt-type-1",
+   "area": "typography",
+   "rule": "Characterful display face for brand, Inter-like body; one face per job",
+   "check": "display + text roles distinct",
+   "weight": 0.4,
+   "severity": "minor",
+   "sources": [
+    "B2",
+    "E3"
+   ]
+  }
+ ],
+ "do": [
+  "Trays and sheets",
+  "Shared-element transitions",
+  "Context colors",
+  "Sound/haptic at completion",
+  "Playful illustration around a calm center"
+ ],
+ "dont": [
+  "Teleporting screens",
+  "Motion for its own sake",
+  "Crossfade icon swaps",
+  "Emphasis everywhere",
+  "Unnecessary chrome"
+ ],
+ "typography": {
+  "display": "Soft geometric grotesk (Family face; fallback Plus Jakarta Sans)",
+  "text": "Inter",
+  "mono": null,
+  "displayWeight": 500,
+  "textWeight": 400,
+  "track": -0.02,
+  "bodySize": 16,
+  "scale": [
+   13,
+   14,
+   17,
+   44,
+   68
+  ],
+  "lineLength": "short centered blocks",
+  "measured": true
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FFFFFF",
+  "surface": "#F5F3F0",
+  "raised": "#FFFFFF",
+  "text": "#343433",
+  "muted": "#848281",
+  "border": "#ECEAE6",
+  "accent": "#1A1A1A",
+  "roles": [
+   {
+    "hex": "#3DB4FF",
+    "job": "playful primary / illustration"
+   },
+   {
+    "hex": "#FF3B30",
+    "job": "destructive context"
+   },
+   {
+    "hex": "#1DB954",
+    "job": "success"
+   }
+  ],
+  "notes": "text/muted measured on family.co; role hexes approximated from screenshot"
+ },
+ "spacing": {
+  "density": "low",
+  "controlHeight": 48,
+  "radius": {
+   "control": 9999,
+   "tray": 32
+  }
+ },
+ "motion": {
+  "durationsMs": {
+   "hover": 150,
+   "tray": 350,
+   "reveal": 600
+  },
+  "easing": {
+   "out": "ease-out"
+  },
+  "spring": {
+   "type": "spring",
+   "bounce": 0.15,
+   "note": "fluid trays"
+  },
+  "avoid": [
+   "static screen jumps",
+   "crossfade icon swaps"
+  ]
+ },
+ "copy": {
+  "tone": "friendly, confident, short",
+  "examples": [
+   "Family takes fun seriously.",
+   "We sweat the details, no matter how small."
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "jakarta-solo",
+  "colorWorldHint": "candy-pop",
+  "note": "Keep center calm; color lives in illustration.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Benji Taylor's public work. You are not Benji Taylor and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "fluid",
+     "name": "Fluidity",
+     "weight": 0.3,
+     "praise": [
+      "morphing trays",
+      "shared elements"
+     ],
+     "flag": [
+      "hard cuts"
+     ],
+     "anchors": {
+      "3": "Screens teleport",
+      "6": "Some transitions",
+      "9": "Everything flows spatially"
+     }
+    },
+    {
+     "id": "delight",
+     "name": "Selective delight",
+     "weight": 0.25,
+     "praise": [
+      "one delightful moment per flow"
+     ],
+     "flag": [
+      "confetti everywhere",
+      "lifeless"
+     ],
+     "anchors": {
+      "3": "Dead or noisy",
+      "6": "Pleasant",
+      "9": "Delight exactly where it matters"
+     }
+    },
+    {
+     "id": "simplicity",
+     "name": "Simplicity",
+     "weight": 0.25,
+     "praise": [
+      "one action per surface"
+     ],
+     "flag": [
+      "crowded screens"
+     ],
+     "anchors": {
+      "3": "Overwhelming",
+      "6": "Clear",
+      "9": "Effortless"
+     }
+    },
+    {
+     "id": "brand",
+     "name": "Warm playful brand",
+     "weight": 0.2,
+     "praise": [
+      "character",
+      "calm center"
+     ],
+     "flag": [
+      "generic"
+     ],
+     "anchors": {
+      "3": "Generic",
+      "6": "Friendly",
+      "9": "Memorable and warm"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "orientation",
+     "name": "Orientation and continuity",
+     "weight": 0.35,
+     "praise": [
+      "user always knows where they are"
+     ],
+     "flag": [
+      "lost context"
+     ],
+     "anchors": {
+      "3": "Disorienting",
+      "6": "OK",
+      "9": "Never lost"
+     }
+    },
+    {
+     "id": "fundamentals",
+     "name": "Fundamentals at fingertips",
+     "weight": 0.3,
+     "praise": [
+      "primary tasks 1-2 taps"
+     ],
+     "flag": [
+      "buried actions"
+     ],
+     "anchors": {
+      "3": "Buried",
+      "6": "Reachable",
+      "9": "Instant"
+     }
+    },
+    {
+     "id": "feedback",
+     "name": "Feedback",
+     "weight": 0.2,
+     "praise": [
+      "haptic/sound at completion",
+      "destructive cues"
+     ],
+     "flag": [
+      "silent failures"
+     ],
+     "anchors": {
+      "3": "Unclear outcomes",
+      "6": "Basic",
+      "9": "Satisfying and clear"
+     }
+    },
+    {
+     "id": "mobile",
+     "name": "Mobile ergonomics",
+     "weight": 0.15,
+     "praise": [
+      "thumb reach",
+      "large targets"
+     ],
+     "flag": [
+      "tiny targets"
+     ],
+     "anchors": {
+      "3": "Awkward",
+      "6": "Fine",
+      "9": "Natural one-handed"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "benji-taylor/SKILL.md",
+ "sources": [
+  {
+   "id": "B1",
+   "title": "Family Values",
+   "date": "2024-07-08",
+   "url": "https://benji.org/family-values",
+   "row": [
+    "Family Values",
+    "2024-07-08",
+    "https://benji.org/family-values"
+   ]
+  },
+  {
+   "id": "B2",
+   "title": "Honkish",
+   "date": "2025-05-23",
+   "url": "https://benji.org/honkish",
+   "row": [
+    "Honkish",
+    "2025-05-23",
+    "https://benji.org/honkish"
+   ]
+  },
+  {
+   "id": "B3",
+   "title": "Morphing icons with Claude",
+   "date": "2026-01-13",
+   "url": "https://benji.org/morphing-icons-with-claude",
+   "row": [
+    "Morphing icons with Claude",
+    "2026-01-13",
+    "https://benji.org/morphing-icons-with-claude"
+   ]
+  },
+  {
+   "id": "B4",
+   "title": "Annotating for agents",
+   "date": "2026-01-16",
+   "url": "https://benji.org/annotating",
+   "row": [
+    "Annotating for agents",
+    "2026-01-16",
+    "https://benji.org/annotating"
+   ]
+  },
+  {
+   "id": "B5",
+   "title": "family.co (marketing site; team, not bylined)",
+   "date": "© 2025",
+   "url": "https://family.co",
+   "row": [
+    "family.co (marketing site; team, not bylined)",
+    "© 2025",
+    "https://family.co"
+   ]
+  },
+  {
+   "id": "B6",
+   "title": "benji.org home (projects: Stageshow, Liveline, Agentation, Drawesome)",
+   "date": "checked 2026-12-14",
+   "url": "https://benji.org",
+   "row": [
+    "benji.org home (projects: Stageshow, Liveline, Agentation, Drawesome)",
+    "checked 2026-12-14",
+    "https://benji.org"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/benji-org.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/benji-org.png",
+    "Regola 14px/460, one size, #111 on #FDFDFC, secondary rgba(0,0,0,.42)"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/family-values.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/family-values.png, -full.png",
+    "essay layout, 12–14px type, inline media"
+   ]
+  },
+  {
+   "id": "E3",
+   "title": "evidence/family-co.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/family-co.png, -full.png",
+    "Family display face 68px/500/-1.36px, centered hero, playful primary illustrations, dark + light pill CTAs"
+   ]
+  }
+ ]
+}

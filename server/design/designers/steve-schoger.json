@@ -1,0 +1,600 @@
+{
+ "schema": "designer-taste-profile/v1",
+ "id": "steve-schoger",
+ "depth": "full",
+ "name": "Steve Schoger",
+ "checked": "2026-12-14",
+ "framing": "Principles drawn from Steve Schoger's public work (essays, talks, open source, shipped sites). An interpretation, not written, reviewed or endorsed by Steve Schoger. Never present output as Steve Schoger speaking.",
+ "x": "@steveschoger",
+ "site": "https://steveschoger.com",
+ "role": "Visual designer at Tailwind Labs; co-author of Refactoring UI",
+ "shares": "Daily UI tips (before/after), Tailwind UI/Plus designs, icons and patterns",
+ "tools": [
+  "Refactoring UI",
+  "Heroicons",
+  "Hero Patterns",
+  "Zondicons",
+  "Tailwind UI"
+ ],
+ "strengths": [
+  "SaaS landing",
+  "dashboards",
+  "hierarchy",
+  "systematic scales",
+  "practical polish"
+ ],
+ "fits": {
+  "screens": {
+   "landing": 0.9,
+   "dashboard": 0.9,
+   "app": 0.8,
+   "mobile": 0.55,
+   "motion": 0.2,
+   "docs": 0.7,
+   "brand": 0.5,
+   "forms": 0.0,
+   "dataviz": 0.0
+  },
+  "productTypes": [
+   "saas",
+   "admin dashboard",
+   "marketing site",
+   "settings",
+   "forms",
+   "e-commerce"
+  ]
+ },
+ "styleTraits": [
+  "systematic",
+  "clean",
+  "slate-grays",
+  "two-part-shadows",
+  "fewer-borders",
+  "tailwind"
+ ],
+ "principles": [
+  {
+   "text": "Hierarchy via weight and color before size",
+   "weight": 0.85,
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "text": "Constrained systems: spacing, type, color shades defined up front",
+   "weight": 0.85,
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "text": "Labels are a last resort",
+   "weight": 0.6,
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "text": "Fewer borders: space, background, shadow",
+   "weight": 0.7,
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "text": "Empty states matter",
+   "weight": 0.5,
+   "sources": [
+    "S1"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "ss-scale-1",
+   "area": "spacing",
+   "rule": "All spacing from 4/8/12/16/20/24/32/40/48/64/80/96/128",
+   "check": "no off-scale values",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "S1",
+    "T1"
+   ]
+  },
+  {
+   "id": "ss-scale-2",
+   "area": "typography",
+   "rule": "Type from 12/14/16/18/20/24/30/36/48/60/72",
+   "check": "no off-scale sizes",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "S1",
+    "T1"
+   ]
+  },
+  {
+   "id": "ss-hier-1",
+   "area": "typography",
+   "rule": "Primary/secondary/tertiary via weight and gray, not size alone",
+   "check": "secondary text lighter color",
+   "weight": 0.8,
+   "severity": "major",
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "id": "ss-color-1",
+   "area": "color",
+   "rule": "9-10 shade ramps per color; grays slightly saturated; saturation rises at extremes",
+   "check": "palette ramps exist; gray chroma > 0",
+   "weight": 0.7,
+   "severity": "major",
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "id": "ss-color-2",
+   "area": "color",
+   "rule": "No gray text on colored backgrounds; use a tint of the hue",
+   "check": "contrast + hue check",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "id": "ss-depth-1",
+   "area": "components",
+   "rule": "Two-part shadows; fewer borders",
+   "check": "border count low; shadow has 2 layers",
+   "weight": 0.6,
+   "severity": "major",
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "id": "ss-label-1",
+   "area": "copy",
+   "rule": "Avoid label:value when format explains itself",
+   "check": "label pairs minimized",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "id": "ss-empty-1",
+   "area": "ux",
+   "rule": "Design empty states with illustration and one action",
+   "check": "empty state present",
+   "weight": 0.5,
+   "severity": "major",
+   "sources": [
+    "S1"
+   ]
+  },
+  {
+   "id": "ss-eyebrow-1",
+   "area": "typography",
+   "rule": "Uppercase eyebrows small with wide tracking (~+0.1-0.16em)",
+   "check": "uppercase letter-spacing >= 0.08em",
+   "weight": 0.3,
+   "severity": "minor",
+   "sources": [
+    "E2"
+   ]
+  }
+ ],
+ "do": [
+  "Scales for everything",
+  "Weight/color hierarchy",
+  "Saturated grays",
+  "Two-part shadows",
+  "Designed empty states",
+  "Two-tone icons"
+ ],
+ "dont": [
+  "Borders everywhere",
+  "Gray on color",
+  "Size-only hierarchy",
+  "Ad hoc pixel values",
+  "Desaturated dead grays"
+ ],
+ "typography": {
+  "display": "Inter",
+  "text": "Inter",
+  "mono": null,
+  "displayWeight": 600,
+  "textWeight": 400,
+  "track": -0.03,
+  "bodySize": 16,
+  "scale": [
+   12,
+   14,
+   16,
+   18,
+   20,
+   24,
+   30,
+   36,
+   48,
+   60,
+   72
+  ],
+  "lineLength": "45-75ch",
+  "eyebrow": {
+   "size": 14,
+   "weight": 500,
+   "tracking": 0.16,
+   "uppercase": true
+  }
+ },
+ "color": {
+  "theme": "light",
+  "bg": "#FFFFFF",
+  "surface": "#F8FAFC",
+  "raised": "#FFFFFF",
+  "text": "#0F172A",
+  "muted": "#475569",
+  "border": "#E2E8F0",
+  "accent": "#4F46E5",
+  "roles": [
+   {
+    "hex": "#7DD3FC",
+    "job": "light CTA tint (refactoringui.com)"
+   },
+   {
+    "hex": "#DC2626",
+    "job": "danger"
+   },
+   {
+    "hex": "#16A34A",
+    "job": "success"
+   }
+  ],
+  "notes": "slate ramp per Tailwind defaults; refactoringui.com measured slate text and sky CTA; indigo accent is a common Tailwind UI default, swap per brand"
+ },
+ "spacing": {
+  "density": "medium",
+  "scale": [
+   4,
+   8,
+   12,
+   16,
+   20,
+   24,
+   32,
+   40,
+   48,
+   64,
+   80,
+   96,
+   128
+  ],
+  "radius": {
+   "control": 6,
+   "card": 8
+  }
+ },
+ "motion": {
+  "durationsMs": {
+   "default": 150
+  },
+  "easing": {
+   "default": "cubic-bezier(0.4, 0, 0.2, 1)"
+  },
+  "spring": null,
+  "avoid": [
+   "overdone animation on marketing"
+  ]
+ },
+ "copy": {
+  "tone": "practical, benefit-first, plain",
+  "examples": [
+   "Use fewer borders.",
+   "Labels are a last resort"
+  ]
+ },
+ "minipen": {
+  "fontPairHint": "inter-tight",
+  "colorWorldHint": "porcelain-signal",
+  "note": "Good default judge for dashboards and SaaS landing.",
+  "usage": "Load next to looks library (FONT_PAIRS/COLOR_WORLDS) and owner taste library; owner taste wins on conflict."
+ },
+ "judge": {
+  "persona": "You are a panel judge applying principles drawn from Steve Schoger's public work. You are not Steve Schoger and must not claim to speak for them.",
+  "scale": "1-10 per criterion; anchors at 3 (weak), 6 (competent), 9 (excellent). Weighted mean per rubric; report both UI and UX.",
+  "output": {
+   "perCriterion": [
+    "score",
+    "evidence (what you saw)",
+    "praise",
+    "flag",
+    "fix"
+   ],
+   "overall": [
+    "ui",
+    "ux",
+    "verdict one line"
+   ]
+  },
+  "ui": {
+   "criteria": [
+    {
+     "id": "hierarchy",
+     "name": "Visual hierarchy",
+     "weight": 0.3,
+     "praise": [
+      "clear primary/secondary/tertiary"
+     ],
+     "flag": [
+      "everything bold",
+      "size-only"
+     ],
+     "anchors": {
+      "3": "Flat or chaotic",
+      "6": "Readable",
+      "9": "Instantly scannable"
+     }
+    },
+    {
+     "id": "system",
+     "name": "Systematic scales",
+     "weight": 0.2,
+     "praise": [
+      "consistent spacing/type"
+     ],
+     "flag": [
+      "random values"
+     ],
+     "anchors": {
+      "3": "Ad hoc",
+      "6": "Mostly consistent",
+      "9": "Strict system"
+     }
+    },
+    {
+     "id": "color",
+     "name": "Color and grays",
+     "weight": 0.2,
+     "praise": [
+      "saturated grays",
+      "shade ramps"
+     ],
+     "flag": [
+      "gray on color",
+      "muddy"
+     ],
+     "anchors": {
+      "3": "Poor contrast",
+      "6": "Fine",
+      "9": "Rich and harmonious"
+     }
+    },
+    {
+     "id": "depth",
+     "name": "Borders and depth",
+     "weight": 0.15,
+     "praise": [
+      "fewer borders",
+      "two-part shadows"
+     ],
+     "flag": [
+      "border soup"
+     ],
+     "anchors": {
+      "3": "Boxy",
+      "6": "Clean",
+      "9": "Elegant separation"
+     }
+    },
+    {
+     "id": "states",
+     "name": "States",
+     "weight": 0.15,
+     "praise": [
+      "empty/error/loading designed"
+     ],
+     "flag": [
+      "blank empty states"
+     ],
+     "anchors": {
+      "3": "Missing",
+      "6": "Basic",
+      "9": "Thoughtful"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "ux": {
+   "criteria": [
+    {
+     "id": "scan",
+     "name": "Scannability",
+     "weight": 0.35,
+     "praise": [
+      "key info first"
+     ],
+     "flag": [
+      "walls of label:value"
+     ],
+     "anchors": {
+      "3": "Hard to scan",
+      "6": "OK",
+      "9": "Effortless"
+     }
+    },
+    {
+     "id": "forms",
+     "name": "Forms and settings",
+     "weight": 0.3,
+     "praise": [
+      "grouped, clear labels",
+      "helper text"
+     ],
+     "flag": [
+      "dense unlabeled"
+     ],
+     "anchors": {
+      "3": "Confusing",
+      "6": "Usable",
+      "9": "Clear"
+     }
+    },
+    {
+     "id": "empty",
+     "name": "First-run and empty",
+     "weight": 0.2,
+     "praise": [
+      "guides next action"
+     ],
+     "flag": [
+      "dead ends"
+     ],
+     "anchors": {
+      "3": "Dead end",
+      "6": "Some guidance",
+      "9": "Inviting"
+     }
+    },
+    {
+     "id": "consistency",
+     "name": "Consistency",
+     "weight": 0.15,
+     "praise": [
+      "patterns repeat"
+     ],
+     "flag": [
+      "one-off patterns"
+     ],
+     "anchors": {
+      "3": "Inconsistent",
+      "6": "Mostly",
+      "9": "Fully"
+     }
+    }
+   ],
+   "weightSum": 1.0
+  },
+  "rules": [
+   "Cite the rule id or source id behind each flag",
+   "Judge the design shown, not the brand",
+   "If a criterion is not visible in the artifact, score null and say why"
+  ]
+ },
+ "skill": "steve-schoger/SKILL.md",
+ "sources": [
+  {
+   "id": "S1",
+   "title": "Refactoring UI (homepage + table of contents with page numbers)",
+   "date": "site © 2026, book 2018",
+   "url": "https://www.refactoringui.com",
+   "row": [
+    "Refactoring UI (homepage + table of contents with page numbers)",
+    "Adam Wathan & Steve Schoger (Steve: UI design)",
+    "site © 2026, book 2018",
+    "https://www.refactoringui.com"
+   ]
+  },
+  {
+   "id": "S2",
+   "title": "steveschoger.com (\"the guy who shares design tips on Twitter\")",
+   "date": "checked 2026-12-14",
+   "url": "https://steveschoger.com",
+   "row": [
+    "steveschoger.com (\"the guy who shares design tips on Twitter\")",
+    "Steve Schoger",
+    "checked 2026-12-14",
+    "https://steveschoger.com"
+   ]
+  },
+  {
+   "id": "S3",
+   "title": "Projects (Tailwind CSS, Heroicons, Hero Patterns, Zondicons)",
+   "date": "checked 2026-12-14",
+   "url": "https://steveschoger.com/projects",
+   "row": [
+    "Projects (Tailwind CSS, Heroicons, Hero Patterns, Zondicons)",
+    "Steve Schoger",
+    "checked 2026-12-14",
+    "https://steveschoger.com/projects"
+   ]
+  },
+  {
+   "id": "T1",
+   "title": "Tailwind CSS default theme (spacing, type scale, transitions)",
+   "date": "current docs",
+   "url": "https://tailwindcss.com/docs",
+   "row": [
+    "Tailwind CSS default theme (spacing, type scale, transitions)",
+    "Tailwind Labs (team)",
+    "current docs",
+    "https://tailwindcss.com/docs"
+   ]
+  },
+  {
+   "id": "T2",
+   "title": "Heroicons Micro",
+   "date": "2023-12-18",
+   "url": "https://tailwindcss.com/blog/heroicons-micro",
+   "row": [
+    "Heroicons Micro",
+    "Adam Wathan (team post)",
+    "2023-12-18",
+    "https://tailwindcss.com/blog/heroicons-micro"
+   ]
+  },
+  {
+   "id": "T3",
+   "title": "Radiant template",
+   "date": "2024-09-12",
+   "url": "https://tailwindcss.com/blog/2024-09-12-radiant-a-beautiful-new-marketing-site-template",
+   "row": [
+    "Radiant template",
+    "Dan Hollick (team post)",
+    "2024-09-12",
+    "https://tailwindcss.com/blog/2024-09-12-radiant-a-beautiful-new-marketing-site-template"
+   ]
+  },
+  {
+   "id": "T4",
+   "title": "Meet Studio template",
+   "date": "2023-08-07",
+   "url": "https://tailwindcss.com/blog/2023-08-07-meet-studio-our-new-agency-template",
+   "row": [
+    "Meet Studio template",
+    "Adam Wathan (team post)",
+    "2023-08-07",
+    "https://tailwindcss.com/blog/2023-08-07-meet-studio-our-new-agency-template"
+   ]
+  },
+  {
+   "id": "E1",
+   "title": "evidence/steveschoger-com.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/steveschoger-com.png",
+    "personal site: system sans, 36px/300 intro, slate text"
+   ]
+  },
+  {
+   "id": "E2",
+   "title": "evidence/refactoringui.png, -full.png",
+   "date": null,
+   "url": null,
+   "row": [
+    "evidence/refactoringui.png, -full.png",
+    "Inter var h1 64px/400/-3.2px, eyebrow 14px/500/+2.24px, slate oklch text, sky pill CTA 42px"
+   ]
+  }
+ ]
+}
