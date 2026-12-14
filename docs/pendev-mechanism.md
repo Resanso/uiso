@@ -353,3 +353,104 @@ Gerbang: aturan ≥ 85 dengan 0 error, dan selera stabil ≥ 80 di **ketiga** pe
 ![Sebelum / sesudah / pen.dev](screenshots/dashboard-gelap/sebelum-sesudah-pendev.jpg)
 ![Layar atas sebelum/sesudah](screenshots/dashboard-gelap/layar-atas-sebelum-sesudah.jpg)
 ![Brand landing vs dashboard](screenshots/dashboard-gelap/brand-landing-dashboard.jpg)
+
+## 12. Mesin riset dan mesin selera (uji di landing uiso, proyek yang sama)
+
+### Mesin riset
+
+**Pencarian.** Satu panggilan pencarian web besar diganti tiga sudut yang berjalan paralel:
+- landing: galeri situs nyata, produk sekategori, kategori bersebelahan;
+- aplikasi: pusat bantuan & docs, changelog & tur, galeri layar aplikasi.
+
+**Penggabungan dan filter sebelum ditangkap.** Hasil ketiga sudut digabung per produk (domain terdaftar, misalnya help.figma.com = figma.com, plus nama produk). Produk yang ditemukan lebih dari satu sudut dicatat. Yang ditolak sebelum ditangkap:
+- template dan situs builder (*.framer.website, *.webflow.io, ThemeForest, …);
+- artikel dan listicle.
+
+**Gerbang mutu setelah ditangkap.** Kandidat harus lolos semua syarat ini:
+- tertangkap;
+- produk rilis (penilai sekarang mengisi `shipped`);
+- relevan (fit ≥ 4);
+- skor ≥ 45;
+- untuk brief aplikasi: menampilkan layar aplikasi.
+
+Bila yang lolos kurang dari 8, riset mengisi ulang sampai 2 kali dan melewati produk yang sudah dicoba. Penilaian berjalan per 8 kandidat.
+
+**Ekstraksi eksplisit dari referensi terpilih** (pembacaan visual): palet dengan luas pemakaiannya, pasangan tipe (karakter judul/isi, kontras, kapital), kerangka halaman (urutan bagian), dan satu perangkat fokus. Keempatnya masuk ke `spec.extract` dan ke markdown spesifikasi sebagai baris bernama: PALET REFERENSI, PASANGAN TIPE REFERENSI, KERANGKA HALAMAN, PERANGKAT FOKUS. Rencana 3 arah juga menerimanya.
+
+**Ukuran font terukur.** Font terukur yang memang Google Font di pustaka tidak lagi dipetakan ke Inter.
+
+**Hasil di brief landing uiso:**
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Kandidat unik | 8 (batas lama) | **14** (6 per sudut, digabung) |
+| Tertangkap | 8 | 13 (Google Stitch: konten JS) |
+| Lolos mutu | tidak ada gerbang | **13** |
+| Ditemukan ≥ 2 sudut | – | Magic Patterns, Superdesign, Banani |
+| Biaya | ≈ $0,2–0,3 | ≈ $0,40 (8 panggilan, 8 pencarian, 3,5 menit) |
+
+### Mesin selera (`server/design/looks.js`)
+
+**Pustaka:**
+- **17 pasangan huruf** Google Fonts. Masing-masing punya kelas, berat judul, tracking, dan **rasio judul/isi** (≈ 4,2–6,2× isi).
+- **14 dunia warna** (latar, tinta, aksi, 1–3 peran warna dengan satu tugas). Asal tiap dunia dicatat. Contoh: "Porselen + biru aksi + oranye riset" diturunkan dari selera pemilik.
+- Satu pasangan dan satu dunia tambahan diturunkan dari referensi terpilih (font terukur, palet terbaca).
+
+**Pemilihan per brief:**
+1. Skor dihitung dari nada brief, kelas huruf dan warna referensi, serta selera pemilik. Monokrom dihukum. "Tiap warna satu tugas" dan warna yang disukai pemilik diberi nilai tambah. Untuk landing, pasangan satu keluarga dihukum; untuk layar aplikasi, huruf khusus display dihukum.
+2. Art director model memilih dari 6 teratas tiap daftar dan menulis alasan.
+3. Pemilik bisa mengganti lewat `POST /api/design/look`.
+
+**Penerapan (`applyLook`):**
+- font, berat dan tracking judul;
+- **skala judul landing** (display ≈ rasio × isi; sebelumnya 44 px dari Linear, sekarang 80 px);
+- token warna terang/gelap dan peran warna;
+- aturan disiplin: latar section hanya bg/surface/raised, ditambah satu pita warna penuh.
+
+Ukuran lain, spasi, radius dan struktur tetap dari referensi. Brand tetap menang.
+
+**Layar baru dengan look sendiri di proyek yang sama.** Mode "Mulai dari kanvas kosong" pada landing tidak lagi mewarisi warna/font brand. Token barunya diberi namespace `$look.*` (`$look2.*` untuk layar berikutnya). Layar lama dan variabelnya **identik byte per byte** (diperiksa: 7 frame lama, 0 variabel lama berubah).
+
+**Renderer** hanya meminta berat font yang ada (misalnya Instrument Serif 400, Space Grotesk ≤ 700). Sebelumnya Google Fonts menolak seluruh keluarga bila satu berat tidak ada.
+
+**Arketipe gaya bertambah dari 12 menjadi 18:** Editorial Serif Manifesto, Terminal Native, Gallery Wall, Cinematic Chapters, Playful Toybox, Data Observatory. Masing-masing ditautkan ke look di pustaka.
+
+**Juri tidak diubah.** Juri buta tetap menjadi cek luar.
+
+### Hasil di landing uiso (brief sama, frame baru, kanvas kosong, 3 arah)
+
+| | v4-final (sebelum) | Look 1 | **Sesudah** |
+|---|---|---|---|
+| Look | – | Geist + Geist Mono, Studio senja (display 44) | **Space Grotesk + IBM Plex, Studio senja (display 80)** |
+| Arah (skor) | – | 74 / 73 / 72 | 74 / 68 / 66 |
+| Aturan | 95 | 90 | **85** (0 error) |
+| Selera stabil (median 3 sampel, 3×) | 80 / 81 / 82 | 80 / 80 / 80 | **83 / 83 / 83** |
+| Kriteria selera | tipografi 8, warna 8, polish 7–8 | tipografi 8, warna 8, polish 7 | **kesan pertama 9**, tipografi 8, warna 8, polish 7 |
+
+- **Look 1** lulus di putaran server ke-2.
+- **Sesudah:** run awal berakhir dengan aturan 65 dan selera 80. Satu kali "Lanjutkan layar" menaikkannya ke aturan 85 dan selera 83.
+
+**Juri buta (5 run, opus):**
+
+| | Look 1 vs pen.dev | **Sesudah vs pen.dev** | Look 1 vs v4-final | **Sesudah vs v4-final** |
+|---|---|---|---|---|
+| Keseluruhan | 7,9 vs 7,8 | **8,5 vs 7,7** | 7,7 vs 8,3 | **8,0 vs 8,0** |
+| Kesan pertama | 7,4 vs 8,4 | **9,0 vs 8,0** | 7,2 vs 8,6 | **8,8 vs 8,0** |
+| Warna | 6,6 vs 7,6 | **8,0 vs 7,0** | 6,8 vs 8,0 | **8,0 vs 7,0** |
+| Polish | 7,0 vs 8,6 | 7,2 vs 8,2 | 7,2 vs 8,6 | 7,4 vs 8,4 |
+| Dipilih | 2/5 | **5/5** | 0/5 | 2/5 |
+
+**Pelajaran dari look 1.** Memilih font dan palet saja tidak cukup. Kegagalannya datang dari tiga hal yang sekarang ditangani mesin:
+- judul tetap kecil karena skala dari referensi;
+- pasangan satu keluarga;
+- peran warna dipakai sebagai pita latar section bergantian ("arbitrary orange/blue/cream bands" menurut juri).
+
+**Masih terbuka:**
+- **Polish** tetap 7 di juri stabil (7,2–7,4 di juri buta) dan kalah dari v4-final/pen.dev.
+- Pemenang vs v4-final hanya 2/5 (setara 8,0).
+- Rapikan dashboard tidak diuji ulang (mahal; dashboard memakai brand proyek).
+
+![Sebelum / look 1 / sesudah / pen.dev](screenshots/selera-riset/sebelum-sesudah-pendev.jpg)
+![Layar atas](screenshots/selera-riset/layar-atas.jpg)
+![Panel riset](screenshots/selera-riset/panel-riset.png)
+![Look terpilih](screenshots/selera-riset/panel-look.png)

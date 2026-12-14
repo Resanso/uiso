@@ -4,6 +4,7 @@
 //   DELETE /api/design/refs/:id
 //   POST /api/design/select          { ids }
 //   POST /api/design/settings        { surface, theme, brand:{accent,heading,body}, maxRounds }
+//   GET  /api/design/looks           font pairings + colour worlds; POST /api/design/look { pair, world }
 //   POST /api/design/spec            extract the spec from the selected references
 //   POST /api/design/apply-tokens    write the spec's variables into the document (one undoable transaction)
 //   POST /api/design/critique        { topId }  automatic critique of one screen
@@ -14,6 +15,7 @@ import { DesignEngine } from './engine.js';
 import * as D from '../../shared/doc.js';
 import { makeLlm } from './llm.js';
 import { brandSafeSpec } from './brand.js';
+import { FONT_PAIRS, COLOR_WORLDS } from './looks.js';
 
 export function mountDesignEngine(app, { session, store, projectsDir, broadcast, mutate, baseUrl, provider }) {
   const engine = new DesignEngine({ dir: path.join(projectsDir, '.design'), broadcast, log: (m) => console.log('  ' + m) });
@@ -53,6 +55,13 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
   app.post('/api/design/research/choose', wrap(async (req) => engine.chooseRole(req.body?.role, req.body?.id) || {}));
   app.post('/api/design/pin', wrap(async (req) => engine.pin(req.body?.id, !!req.body?.on) || {}));
   app.post('/api/design/settings', wrap(async (req) => engine.settings(req.body || {}) || {}));
+  // taste engine: the library, and the owner's override of the chosen look ({pair, world}; both empty clears it)
+  app.get('/api/design/looks', (_req, res) => res.json({ pairs: FONT_PAIRS, worlds: COLOR_WORLDS, look: engine.s.look || null }));
+  app.post('/api/design/look', wrap(async (req) => {
+    const look = engine.setLook(req.body || {});
+    engine.emit();
+    return { look };
+  }));
   app.post('/api/design/spec', wrap(async () => ({ spec: engine.buildSpec() })));
   app.post('/api/design/apply-tokens', wrap(async () => {
     const spec = engine.s.spec;

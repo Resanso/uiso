@@ -25,7 +25,9 @@ test('riset otomatis dari brief: kandidat, skor, pilihan per peran, tukar, semat
   expect(d.selected).toEqual(R.chosen.ids);
   expect(d.spec.roles.layout.id).toBe(R.chosen.roles.layout);
   expect(d.refs.filter((r) => r.auto).length).toBe(ok.length);
-  await expect(page.getByTestId('research-steps')).toContainText('kandidat ditemukan');
+  await expect(page.getByTestId('research-steps')).toContainText('kandidat unik ditemukan');
+  await expect(page.getByTestId('research-pool')).toContainText('lolos mutu');
+  await expect(page.getByTestId('spec-look')).toBeVisible();
   await expect(page.getByTestId('cand-score-0')).toHaveText(String(R.candidates[0].total));
   // swap: make another candidate the typography reference
   const other = R.candidates.findIndex((c) => c.status === 'ok' && c.refId !== R.chosen.roles.type);

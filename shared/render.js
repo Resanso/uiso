@@ -347,11 +347,16 @@ export function renderSubtree(doc, node, ctx, asTop = true) {
   return renderNode(node, ctx, null, asTop);
 }
 
+// weight ranges of families whose range is narrower than 100–900 (kept in step with server/design/looks.js)
+export const FONT_WEIGHT_RANGE = { 'Instrument Serif': [400, 400], 'DM Serif Text': [400, 400], 'DM Serif Display': [400, 400], 'Archivo Black': [400, 400], 'Space Grotesk': [300, 700], 'Instrument Sans': [400, 700], 'Familjen Grotesk': [400, 700], 'Schibsted Grotesk': [400, 900], 'Bricolage Grotesque': [200, 800], 'IBM Plex Sans': [100, 700], 'IBM Plex Mono': [100, 700], 'Syne': [400, 800], 'Sora': [100, 800], 'Manrope': [200, 800], 'Plus Jakarta Sans': [200, 800], 'Newsreader': [200, 800], 'JetBrains Mono': [100, 800], 'Bodoni Moda': [400, 900], 'Unbounded': [200, 900] };
+
 export function fontLinks(fonts) {
   const links = [];
   for (const [family, weights] of fonts) {
     const ws = [...weights].map((w) => w.replace('i', '')).filter(Boolean);
-    const uniq = [...new Set(ws)].map(Number).sort((a, b) => a - b);
+    // request only weights the family has (Google Fonts rejects the whole family for one missing weight)
+    const r = FONT_WEIGHT_RANGE[family];
+    const uniq = [...new Set(ws.map(Number).map((w) => (r ? Math.max(r[0], Math.min(r[1], w)) : w)))].sort((a, b) => a - b);
     const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@${uniq.join(';')}&display=swap`;
     links.push(url);
   }

@@ -30,7 +30,7 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '', surfa
       moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
       taste || '',
       `One direction per strategy, in this order:\n${APP_STRATEGIES.map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
-      'Each must have one clear focal module, a confident colour world consistent with the product brand, and realistic, specific data. Give each its own layout grid, density and imagery strategy.',
+      'Each must have one clear focal module, a confident colour world consistent with the product brand, and realistic, specific data. Give each its own layout grid, density and imagery strategy. If the spec gives a LOOK, use its fonts and palette exactly.',
       'Reply JSON only: {"directions":[{"name":"2-4 words","composition":"layout grid and zones","colorWorld":"roles: ground, text, action, state colours with hex","imagery":"thumbnails/avatars/charts and where they come from (Showcase / PickPhotos / composed)","hero":"the focal module in one sentence","next":"the other modules and where they sit","risk":"what makes it bold"}]}',
     ]
       .filter(Boolean)
@@ -42,7 +42,7 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '', surfa
     moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
     taste || '',
     `One direction per strategy, in this order:\n${STRATEGIES.map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
-    'Each hero must instantly SHOW the product\'s value (for a tool: the transformation from input to result made visible), with one strong focal point and confident colour. Give each its own composition, colour world and imagery strategy.',
+    'Each hero must instantly SHOW the product\'s value (for a tool: the transformation from input to result made visible), with one strong focal point and confident colour. Give each its own composition, colour world and imagery strategy. If the spec gives a LOOK, every direction uses its fonts and palette exactly; the colour world then says where each colour role takes area.',
     'Reply JSON only: {"directions":[{"name":"2-4 words","composition":"…","colorWorld":"roles: ground, text, action, accent(s) with hex","imagery":"what pictures, from which tool (PickPhotos query / Showcase / composed scene)","hero":"the hero picture in one sentence","next":"the section after the hero","risk":"what makes it bold"}]}',
   ]
     .filter(Boolean)

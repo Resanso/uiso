@@ -87,6 +87,131 @@ This is a SECOND pass: the first pass found too few pages with real app screensh
 Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<where you found it>","kind":"help|docs|changelog|demo|gallery|tour|marketing","image":"https://…/screenshot.png or empty","why":"<one short sentence in Indonesian: which real screen it shows and why it is relevant>"}]}`;
 }
 
+// ---------- multi-strategy discovery ----------
+// One web-search call per strategy (run in parallel), merged and deduplicated per product, then filtered for
+// quality before capture. A single broad call returned 3–8 candidates; separate angles widen the pool.
+export const STRATEGIES = {
+  landing: [
+    { key: 'galleries', label: 'galeri situs nyata', hint: (cls) => `Search the curated galleries of real shipped sites: ${GALLERIES.join(', ')} (e.g. "site:land-book.com ${cls.productType}", "site:lapa.ninja ${cls.productType}", "site:godly.website ${cls.productType}"). A gallery entry names the real product: return the PRODUCT's own home page, never the gallery page.` },
+    { key: 'peers', label: 'produk sekategori', hint: (cls) => `Find direct competitors and peers of a "${cls.productType}" that are known for strong design (design-led startups, recent launches, well-reviewed products). Search e.g. "${cls.productType} alternatives", "best designed ${cls.productType}", "${(cls.searchTerms || [])[0] || cls.productType}". Return their marketing home pages.` },
+    { key: 'adjacent', label: 'kategori bersebelahan', hint: (cls) => `Find products in ADJACENT categories that sell to the same audience (${cls.audience}) with the same kind of page (a product that must show its own output/UI on the landing page): e.g. developer tools, design tools, AI creation tools, no-code builders. Pick ones admired for their landing pages (featured on godly.website, siteinspire, land-book, Awwwards SOTD/Honors). Return their home pages.` },
+  ],
+  app: [
+    { key: 'help', label: 'pusat bantuan & docs', hint: (cls) => `Find help-center / knowledge-base / docs articles of real ${cls.productType} products (and adjacent ones with the same main screen) that show the main ${cls.screenType} screen large in screenshots (e.g. "<product> help dashboard", "site:help.<product>.com home screen").` },
+    { key: 'changelog', label: 'changelog & tur', hint: (cls) => `Find changelog / release-notes / "what's new" posts and product-tour pages of real ${cls.productType} products that show big screenshots of the logged-in ${cls.screenType} screen.` },
+    { key: 'galleries', label: 'galeri layar aplikasi', hint: (cls) => `Search public pages of real-app screenshot galleries: ${APP_GALLERIES.join(', ')} (e.g. "site:saasinterface.com dashboard ${cls.productType}", "site:nicelydone.club ${cls.screenType}"). Return the gallery's page for that app screen (it is a screenshot of a shipped product). Adjacent categories with the same kind of screen are fine.` },
+  ],
+};
+export const strategiesForCls = (cls) => (isAppBrief(cls) ? STRATEGIES.app : STRATEGIES.landing);
+
+/** Discovery prompt for ONE strategy (angle). skipHosts: products already in the pool. */
+export function strategyPrompt(cls, strategy, { max = 6, skipHosts = [] } = {}) {
+  const app = isAppBrief(cls);
+  return `You are a senior product designer doing reference research BEFORE designing a ${app ? `in-app ${cls.screenType} screen` : 'landing page'}. Find real, SHIPPED products to learn from.
+Category: ${cls.productType}; screen: ${cls.screenType}; audience: ${cls.audience}; tone: ${cls.tone}.
+Search terms to start from: ${(cls.searchTerms || []).join('; ')}.
+ANGLE FOR THIS SEARCH: ${strategy.hint(cls)}
+Use WebSearch (at most 4 searches).${app ? ` WebFetch a page (at most ${max + 2}) when unsure whether it really shows app screenshots; keep only pages that do, and put the URL of its most representative app screenshot in "image".` : ''}
+Quality rules: real products that are live and used (a company behind it, a product people sign up for), never: Dribbble/Behance concepts, UI kits, templates or themes (Framer/Webflow/ThemeForest templates, *.framer.website, *.webflow.io demo sites), portfolio case studies, articles or listicles, app stores, login pages, pages behind a paywall, PDFs. Prefer distinctive, non-generic design over big-brand defaults. One URL per product.${skipHosts.length ? ` Already found (do not return): ${skipHosts.slice(0, 30).join(', ')}.` : ''}
+Return up to ${max} candidates.
+Reply ONLY JSON: {"candidates":[{"url":"https://…","name":"<product>","source":"<gallery or 'web search'>","kind":"${app ? 'help|docs|changelog|demo|gallery|tour|marketing' : 'marketing'}"${app ? ',"image":"https://…/screenshot.png or empty"' : ''},"why":"<one short sentence in Indonesian: why this is relevant and well designed>"}]}`;
+}
+
+// hosts that serve templates, theme demos and site-builder previews: not shipped products
+const TEMPLATE_HOSTS = ['framer.website', 'framer.ai', 'framer.app', 'webflow.io', 'wixsite.com', 'carrd.co', 'notion.site', 'super.site', 'ui8.net', 'creativemarket.com', 'gumroad.com', 'templatemonster.com', 'uplabs.com', 'figma.com/community', 'cruip.com', 'tailwindui.com', 'htmlrev.com', 'unicornplatform.page', 'netlify.app', 'github.io'];
+const LISTICLE_PATH = /\/(blog|articles?|posts?|news|stories|magazine)\/|\b(top-\d+|best-[a-z-]+|examples?|inspiration|templates?|themes?|showcase-of|list-of)\b/i;
+
+/** Registrable product domain (help.figma.com → figma.com, foo.co.uk → foo.co.uk). */
+export function productDomain(host) {
+  const parts = String(host || '').replace(/^www\./, '').split('.');
+  if (parts.length <= 2) return parts.join('.');
+  const sld = parts[parts.length - 2];
+  const two = /^(co|com|net|org|ac|gov|edu)$/.test(sld) && parts[parts.length - 1].length === 2;
+  return parts.slice(two ? -3 : -2).join('.');
+}
+const nameKey = (n) => String(n || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/\b(app|ai|inc|hq|io)\b/g, '').replace(/[^a-z0-9]+/g, '');
+
+/**
+ * Pre-capture quality filter: template/theme hosts, listicles and articles are rejected with a reason.
+ * App galleries are kept for app briefs (their pages are screenshots of shipped apps).
+ * → { ok: bool, reason }
+ */
+export function preQuality(c, { app = false } = {}) {
+  let u;
+  try {
+    u = new URL(c.url);
+  } catch {
+    return { ok: false, reason: 'URL tidak valid' };
+  }
+  const host = u.hostname.replace(/^www\./, '');
+  const full = host + u.pathname;
+  if (TEMPLATE_HOSTS.some((t) => (t.includes('/') ? full.startsWith(t) : host === t || host.endsWith('.' + t)))) return { ok: false, reason: 'template/situs demo, bukan produk rilis' };
+  const appGallery = APP_GALLERIES.some((s) => host === s || host.endsWith('.' + s));
+  if (!(app && appGallery) && !(app && c.kind && c.kind !== 'marketing') && LISTICLE_PATH.test(u.pathname)) return { ok: false, reason: 'artikel/daftar inspirasi, bukan produk' };
+  if (/\/templates?\//i.test(u.pathname) || /template|theme/i.test(String(c.name || ''))) return { ok: false, reason: 'template/tema' };
+  return { ok: true, reason: '' };
+}
+
+/**
+ * Merge the strategy lists into one pool: cleaned, one per PRODUCT (registrable domain and product name),
+ * template/listicle pages rejected. Each kept candidate remembers the strategy that found it; a product found
+ * by several strategies is noted (a signal it is a strong reference). → { pool, rejected }
+ */
+export function mergeCandidates(lists, { max = 16, app = false, skipHosts = [] } = {}) {
+  const pool = [];
+  const rejected = [];
+  const byKey = new Map();
+  for (const { strategy, list } of lists) {
+    for (const c of cleanCandidates(list || [], { max: 50, app })) {
+      const q = preQuality(c, { app });
+      if (!q.ok) {
+        rejected.push({ ...c, strategy, reason: q.reason });
+        continue;
+      }
+      const dom = c.host === 'localhost' || c.host === '127.0.0.1' ? c.url : productDomain(c.host);
+      // app galleries host many products: key them by product name instead of domain
+      const gallery = APP_GALLERIES.some((s) => c.host === s || c.host.endsWith('.' + s));
+      const keys = [gallery ? null : dom, nameKey(c.name) || null].filter(Boolean);
+      if (skipHosts.some((h) => keys.includes(productDomain(h)) || keys.includes(h))) continue;
+      const hit = keys.map((k) => byKey.get(k)).find(Boolean);
+      if (hit) {
+        if (!hit.strategies.includes(strategy)) hit.strategies.push(strategy);
+        continue;
+      }
+      if (pool.length >= max) continue;
+      const item = { ...c, strategy, strategies: [strategy] };
+      pool.push(item);
+      for (const k of keys) byKey.set(k, item);
+    }
+  }
+  return { pool, rejected };
+}
+
+// after capture + ranking: what makes a candidate a usable reference
+export const QUALITY = { minTotal: 45, minFit: 4, target: 8 };
+/** Post-capture quality gate. → { ok, reason } */
+export function postQuality(c, { app = false } = {}) {
+  if (c.status !== 'ok') return { ok: false, reason: c.note || 'tidak tertangkap' };
+  if (c.llm && c.llm.shipped === false) return { ok: false, reason: 'bukan produk rilis (template/konsep/demo tema)' };
+  if (c.llm && Number(c.llm.fit) < QUALITY.minFit) return { ok: false, reason: `kurang relevan (fit ${c.llm.fit})` };
+  if (app && c.ui && c.ui !== 'app') return { ok: false, reason: 'tidak menampilkan layar aplikasi' };
+  if ((c.total || 0) < QUALITY.minTotal) return { ok: false, reason: `skor ${c.total} < ${QUALITY.minTotal}` };
+  return { ok: true, reason: '' };
+}
+
+/** Counts for the report: found, captured, passed quality, by strategy. */
+export function poolStats(cands, rejected = []) {
+  const by = {};
+  for (const c of cands) for (const s of c.strategies || [c.strategy || '?']) by[s] = (by[s] || 0) + 1;
+  return {
+    found: cands.length + rejected.length,
+    rejected: rejected.length,
+    captured: cands.filter((c) => c.status === 'ok').length,
+    passed: cands.filter((c) => c.quality === 'lolos').length,
+    byStrategy: by,
+  };
+}
+
 export function rankPrompt(cls, brief, list, taste = '') {
   const app = isAppBrief(cls);
   return `Kamu art director senior. Nilai kandidat referensi UI nyata ini untuk brief di bawah, dari screenshot (bagian atas halaman) dan angka terukurnya.
@@ -98,6 +223,7 @@ Untuk setiap kandidat beri nilai 0-10:
 - distinct: detail khas yang memorable (bukan dekorasi)
 - generic: seberapa mirip "template AI/SaaS generik" (10 = sangat generik)
 - layout, typography, details: seberapa layak bagian itu diambil sebagai acuan
+- shipped: true bila ini produk nyata yang sudah rilis dan dipakai; false bila template/tema, konsep, demo situs builder, studi kasus portofolio, atau artikel
 Lalu reason (1 kalimat bahasa Indonesia, spesifik, sebut apa yang bagus/kurang) dan take (bagian terbaik untuk diambil: "layout" | "type" | "details").
 ${app ? `Brief ini layar APLIKASI (${cls.screenType}), jadi bedakan UI aplikasi nyata dari halaman pemasaran:
 - ui: "app" bila yang terlihat adalah layar aplikasi nyata yang dipakai pengguna setelah login (navigasi aplikasi, tabel/daftar data, filter, panel), "marketing" bila halaman promosi (hero, tagline, CTA daftar, testimoni) tanpa layar aplikasi yang jelas;
@@ -105,7 +231,7 @@ ${app ? `Brief ini layar APLIKASI (${cls.screenType}), jadi bedakan UI aplikasi 
 - structure (hanya bila ui = "app"; baca dari layar aplikasinya, bukan dari halaman pembungkusnya): {"nav":"sidebar|topbar|sidebar+topbar|none","columns":<jumlah kolom panel di isi utama>,"rows":[{"kinds":[<jenis panel dari kiri ke kanan>]}],"density":"low|medium|high","patterns":[<dari: table, list, cards, chips, status-chips, search, filters, tabs, pagination, empty-state, loading, avatars, chart>]}; jenis panel: kpi-row, kpi, table, list, schedule, chart, detail, form, card, cards, media; rows urut dari atas;
 - notes (1 kalimat): pola aplikasi yang layak ditiru (navigasi, grid, kepadatan, tabel/daftar/kartu, filter, keadaan kosong/memuat, chip status).
 Untuk brief aplikasi, "fit" dan "layout" halaman pemasaran tanpa layar aplikasi maksimal 4.
-` : ''}Balas HANYA JSON: {"scores":[{"i":<nomor kandidat>,"fit":n,"quality":n,"distinct":n,"generic":n,"layout":n,"typography":n,"details":n,"reason":"…","take":"…"${app ? ',"ui":"app|marketing","uiWhere":"page|image|none","structure":{…},"notes":"…"' : ''}}]}
+` : ''}Balas HANYA JSON: {"scores":[{"i":<nomor kandidat>,"fit":n,"quality":n,"distinct":n,"generic":n,"layout":n,"typography":n,"details":n,"shipped":true|false,"reason":"…","take":"…"${app ? ',"ui":"app|marketing","uiWhere":"page|image|none","structure":{…},"notes":"…"' : ''}}]}
 ${taste ? `\n${taste}\nPakai selera pemilik ini saat menilai: naikkan kandidat yang punya kualitas yang disukai, turunkan yang mirip hal yang tidak disukai.\n` : ''}Kandidat:
 ${list.map((c, i) => `${i + 1}. ${c.name} (${c.url})${c.kind ? ` [sumber: ${KIND_LABEL_ID[c.kind] || c.kind}]` : ''} — ${c.metricsLine}${c.imageNote ? ` — ${c.imageNote}` : ''}`).join('\n')}`;
 }
@@ -249,7 +375,7 @@ export function cleanCandidates(list, { max = 8, skipHosts = [], app = false } =
     // documents and downloads are not pages that can be rendered and measured
     if (/\.(pdf|zip|docx?|pptx?|xlsx?|png|jpe?g|gif|webp|mp4|mov)$/i.test(u.pathname)) continue;
     // one per domain (local pages, e.g. mock/demo, are told apart by path)
-    const key = host === 'localhost' || host === '127.0.0.1' ? u.href : host;
+    const key = host === 'localhost' || host === '127.0.0.1' || (app && appGallery) ? u.href : host;
     if (seen.has(key)) continue;
     seen.add(key);
     const kind = SOURCE_KINDS.includes(c.kind) ? c.kind : appGallery ? 'gallery' : guessKind(u);
@@ -289,9 +415,12 @@ Per referensi isi:
 - rhythm: bagaimana bentuk section berganti sepanjang halaman (sebut 4-8 bentuk berurutan)
 - motion: petunjuk gerak yang terlihat (bila ada), atau "-"
 - moves: 3-5 "jurus khas" konkret yang bisa ditiru DENGAN CARA SENDIRI di brief ini (kalimat perintah bahasa Indonesia, spesifik, bukan "pakai desain modern"); contoh: "Layar pertama: jendela produk selebar penuh berisi hasil yang hampir jadi, judul pendek di atasnya", "Satu bidang warna penuh untuk ajakan penutup"
-- palette: 2-5 warna [{"hex":"#…","job":"tugasnya"}]
+- palette: 3-6 warna yang benar-benar terlihat, termasuk latar dan tinta [{"hex":"#…","job":"tugasnya (latar, tinta, aksi, sorotan, …)","area":"besar|sedang|kecil"}]
+- typePairing: pasangan huruf yang TERLIHAT {"display":"karakter huruf judul (mis. serif kontras tinggi, grotesk rapat tebal, geometris bulat, mono)","text":"karakter huruf isi","contrast":"bagaimana judul dan isi dibedakan (ukuran, berat, keluarga, kapital, tracking)","case":"normal|kapital|campur"}
+- skeleton: kerangka halaman dari atas ke bawah, 5-10 bagian [{"kind":"hero|logos|feature-grid|bento|showcase|split|steps|metrics|testimonial|pricing|faq|cta|footer|gallery|comparison|story","note":"isi + bentuknya, 4-10 kata"}]
+- focal: SATU perangkat fokus halaman (benda visual yang paling diingat, mis. "jendela produk miring di atas medan cahaya", "kolase sumber → hasil dengan garis penunjuk") dan di mana letaknya
 - colorful: true bila halaman memakai warna lebih dari sekadar satu aksen kecil; gradients: true bila gradien/mesh dipakai dengan sengaja
-${taste ? `\n${taste}\n` : ''}Balas HANYA JSON: {"refs":[{"i":<nomor>,"hero":"…","color":"…","imagery":"…","imageryNote":"…","depth":"…","showcase":"rendah|sedang|tinggi","showcaseNote":"…","rhythm":["…"],"motion":"…","moves":["…"],"palette":[{"hex":"#…","job":"…"}],"colorful":bool,"gradients":bool}]}
+${taste ? `\n${taste}\n` : ''}Balas HANYA JSON: {"refs":[{"i":<nomor>,"hero":"…","color":"…","imagery":"…","imageryNote":"…","depth":"…","showcase":"rendah|sedang|tinggi","showcaseNote":"…","rhythm":["…"],"motion":"…","moves":["…"],"palette":[{"hex":"#…","job":"…","area":"…"}],"typePairing":{"display":"…","text":"…","contrast":"…","case":"…"},"skeleton":[{"kind":"…","note":"…"}],"focal":"…","colorful":bool,"gradients":bool}]}
 Referensi:
 ${refs.map((r, i) => `${i + 1}. ${r.name} (${r.url})${r.roles?.length ? ` — peran: ${r.roles.join(', ')}` : ''} — ${r.imageNote || ''}`).join('\n')}`;
 }
@@ -311,7 +440,10 @@ export function normalizeSignature(x) {
     rhythm: (Array.isArray(x.rhythm) ? x.rhythm : []).map((r) => str(r, 60)).filter(Boolean).slice(0, 10),
     motion: str(x.motion, 160),
     moves: (Array.isArray(x.moves) ? x.moves : []).map((m) => str(m, 220)).filter(Boolean).slice(0, 5),
-    palette: (Array.isArray(x.palette) ? x.palette : []).map((p) => ({ hex: hex(p?.hex), job: str(p?.job, 80) })).filter((p) => p.hex).slice(0, 5),
+    palette: (Array.isArray(x.palette) ? x.palette : []).map((p) => ({ hex: hex(p?.hex), job: str(p?.job, 80), ...(['besar', 'sedang', 'kecil'].includes(p?.area) ? { area: p.area } : {}) })).filter((p) => p.hex).slice(0, 6),
+    typePairing: x.typePairing && typeof x.typePairing === 'object' ? { display: str(x.typePairing.display, 120), text: str(x.typePairing.text, 120), contrast: str(x.typePairing.contrast, 160), case: ['normal', 'kapital', 'campur'].includes(x.typePairing.case) ? x.typePairing.case : 'normal' } : null,
+    skeleton: (Array.isArray(x.skeleton) ? x.skeleton : []).map((k) => ({ kind: str(k?.kind, 24).toLowerCase(), note: str(k?.note, 90) })).filter((k) => k.kind).slice(0, 12),
+    focal: str(x.focal, 220),
     colorful: !!x.colorful,
     gradients: !!x.gradients,
   };

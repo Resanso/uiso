@@ -40,6 +40,14 @@ function Research({ R, pinned, busy, onChoose, onPin }) {
         ))}
       </ol>
       {R.status === 'gagal' && <div className="de-check error">{R.error}</div>}
+      {R.pool && (
+        <div className="de-chips" data-testid="research-pool" title={Object.entries(R.pool.byStrategy || {}).map(([k, v]) => `${k}: ${v}`).join(' · ')}>
+          <span className="tag">{R.pool.found} ditemukan</span>
+          {R.pool.rejected ? <span className="tag muted">{R.pool.rejected} ditolak (template/artikel)</span> : null}
+          <span className="tag">{R.pool.captured} tertangkap</span>
+          <span className="tag ok">{R.pool.passed} lolos mutu</span>
+        </div>
+      )}
       {R.chosen && (
         <div className="de-chosen" data-testid="research-chosen">
           <strong>Dipilih:</strong> {R.chosen.text}
@@ -186,6 +194,25 @@ function SpecView({ spec, onApply }) {
   const b = spec.components.button;
   return (
     <div className="de-spec" data-testid="spec">
+      {spec.look && (
+        <div className="de-look" data-testid="spec-look">
+          <div className="de-sub">Look (pustaka selera{spec.look.by === 'model' ? ', dipilih art director model' : spec.look.by === 'pemilik' ? ', dipilih pemilik' : ''})</div>
+          <div className="de-look-row">
+            <span className="de-look-sample" style={{ fontFamily: `"${spec.look.pair.display}", serif`, fontWeight: spec.look.pair.displayWeight, letterSpacing: `${spec.look.pair.track}em` }}>
+              Aa
+            </span>
+            <span className="de-look-swatches">
+              {[spec.look.world.accent, ...(spec.look.world.roles || []).map((r) => r.hex)].map((h) => (
+                <span key={h} className="de-swatch" style={{ background: h }} title={h} />
+              ))}
+            </span>
+          </div>
+          <div className="de-meta">
+            {spec.look.pair.name} · {spec.look.world.name} ({spec.look.world.theme})
+          </div>
+          {spec.look.reason && <div className="de-reason">{spec.look.reason}</div>}
+        </div>
+      )}
       <div className="de-sub">Tipografi</div>
       <div className="de-type">
         {spec.type.scale.map((s) => (

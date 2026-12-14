@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../docstore.js';
 import { captureReference } from './research.js';
-import { buildSpec } from './spec.js';
+import { buildSpec, applyLook, mapFont } from './spec.js';
+import { scoreLooks, lookShortlistText, lookPickPrompt, resolveLook, FONT_PAIRS, COLOR_WORLDS } from './looks.js';
 import { critique, critiqueText } from './critique.js';
 import { probeDoc, measure, sliceImage } from '../layout.js';
 import { topLevelOf } from '../../shared/doc.js';
 import { RULES_TEXT } from './rules.js';
-import { signaturePrompt, normalizeSignature, classifyPrompt, discoverPrompt, discoverAppPrompt, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES, isAppBrief, uiClass, appAdjust, KIND_LABEL_ID } from './discover.js';
+import { signaturePrompt, normalizeSignature, classifyPrompt, strategyPrompt, strategiesForCls, mergeCandidates, postQuality, poolStats, QUALITY, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES, isAppBrief, uiClass, appAdjust, KIND_LABEL_ID } from './discover.js';
 import { normalizeStructure, structureText } from './structure.js';
 import { RESEARCH_MODELS } from './llm.js';
 import { TasteLibrary } from './taste.js';
@@ -22,7 +23,7 @@ import { photosInDoc } from './assets.js';
 import { planPrompt, normalizeDirections, fallbackDirections, DIRECTION_CRITERIA } from './explore.js';
 
 // research made by an older pipeline (no app-UI classification / structure) is redone, never reused
-export const CACHE_VERSION = 3;
+export const CACHE_VERSION = 4;
 const CACHE_DAYS = 14;
 // brief → screen type without a model (mock mode, or when the classifier fails)
 export function heuristicClassify(brief) {
@@ -65,7 +66,7 @@ export class DesignEngine {
   }
   publicState() {
     const { refs, selected, spec, settings, critiques, runs, research, pinned } = this.s;
-    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null };
+    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null, look: this.s.look || null };
   }
   emit(extra = {}) {
     this.broadcast({ type: 'design', state: this.publicState(), ...extra });
@@ -175,6 +176,7 @@ export class DesignEngine {
     this.busy = 'riset referensi';
     const t0 = Date.now();
     const prevForced = {};
+    this.s.look = null; // a new brief chooses its own look
     const R = (this.s.research = { v: CACHE_VERSION, brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], queries: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
     const step = (text) => {
       R.steps.push({ ms: Date.now() - t0, text });
@@ -218,12 +220,14 @@ export class DesignEngine {
       const cached = force || candidates ? null : this.readCache(R.category);
       if (cached) {
         R.candidates = cached.candidates;
+        R.rejected = cached.rejected || [];
+        R.pool = cached.pool || poolStats(R.candidates, R.rejected);
         R.cached = true;
         step(`Memakai riset tersimpan untuk kategori ini (${new Date(cached.at).toLocaleDateString('id-ID')}, ${cached.candidates.filter((c) => c.status === 'ok').length} referensi terukur).`);
       } else {
         // capture + measure + rank one batch of candidates (first pass, then an optional second pass)
         const evaluate = async (list) => {
-          await pool(list, 3, async (c) => {
+          await pool(list, 4, async (c) => {
             if (signal?.aborted) return;
             c.status = 'menangkap';
             this.emit();
@@ -247,28 +251,35 @@ export class DesignEngine {
           if (!ok.length) return;
           if (this.llm) {
             step(app ? `Menilai ${ok.length} kandidat: UI aplikasi nyata atau pemasaran, kecocokan dengan brief, dan struktur layarnya…` : `Menilai ${ok.length} kandidat terhadap brief dan kualitas non-generik…`);
-            const images = [];
-            for (const c of ok) {
-              const f = path.join(this.refsDir, c.refId, 'view.jpg');
-              const r = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 640, sliceHeight: 960, maxSlices: 1 });
-              images.push(r.slices[0]);
-              c.imageNote = `gambar ${images.length} = halaman`;
-              const u = path.join(this.refsDir, c.refId, 'ui.jpg');
-              if (app && fs.existsSync(u)) {
-                const ru = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(u).toString('base64')}`, { targetWidth: 960, sliceHeight: 1400, maxSlices: 1 });
-                images.push(ru.slices[0]);
-                c.imageNote += `, gambar ${images.length} = crop UI (screenshot terbesar di halaman)`;
-              }
-            }
-            try {
-              const r = await call({ prompt: rankPrompt(cls, brief, ok, this.taste.text(brief)) + '\nGambar dilampirkan berurutan sesuai catatan "gambar N" tiap kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
-              const scores = parseJson(r.text)?.scores || [];
-              ok.forEach((c, i) => {
-                c.llm = scores.find((x) => Number(x.i) === i + 1) || null;
-              });
-            } catch (e) {
-              step('Penilaian model gagal, memakai skor terukur saja: ' + e.message);
-            }
+            // ranked in batches of 8 (a pool of 16 candidates with page + UI crops is too many images for one call)
+            const batches = [];
+            for (let i = 0; i < ok.length; i += 8) batches.push(ok.slice(i, i + 8));
+            await Promise.all(
+              batches.map(async (batch) => {
+                const images = [];
+                for (const c of batch) {
+                  const f = path.join(this.refsDir, c.refId, 'view.jpg');
+                  const r = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`, { targetWidth: 640, sliceHeight: 960, maxSlices: 1 });
+                  images.push(r.slices[0]);
+                  c.imageNote = `gambar ${images.length} = halaman`;
+                  const u = path.join(this.refsDir, c.refId, 'ui.jpg');
+                  if (app && fs.existsSync(u)) {
+                    const ru = await sliceImage(`data:image/jpeg;base64,${fs.readFileSync(u).toString('base64')}`, { targetWidth: 960, sliceHeight: 1400, maxSlices: 1 });
+                    images.push(ru.slices[0]);
+                    c.imageNote += `, gambar ${images.length} = crop UI (screenshot terbesar di halaman)`;
+                  }
+                }
+                try {
+                  const r = await call({ prompt: rankPrompt(cls, brief, batch, this.taste.text(brief)) + '\nGambar dilampirkan berurutan sesuai catatan "gambar N" tiap kandidat.', images, model: RESEARCH_MODELS.judge, maxTurns: 1 });
+                  const scores = parseJson(r.text)?.scores || [];
+                  batch.forEach((c, i) => {
+                    c.llm = scores.find((x) => Number(x.i) === i + 1) || null;
+                  });
+                } catch (e) {
+                  step('Penilaian model gagal, memakai skor terukur saja: ' + e.message);
+                }
+              }),
+            );
           }
           for (const c of ok) {
             const t = combineScore(c.llm, c.heur);
@@ -302,44 +313,67 @@ export class DesignEngine {
             if (app) c.reason += ` [${c.ui === 'app' ? `UI aplikasi${c.uiWhere === 'image' ? ', dari screenshot' : ', halaman langsung'}` : c.ui === 'none' ? 'tanpa layar aplikasi' : 'pemasaran'} · ${KIND_LABEL_ID[c.kind] || c.kind || 'sumber ?'}${adj ? ` · ${adj > 0 ? '+' : ''}${adj} untuk brief aplikasi` : ''}]`;
           }
         };
-        let list = candidates;
-        if (!list && this.llm) {
-          step(app ? 'Mencari layar aplikasi nyata (pusat bantuan, docs, changelog, demo publik, galeri layar aplikasi, tur produk) via pencarian web…' : `Mencari UI nyata yang sudah rilis (galeri situs nyata + situs produk sekategori) via pencarian web…`);
-          list = parseJson((await call({ prompt: app ? discoverAppPrompt(cls) : discoverPrompt(cls), model: RESEARCH_MODELS.judge, web: true, maxTurns: 16 })).text)?.candidates;
-        }
-        if (!list && this.mockCandidates) {
+        // quality gate after capture + ranking: shipped, relevant, scored; the pool is topped up until it holds
+        // QUALITY.target references that pass (or the passes run out)
+        const gate = (list) => {
+          for (const c of list) {
+            const q = postQuality(c, { app });
+            c.quality = q.ok ? 'lolos' : 'ditolak';
+            c.qualityNote = q.reason;
+          }
+        };
+        const passed = () => R.candidates.filter((c) => c.quality === 'lolos').length;
+        R.rejected = [];
+        // one web-search call per strategy, in parallel; merged per product
+        const discover = async (skipHosts = [], round = 1) => {
+          const strategies = strategiesForCls(cls);
+          step(`${round === 1 ? 'Mencari' : `Isi ulang ${round - 1}: mencari lagi`} UI nyata dari ${strategies.length} sudut sekaligus: ${strategies.map((s) => s.label).join(', ')}…`);
+          const lists = await Promise.all(
+            strategies.map(async (st) => {
+              try {
+                const r = await call({ prompt: strategyPrompt(cls, st, { max: round === 1 ? 6 : 5, skipHosts }), model: RESEARCH_MODELS.judge, web: true, maxTurns: app ? 20 : 12 });
+                return { strategy: st.key, list: parseJson(r.text)?.candidates || [] };
+              } catch (e) {
+                step(`Pencarian "${st.label}" gagal: ${e.message}`);
+                return { strategy: st.key, list: [] };
+              }
+            }),
+          );
+          return mergeCandidates(lists, { max: round === 1 ? 16 : 10, app, skipHosts });
+        };
+        let found;
+        if (candidates) found = mergeCandidates([{ strategy: 'tes', list: candidates }], { max: 16, app });
+        else if (this.llm) found = await discover();
+        else if (this.mockCandidates) {
           // mock mode searches the local demo pages; the feed still shows what is being looked for
           R.queries.push({ ms: Date.now() - t0, kind: 'search', text: `${cls.productType} ${cls.screenType} (halaman demo lokal)` });
           this.emit();
-          list = this.mockCandidates(cls);
-        }
-        const found = cleanCandidates(list || [], { max: 8, app });
-        if (!found.length) throw new Error('Riset tidak menemukan kandidat UI nyata. Tambahkan referensi sendiri atau ulangi dengan brief yang lebih spesifik.');
-        R.candidates = found.map((c) => ({ ...c, status: 'antre' }));
-        step(`${found.length} kandidat ditemukan: ${found.map((c) => `${c.name} (${KIND_LABEL_ID[c.kind] || c.kind})`).join(', ')}. Menangkap dan mengukur…`);
+          found = mergeCandidates([{ strategy: 'demo', list: this.mockCandidates(cls) }], { max: 16, app });
+        } else found = { pool: [], rejected: [] };
+        R.rejected.push(...found.rejected);
+        if (!found.pool.length) throw new Error('Riset tidak menemukan kandidat UI nyata. Tambahkan referensi sendiri atau ulangi dengan brief yang lebih spesifik.');
+        R.candidates = found.pool.map((c) => ({ ...c, status: 'antre' }));
+        step(`${found.pool.length} kandidat unik ditemukan${found.rejected.length ? ` (${found.rejected.length} ditolak sebelum ditangkap: template, artikel, atau duplikat produk)` : ''}: ${found.pool.map((c) => `${c.name} (${KIND_LABEL_ID[c.kind] || c.kind})`).join(', ')}. Menangkap dan mengukur…`);
         await evaluate(R.candidates);
-        // app briefs: too few real app screens → a second, stricter search for pages proven to show the app
-        const appCount = () => R.candidates.filter((c) => c.status === 'ok' && c.ui === 'app').length;
-        if (app && this.llm && !candidates && appCount() < 2 && !signal?.aborted) {
-          const tried = R.candidates.map((c) => c.host);
-          step(`Baru ${appCount()} kandidat yang menampilkan layar aplikasi nyata. Riset tahap 2: mencari halaman yang terbukti memuat screenshot aplikasi (diperiksa dengan WebFetch)…`);
-          let more = null;
-          try {
-            more = parseJson((await call({ prompt: discoverAppPrompt(cls, { max: 6, skipHosts: tried, second: true }), model: RESEARCH_MODELS.judge, web: true, maxTurns: 28 })).text)?.candidates;
-          } catch (e) {
-            step('Riset tahap 2 gagal: ' + e.message);
-          }
-          const extra = cleanCandidates(more || [], { max: 6, app, skipHosts: tried }).map((c) => ({ ...c, status: 'antre', pass: 2 }));
-          if (extra.length) {
-            step(`Tahap 2: ${extra.length} kandidat baru: ${extra.map((c) => `${c.name} (${KIND_LABEL_ID[c.kind] || c.kind})`).join(', ')}. Menangkap dan menilai…`);
-            R.candidates.push(...extra);
-            this.emit();
-            await evaluate(extra);
-          }
+        gate(R.candidates);
+        // top-up: too few references passed the quality gate → search again, skipping the products already tried
+        for (let round = 2; round <= 3 && this.llm && !candidates && passed() < QUALITY.target && !signal?.aborted; round++) {
+          step(`Baru ${passed()} dari ${R.candidates.length} kandidat lolos mutu (target ${QUALITY.target}). Riset isi ulang…`);
+          const more = await discover(R.candidates.map((c) => c.host), round);
+          R.rejected.push(...more.rejected);
+          const extra = more.pool.map((c) => ({ ...c, status: 'antre', pass: round }));
+          if (!extra.length) break;
+          step(`Isi ulang: ${extra.length} kandidat baru: ${extra.map((c) => `${c.name} (${KIND_LABEL_ID[c.kind] || c.kind})`).join(', ')}. Menangkap dan menilai…`);
+          R.candidates.push(...extra);
+          this.emit();
+          await evaluate(extra);
+          gate(extra);
         }
+        R.pool = poolStats(R.candidates, R.rejected);
+        step(`Kolam referensi: ${R.pool.found} ditemukan, ${R.pool.rejected} ditolak sebelum ditangkap, ${R.pool.captured} tertangkap, ${R.pool.passed} lolos mutu.`);
         if (!R.candidates.some((c) => c.status === 'ok')) throw new Error('Tidak ada kandidat yang bisa ditangkap (robots.txt, login, atau gagal dimuat).');
         R.candidates.sort((a, b) => (b.total || -1) - (a.total || -1));
-        this.writeCache(R.category, { v: CACHE_VERSION, at: R.at, cls, candidates: R.candidates });
+        this.writeCache(R.category, { v: CACHE_VERSION, at: R.at, cls, candidates: R.candidates, rejected: R.rejected, pool: R.pool });
       }
       this.chooseFromResearch();
       // what makes each chosen reference good beyond its numbers (hero, colour moments, imagery, depth…)
@@ -350,6 +384,15 @@ export class DesignEngine {
           this.buildSpec();
         } catch (e) {
           step('Ciri khas referensi gagal dibaca: ' + e.message);
+        }
+      }
+      // taste engine: one font pairing + one colour world for this brief (library + references + owner taste)
+      if (!signal?.aborted) {
+        try {
+          const look = await this.chooseLook({ call: this.llm ? call : null, brief, cls });
+          step(`Look dipilih (${look.by === 'model' ? 'art director model dari daftar pendek' : 'skor pustaka'}): huruf ${look.pair.name}, dunia warna ${look.world.name}. ${look.reason}`);
+        } catch (e) {
+          step('Pemilihan look gagal, spesifikasi memakai font/warna referensi: ' + e.message);
         }
       }
       R.status = 'selesai';
@@ -372,7 +415,8 @@ export class DesignEngine {
     const R = this.s.research;
     if (!R?.candidates?.length) return;
     const pinned = (this.s.pinned || []).filter((id) => this.s.refs.some((r) => r.id === id));
-    const cands = R.candidates.filter((c) => c.refId).map((c) => ({ id: c.refId, ok: c.status === 'ok', total: c.total || 0, llm: c.llm, pinned: pinned.includes(c.refId), boost: c.boost }));
+    const anyPassed = R.candidates.some((c) => c.quality === 'lolos');
+    const cands = R.candidates.filter((c) => c.refId).map((c) => ({ id: c.refId, ok: c.status === 'ok' && (!anyPassed || c.quality === 'lolos'), total: c.total || 0, llm: c.llm, pinned: pinned.includes(c.refId), boost: c.boost }));
     for (const id of pinned) if (!cands.some((c) => c.id === id)) cands.push({ id, ok: true, total: 70, llm: null, pinned: true });
     const { ids, roles } = selectReferences(cands, { forced: R.forced || {} });
     const nameOf = (id) => this.s.refs.find((r) => r.id === id)?.name || id;
@@ -434,13 +478,55 @@ export class DesignEngine {
     });
     this.save();
   }
+  /**
+   * Taste engine: score the library's font pairings and colour worlds (plus ones derived from the chosen
+   * references) for this brief, let the model pick from the short list (when available), store and apply.
+   */
+  async chooseLook({ call = null, brief = this.s.research?.brief || '', cls = this.s.research?.cls || {} } = {}) {
+    const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
+    const surface = this.s.settings.surface || cls.screenType || 'landing';
+    const scored = scoreLooks({ cls, brief, refs, taste: this.taste.list(), surface, mapFont });
+    let pick = null;
+    if (call) {
+      const refsText = refs
+        .filter((r) => r.signature)
+        .map((r) => `${r.name}: huruf ${r.signature.typePairing ? `${r.signature.typePairing.display} / ${r.signature.typePairing.text}` : r.metrics?.type?.headingFamily || '?'}; warna ${r.signature.palette.map((p) => `${p.hex} ${p.job}`).join(', ')}`)
+        .join(' | ');
+      try {
+        const r = await call({ prompt: lookPickPrompt({ brief, cls, refsText, taste: this.taste.text(brief), shortlist: lookShortlistText(scored) }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
+        pick = parseJson(r.text);
+      } catch {}
+    }
+    const look = resolveLook(scored, pick);
+    look.at = new Date().toISOString();
+    look.shortlist = { pairs: scored.pairs.slice(0, 6).map((p) => ({ id: p.id, name: p.name, score: p.score })), worlds: scored.worlds.slice(0, 6).map((c) => ({ id: c.id, name: c.name, score: c.score })) };
+    this.s.look = look;
+    this.buildSpec();
+    return look;
+  }
+  /** Owner override: a pairing and/or world by id (from the library or the last short list). null clears the look. */
+  setLook({ pair = null, world = null } = {}) {
+    if (!pair && !world) {
+      this.s.look = null;
+      this.buildSpec();
+      return null;
+    }
+    const cur = this.s.look || {};
+    const P = FONT_PAIRS.find((x) => x.id === pair) || (pair ? null : cur.pair);
+    const C = COLOR_WORLDS.find((x) => x.id === world) || (world ? null : cur.world);
+    if (!P || !C) throw new Error('Pasangan huruf atau dunia warna tidak dikenal.');
+    this.s.look = { ...cur, pair: P, world: C, by: 'pemilik', reason: 'Dipilih pemilik.' };
+    this.buildSpec();
+    return this.s.look;
+  }
   buildSpec() {
     const refs = this.s.selected.map((id) => this.s.refs.find((r) => r.id === id)).filter(Boolean);
     const { surface, theme, brand } = this.s.settings;
     // roles from the automatic research, while its chosen set is still the selection
     const ch = this.s.research?.chosen;
     const roles = ch && ch.ids.length === this.s.selected.length && ch.ids.every((id) => this.s.selected.includes(id)) ? ch.roles : null;
-    this.s.spec = buildSpec(refs, { surface, theme, brand, roles });
+    const base = buildSpec(refs, { surface, theme, brand, roles });
+    this.s.spec = this.s.look ? applyLook(base, this.s.look, { theme, brand }) : base;
     this.save();
     this.emit();
     return this.s.spec;
@@ -543,7 +629,18 @@ export class DesignEngine {
     const surface = this.s.spec?.surface || 'landing';
     if (!this.llm) return fallbackDirections(surface);
     const spec = this.s.spec;
-    const specText = spec ? `${spec.type?.scale?.map((x) => `${x.role} ${x.size}`).join(', ') || ''}; fonts ${spec.fonts?.heading}/${spec.fonts?.body}; colour roles: ${(spec.color?.roles || []).map((r) => `${r.hex} ${r.job}`).join('; ')}` : '';
+    const look = spec?.look;
+    const tok = (k) => spec?.color?.tokens?.[k]?.[spec.theme === 'dark' ? 'dark' : 'light'];
+    const specText = spec
+      ? [
+          `${spec.type?.scale?.map((x) => `${x.role} ${x.size}`).join(', ') || ''}; fonts ${spec.fonts?.heading}/${spec.fonts?.body}; colour roles: ${(spec.color?.roles || []).map((r) => `${r.hex} ${r.job}`).join('; ')}`,
+          look ? `LOOK (fixed by the taste engine, every direction uses it): type pairing ${look.pair.name} (display ${look.pair.display} w${look.pair.displayWeight}, tracking ${look.pair.track}em; text ${look.pair.text}); colour world ${look.world.name}, ${spec.theme} ground ${tok('bg')}, text ${tok('text')}, action ${tok('accent')}${(spec.color.roles || []).map((r) => `, ${r.hex} = ${r.job}`).join('')}. Directions differ in composition, scale, imagery and WHERE the colour roles take area, not in fonts or palette.` : '',
+          spec.extract?.skeleton?.length ? `Reference skeleton (${spec.extract.skeletonFrom}): ${spec.extract.skeleton.map((k) => k.kind).join(' → ')}` : '',
+          spec.extract?.focal ? `Reference focal device (${spec.extract.focal.from}): ${spec.extract.focal.device}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : '';
     try {
       const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief), surface }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
       return normalizeDirections(parseJson(r.text), surface);

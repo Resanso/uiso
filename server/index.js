@@ -17,7 +17,7 @@ import { ChatLogFile, pushCompact } from './chatlog.js';
 import { mountDesignEngine } from './design/routes.js';
 import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
-import { brandSafeSpec } from './design/brand.js';
+import { brandSafeSpec, freePrefix } from './design/brand.js';
 import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, ownerNotesText, pageNameFor, betterRound, shouldRestore } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
@@ -298,11 +298,13 @@ app.post('/api/chat', async (req, res) => {
       }
       // a project with existing screens: the new spec inherits the brand and never re-values their tokens
       const existing = store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && !t.reusable);
-      const safe = brandSafeSpec(de.s.spec, store.doc, existing);
+      // a fresh landing with its own look keeps the old screens intact through its own token namespace
+      const ownLook = !!(engine.fresh && de.s.spec?.look && (de.s.spec.surface || 'landing') === 'landing');
+      const safe = brandSafeSpec(de.s.spec, store.doc, existing, ownLook ? { prefix: freePrefix(store.doc, 'look'), inheritBrand: false } : {});
       if (safe.spec !== de.s.spec) {
         de.s.spec = safe.spec;
         de.save();
-        emit({ type: 'status', text: `Token proyek dijaga: ${safe.inherited.length} token warna/font mengikuti brand proyek${safe.namespaced.length ? `; skala layar baru memakai $${safe.prefix}.${safe.namespaced.join('/$' + safe.prefix + '.')}.*` : ''} (${existing.length} layar lama tetap utuh).` });
+        emit({ type: 'status', text: ownLook ? `Look baru untuk layar ini di namespace $${safe.prefix}.* (${safe.namespaced.join(', ')}); ${existing.length} layar lama tetap utuh.` : `Token proyek dijaga: ${safe.inherited.length} token warna/font mengikuti brand proyek${safe.namespaced.length ? `; skala layar baru memakai $${safe.prefix}.${safe.namespaced.join('/$' + safe.prefix + '.')}.*` : ''} (${existing.length} layar lama tetap utuh).` });
       }
       eng = await de.briefing({ maxRounds: Number(engine.maxRounds) || undefined });
       await mutate('Design engine: token spesifikasi', (d) => D.setVariables(d, de.s.spec.variables), 'ai');

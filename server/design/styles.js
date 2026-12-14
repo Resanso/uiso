@@ -112,6 +112,66 @@ export const STYLES = [
     color: 'Two grounds with jobs (story vs product), one action colour shared by both.',
     depth: 'Product side has depth (shadows, haze); story side is flat.',
   },
+  {
+    name: 'Editorial Serif Manifesto',
+    identity: 'A point of view set like a magazine cover: one large serif statement, then evidence laid out like a feature story.',
+    composition: 'Oversized serif headline across 8–10 columns with a short deck below; a wide product or photo plate breaking the grid; pull quotes and numbered chapters; generous margins and a narrow reading column for prose.',
+    type: 'High-contrast or reading serif display (Instrument Serif, Newsreader, Fraunces) against a tight grotesque for UI and labels; italics for emphasis.',
+    imagery: 'One plate per chapter: Showcase of the product at full width or a graded Photos() set; captions in small caps.',
+    color: 'Paper or deep ink ground, ink text, one signal colour for links and the call to action, a second only for highlights in the product.',
+    depth: 'Flat; rules and margins carry the structure.',
+    looks: { pairs: ['instrument-serif-inter', 'newsreader-geist', 'fraunces-manrope'], worlds: ['paper-signal', 'studio-dusk'] },
+  },
+  {
+    name: 'Terminal Native',
+    identity: 'For people who live in the terminal: the product speaks in commands, logs and diffs; the page reads like a well-made CLI.',
+    composition: 'Hero: a command typed in a large terminal window with its real output streaming below; sections as numbered commands; code and result side by side; a changelog-like timeline.',
+    type: 'Mono for display and commands (JetBrains Mono, Geist Mono), neutral sans for prose.',
+    imagery: 'Native terminal and code blocks with syntax colour roles, Showcase of results; no stock photos.',
+    color: 'Green-black or graphite ground, one bright signal (green/lime) for success and actions, a warm colour for warnings.',
+    depth: 'Hairlines and a faint scanline/dot grid; glow only on the active line.',
+    looks: { pairs: ['mono-led', 'geist-mono', 'space-plex'], worlds: ['forest-terminal', 'graphite-lime'] },
+  },
+  {
+    name: 'Gallery Wall',
+    identity: 'The outputs ARE the pitch: a wall of finished work, curated like an exhibition, with the tool quietly labelled.',
+    composition: 'Hero: a dense, unequal masonry of finished results (6–12 pieces) with the headline set into a calm gap; later sections pick one piece and show how it was made (source → result).',
+    type: 'Confident grotesque or wide display for the title, small precise labels for each piece (name, source, score).',
+    imagery: 'Many Showcase() results and Photos() at different scales, one grade; labels as small tags.',
+    color: 'Neutral ground that lets the work carry the colour; one action colour; labels in ink.',
+    depth: 'Soft shadows on pieces, slight overlap; no glass.',
+    looks: { pairs: ['bricolage-instrument', 'syne-inter', 'schibsted-hanken'], worlds: ['porcelain-signal', 'swiss-red', 'studio-dusk'] },
+  },
+  {
+    name: 'Cinematic Chapters',
+    identity: 'A dark, filmic scroll: each section is a full-bleed chapter with one image, one line and one proof.',
+    composition: 'Full-bleed dark chapters with a single focal visual each; large type set low on the frame; a bright interlude band for proof; the closing chapter returns to the opening image.',
+    type: 'Tight grotesque or serif display at large size with negative tracking; small spaced caps for chapter labels.',
+    imagery: 'Large graded Photos() or a lit product Showcase inside a Goodie("haze"); never small thumbnails.',
+    color: 'Warm or cool near-black ground, one luminous accent, a highlight colour for numbers.',
+    depth: 'Glow and vignette around the focal object, grain over the ground.',
+    looks: { pairs: ['schibsted-hanken', 'instrument-serif-inter', 'archivo-poster'], worlds: ['ember-night', 'studio-dusk', 'deep-sea'] },
+  },
+  {
+    name: 'Playful Toybox',
+    identity: 'Friendly, tactile and a bit loud: rounded shapes, stickers and bright colour make the product approachable.',
+    composition: 'Big rounded cards in a loose grid, sticker-like badges, a hero with the product in a phone or window surrounded by playful shapes; short sentences.',
+    type: 'Wide rounded or geometric display (Unbounded, Plus Jakarta Sans 800), friendly sans body.',
+    imagery: 'Showcase in PhoneFrame, cut-out Photos(), native blob/star shapes.',
+    color: 'Light tinted ground, 3 bright colours each with a job (action, reward, info), dark ink text.',
+    depth: 'Hard offset shadows (no blur) and overlap.',
+    looks: { pairs: ['unbounded-onest', 'jakarta-solo'], worlds: ['candy-pop', 'aurora-light'] },
+  },
+  {
+    name: 'Data Observatory',
+    identity: 'Live numbers and charts are the hero: the product is proven by what it measures right now.',
+    composition: 'Hero: a large live chart or map with a few precise figures and a one-line claim; sections as instruments (KPI strip, table, timeline); dense but aligned.',
+    type: 'Grotesque or technical sans with tabular figures, mono for units and IDs.',
+    imagery: 'Native charts, gauges and tables built in the canvas; Showcase only for full screens.',
+    color: 'Deep blue or graphite ground, one data colour plus a warning colour and a success colour, each strictly one job.',
+    depth: 'Hairlines, subtle glow on the live series, no decorative shadows.',
+    looks: { pairs: ['space-plex', 'geist-mono', 'sora-inter'], worlds: ['deep-sea', 'ice-blueprint'] },
+  },
 ];
 
 export function styleList() {
@@ -121,7 +181,7 @@ export function styleList() {
 export function styleText(name) {
   const s = STYLES.find((x) => x.name.toLowerCase() === String(name || '').toLowerCase()) || STYLES.find((x) => x.name.toLowerCase().includes(String(name || '').toLowerCase()));
   if (!s) throw new Error(`Style "${name}" tidak ada. Pilihan: ${STYLES.map((x) => x.name).join(', ')}`);
-  return `STYLE ${s.name}\nIdentity: ${s.identity}\nComposition: ${s.composition}\nType: ${s.type}\nImagery: ${s.imagery}\nColour roles: ${s.color}\nDepth: ${s.depth}\nAdapt it: the subject, the researched references and any brand win over this archetype; it gives a vocabulary, not a template (no fixed section count).`;
+  return `STYLE ${s.name}\nIdentity: ${s.identity}\nComposition: ${s.composition}\nType: ${s.type}\nImagery: ${s.imagery}\nColour roles: ${s.color}\nDepth: ${s.depth}${s.looks ? `\nMatching looks in the taste library: pairings ${s.looks.pairs.join(', ')}; worlds ${s.looks.worlds.join(', ')} (when the spec already fixes a LOOK, that look wins).` : ''}\nAdapt it: the subject, the researched references and any brand win over this archetype; it gives a vocabulary, not a template (no fixed section count).`;
 }
 
 // ---------- goodies: backgrounds and textures as fills ----------

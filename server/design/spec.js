@@ -5,6 +5,7 @@ import { median } from './metrics.js';
 import { normalizeStructure, structureText } from './structure.js';
 import { signatureMoves } from './discover.js';
 import { hexToOklch, oklchStr, darkFor, chroma, lightness, contrast, toHex } from './color.js';
+import { FONT_WEIGHTS, clampWeight, onAccent } from './looks.js';
 
 const FONT_MAP = [
   [/^geist ?mono|^geistmono/i, 'Geist Mono'],
@@ -29,6 +30,9 @@ const FONT_MAP = [
 ];
 /** Map a measured family (often proprietary or a variable-font alias) to a Google Font we can load. */
 export function mapFont(name, fallback = 'Inter') {
+  // a measured family that is itself a loadable library font is kept as is
+  const exact = Object.keys(FONT_WEIGHTS).find((f) => f.toLowerCase() === String(name || '').trim().toLowerCase());
+  if (exact) return exact;
   const n = String(name || '').replace(/variable|var\b|display|text\b|web\b|\b\d+\b/gi, '').trim();
   for (const [re, f] of FONT_MAP) if (re.test(n) || re.test(name || '')) return f;
   return fallback;
@@ -250,11 +254,93 @@ export function buildSpec(refs, opts = {}) {
     for (const r of roles) spec.color.tokens[r.token.slice(6)] = { light: okl(r.hex), dark: okl(r.hex) };
     if (spec.signature.colorful) spec.color.accentShareMax = Math.max(spec.color.accentShareMax, 25);
   }
+  // ---- explicit extraction: palette, type pairing, layout skeleton, focal device (reach the design by name) ----
+  if (sigRefs.length) {
+    const L = sigRefs.find((r) => r.id === (roles?.layout || list[0].id)) || sigRefs[0];
+    const T = sigRefs.find((r) => r.id === roles?.type) || L;
+    const palette = [];
+    for (const r of sigRefs) for (const p of r.signature.palette || []) if (!palette.some((x) => deltaHex(x.hex, p.hex) < 0.06) && palette.length < 8) palette.push({ ...p, from: r.name });
+    const tp = T.signature.typePairing || sigRefs.find((r) => r.signature.typePairing)?.signature.typePairing;
+    spec.extract = {
+      palette,
+      type: tp ? { ...tp, from: T.name, measured: `${T.metrics.type.headingFamily || '?'} / ${T.metrics.type.bodyFamily || '?'}, judul w${T.metrics.type.displayWeight || '?'}` } : null,
+      skeleton: (L.signature.skeleton || []).slice(0, 10),
+      skeletonFrom: L.name,
+      focal: L.signature.focal ? { device: L.signature.focal, from: L.name } : sigRefs.find((r) => r.signature.focal) ? { device: sigRefs.find((r) => r.signature.focal).signature.focal, from: sigRefs.find((r) => r.signature.focal).name } : null,
+    };
+  }
   // rules follow the references: expressive colour and gradients are allowed when they use them
   spec.allow = { gradients: spec.signature?.gradients ? 6 : 1, colorful: !!spec.signature?.colorful };
   spec.variables = specVariables(spec);
   spec.markdown = specMarkdown(spec, list);
   return spec;
+}
+
+/**
+ * Apply a look from the taste engine (font pairing + colour world) to a spec built from references:
+ * fonts, display weight/tracking and the colour tokens/roles come from the look; sizes, spacing, radius,
+ * layout and the references' structure stay. A brand (accent/fonts) still wins.
+ */
+export function applyLook(spec, look, { theme = 'auto', brand = {} } = {}) {
+  if (!spec || !look?.pair || !look?.world) return spec;
+  const s = JSON.parse(JSON.stringify(spec));
+  const P = look.pair;
+  const C = look.world;
+  s.fonts = { ...s.fonts, heading: brand.heading || P.display, body: brand.body || P.text, mono: P.mono || s.fonts.mono || null };
+  const dw = clampWeight(s.fonts.heading, P.displayWeight);
+  // landing: the pairing sets the headline scale (display ≈ ratio × body); the reference may be timid
+  if ((s.surface || 'landing') === 'landing' && P.ratio && !s.mobile) {
+    const body = s.type.body;
+    const disp = s.type.scale.find((x) => x.role === 'display');
+    const want = LADDER.find((v) => v >= body * P.ratio) || 96;
+    if (disp && disp.size < want) {
+      const old = disp.size;
+      disp.size = want;
+      // the first heading moves up between body and display (≈ display × 0.55) when it was close to the old display
+      const h1 = s.type.scale.find((x) => x.role === 'h1');
+      if (h1 && h1.size < Math.round(want * 0.5)) h1.size = LADDER.find((v) => v >= want * 0.5) || h1.size;
+      s.type.display = want;
+      s.type.scale = s.type.scale.filter((x, i, a) => a.findIndex((y) => y.size === x.size) === i);
+      s.type.sizes = s.type.scale.map((x) => x.size);
+      s.type.lookScaled = { from: old, to: want, ratio: P.ratio };
+      if (s.fidelity?.type) s.fidelity.type.ratio = Math.round((want / body) * 100) / 100;
+    }
+  }
+  s.type.scale = s.type.scale.map((x) => {
+    if (x.role === 'display') return { ...x, weight: dw, letterSpacing: Math.round(P.track * x.size * 10) / 10 };
+    if (/^h\d$/.test(x.role)) return { ...x, weight: clampWeight(s.fonts.heading, x.size >= 28 ? dw : Math.min(dw, 600)), letterSpacing: x.size >= 28 ? Math.round(P.track * 0.6 * x.size * 10) / 10 : 0 };
+    return x;
+  });
+  // colour world: the world's own theme keeps its values; the other side is derived
+  const accent = toHex(brand.accent) || C.accent;
+  const v = {
+    bg: C.bg,
+    surface: C.surface || mix(C.bg, C.text, 0.04),
+    raised: C.raised || (C.theme === 'light' ? '#ffffff' : mix(C.bg, C.text, 0.08)),
+    text: C.text,
+    muted: C.muted || mix(C.text, C.bg, 0.38),
+    border: C.border || mix(C.bg, C.text, 0.12),
+    accent,
+  };
+  v.subtle = mix(toHex(v.muted) || C.text, C.bg, 0.3);
+  v['border-strong'] = mix(toHex(v.border) || C.text, C.text, 0.14);
+  v['accent-text'] = onAccent(accent, C.bg);
+  v['accent-soft'] = mix(C.bg, accent, C.theme === 'dark' ? 0.18 : 0.1);
+  const tokens = {};
+  for (const [k, val] of Object.entries(v)) {
+    const hex = toHex(val) || val;
+    tokens[k] = C.theme === 'light' ? { light: okl(hex), dark: darkFor(hex, k) } : { light: lightFor(hex, k), dark: okl(hex) };
+  }
+  const roles = (C.roles || []).slice(0, 3).map((r, i) => ({ token: `color.role-${i + 1}`, hex: r.hex, job: r.job, from: C.name }));
+  for (const r of roles) tokens[r.token.slice(6)] = { light: okl(r.hex), dark: okl(r.hex) };
+  s.color = { ...s.color, tokens, roles, refTheme: C.theme, accentShareMax: Math.max(s.color.accentShareMax, roles.length >= 2 ? 25 : 12), accentIsBrand: !!brand.accent };
+  s.theme = theme && theme !== 'auto' ? theme : C.theme;
+  s.allow = { ...(s.allow || {}), colorful: (s.allow?.colorful || roles.length >= 2) };
+  if (s.fidelity?.type) s.fidelity.type = { ...s.fidelity.type, name: `${s.fidelity.type.name} + ${P.name}`, displayWeight: dw, tracking: P.track };
+  s.look = { pair: { id: P.id, name: P.name, display: P.display, text: P.text, mono: P.mono || null, displayWeight: dw, track: P.track, note: P.note }, world: { id: C.id, name: C.name, theme: C.theme, from: C.from, accent, roles: C.roles || [] }, reason: look.reason || '', by: look.by || 'skor' };
+  s.variables = specVariables(s);
+  s.markdown = specMarkdown(s, s.sources || []);
+  return s;
 }
 
 export function specVariables(spec) {
@@ -281,6 +367,13 @@ function specMarkdown(spec, refs) {
     ...(spec.roles ? [`- Peran referensi: layout & ritme dari ${spec.roles.layout.name}; tipografi dari ${spec.roles.type.name}; detail komponen dari ${spec.roles.details.name}.`] : []),
     ...(spec.fidelity?.structure ? [`- Struktur layout (ikuti susunannya, dari ${spec.fidelity.structure.name}): ${structureText(spec.fidelity.structure)}.`] : []),
     `- Font: heading "${spec.fonts.heading}", body "${spec.fonts.body}"${spec.fonts.mono ? `, mono "${spec.fonts.mono}" (hanya data/kode)` : ''}. Terukur di referensi: ${spec.fonts.measured.heading} / ${spec.fonts.measured.body}.`,
+    ...(spec.look
+      ? [
+          `- LOOK DARI PUSTAKA SELERA (wajib, struktural): pasangan huruf ${spec.look.pair.name}: judul "${spec.look.pair.display}" w${spec.look.pair.displayWeight} tracking ${spec.look.pair.track}em (${spec.look.pair.note}), isi "${spec.look.pair.text}"${spec.look.pair.mono ? `, mono "${spec.look.pair.mono}" untuk data` : ''}. Dunia warna ${spec.look.world.name} (${spec.look.world.theme}; ${spec.look.world.from}). ${spec.look.reason}`,
+          `  Karakter tipografi datang dari KONTRAS keluarga + berat + tracking judul${spec.type.lookScaled ? `; skala judul mengikuti pasangan ini (display ${spec.type.lookScaled.to}px ≈ ${spec.type.lookScaled.ratio}× isi, naik dari ${spec.type.lookScaled.from}px referensi): judul hero memakai $size.display dan tampil besar` : ''}.`,
+          `  Disiplin dunia warna: latar section HANYA $color.bg / $color.surface / $color.raised, ditambah paling banyak SATU pita penuh berwarna (aksi atau tinta gelap) untuk momen terpenting. Peran warna ($color.role-*) dipakai untuk aksen, data, label, sorotan dan ilustrasi, bukan sebagai latar section bergantian. Foto/gambar mengikuti suhu dunia warna ini (bukan foto stok yang suram).`,
+        ]
+      : []),
     `- Skala tipe (HANYA ukuran ini): ${t}. Variabel $size.<role>.`,
     `- Spasi: grid ${spec.spacing.base}px; skala ${spec.spacing.scale.join('/')}; padding section ${spec.spacing.sectionPad}. Variabel $space.1..${spec.spacing.scale.length}, $space.section.`,
     `- Warna (variabel $color.*): ${c}. Aksen maksimal ${spec.color.accentShareMax}% area layar.`,
@@ -292,6 +385,10 @@ function specMarkdown(spec, refs) {
           `- Diizinkan karena referensi memakainya: ${[spec.allow.colorful ? 'warna ekspresif (bidang warna, beberapa peran warna)' : null, spec.allow.gradients ? 'gradien/mesh yang disengaja (maks ' + spec.allow.gradients + ')' : null].filter(Boolean).join(', ') || 'warna terbatas (referensi sendiri hemat warna)'}.`,
         ]
       : []),
+    ...(spec.extract?.palette?.length ? [`- PALET REFERENSI (terbaca dari layar, dengan luas pemakaiannya): ${spec.extract.palette.map((p) => `${p.hex} ${p.job}${p.area ? ` [${p.area}]` : ''} (${p.from})`).join(' · ')}.`] : []),
+    ...(spec.extract?.type ? [`- PASANGAN TIPE REFERENSI (${spec.extract.type.from}): judul ${spec.extract.type.display}; isi ${spec.extract.type.text}; kontras: ${spec.extract.type.contrast}${spec.extract.type.case && spec.extract.type.case !== 'normal' ? `; huruf ${spec.extract.type.case}` : ''}. Terukur: ${spec.extract.type.measured}.`] : []),
+    ...(spec.extract?.skeleton?.length ? [`- KERANGKA HALAMAN (urutan bagian dari ${spec.extract.skeletonFrom}; ikuti iramanya, isi dengan konten brief ini): ${spec.extract.skeleton.map((k, i) => `${i + 1}. ${k.kind}${k.note ? ` (${k.note})` : ''}`).join(' → ')}.`] : []),
+    ...(spec.extract?.focal ? [`- PERANGKAT FOKUS (satu benda visual yang paling diingat, dari ${spec.extract.focal.from}; buat versimu sendiri untuk brief ini): ${spec.extract.focal.device}.`] : []),
     `- Radius: sm ${spec.radius.sm}, md ${spec.radius.md}, lg ${spec.radius.lg}${spec.radius.pill ? ', tombol pill' : ''} ($radius.*).`,
     `- Layout: lebar konten ${spec.layout.contentWidth}, 12 kolom${spec.layout.gridColumns.length ? `, grid yang umum di referensi: ${spec.layout.gridColumns.join('/')} kolom` : ''}.`,
     `- Tombol: tinggi ${b.height}, radius ${b.radius >= 999 ? 'pill' : b.radius}, padding-x ${b.padX}, teks ${b.size}/${b.weight}, primer ${b.style === 'accent' ? 'warna aksen' : 'gelap netral'}. Kartu: radius ${spec.components.card.radius}, garis tipis $color.border, bayangan ${spec.components.card.shadow}. Input: tinggi ${spec.components.input.height}.`,
