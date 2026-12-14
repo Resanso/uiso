@@ -236,6 +236,12 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
   const top1 = spaceVals.length ? Math.max(...[...new Set(spaceVals)].map((v) => spaceVals.filter((x) => x === v).length)) / spaceVals.length : 0;
   add({ id: 'spacing-rhythm', group: 'Hierarki & ritme', label: 'Ritme spasi: sedikit nilai, berbeda menurut hubungan', pass: distinct <= 10 && (spaceVals.length < 6 || top1 < 0.7), detail: `${distinct} nilai spasi berbeda; nilai terbanyak dipakai ${Math.round(top1 * 100)}%`, fix: distinct > 10 ? 'Kurangi variasi spasi ke skala.' : 'Bedakan jarak dalam-grup (kecil) dan antar-grup (besar).' });
 
+  // ---------- app screens: no dead vertical gaps between modules ----------
+  if (spec && spec.surface && spec.surface !== 'landing') {
+    const gaps = emptyGaps(probe);
+    add({ id: 'empty-gap', group: 'Hierarki & ritme', label: 'Tanpa celah kosong antar modul (layar aplikasi)', nodes: [], pass: !gaps.length, detail: gaps.length ? gaps.map((g) => `celah ${g.h}px di y ${g.y} (x ${g.x}, lebar ${g.w})`).join(' · ') : 'Modul rapat tanpa celah mati', fix: 'Tutup celah: geser modul berikutnya naik, perpanjang modul di atasnya, atau isi kolom pendek supaya sejajar dengan kolom tetangga.' });
+  }
+
   // ---------- alignment ----------
   const near = [];
   const lefts = texts.filter((t) => t.w > 40).map((t) => ({ id: t.id, x: Math.round(t.x), y: t.y }));
@@ -301,4 +307,32 @@ export function critiqueText(r) {
   if (r.taste) lines.push(judgeText(r.taste));
   if (r.compare?.length) lines.push('Dibanding spesifikasi: ' + r.compare.filter((c) => c.ours != null).map((c) => `${c.metric} ${c.ours}${c.unit || ''} (spek ${c.ref}${c.unit || ''})`).join(' · '));
   return lines.join('\n');
+}
+
+/**
+ * Dead vertical gaps: per vertical strip (column-aware, so a short left column next to a long right column is caught),
+ * bands with no content (texts, buttons, boxes) between content above and below, taller than `min` px and at least
+ * `minW` px wide. Full-height elements (sidebar, page frame) are ignored so they do not hide the gaps beside them.
+ */
+export function emptyGaps(probe, { min = 96, minW = 160, strip = 40 } = {}) {
+  const W = probe.page?.w || 0;
+  const H = probe.page?.h || 0;
+  const els = [...(probe.texts || []), ...(probe.buttons || []), ...(probe.boxes || [])].filter((e) => e && e.h > 0 && e.w > 0 && e.h < H * 0.5 && e.w < W * 0.98);
+  const found = []; // { x0, x1, y0, y1 }
+  for (let x = 0; x < W; x += strip) {
+    const spans = els.filter((e) => e.x < x + strip && e.x + e.w > x).map((e) => [e.y, e.y + e.h]).sort((a, b) => a[0] - b[0]);
+    let end = null;
+    for (const [a, b] of spans) {
+      if (end != null && a - end > min) {
+        const g = found.find((f) => f.x1 === x && Math.abs(f.y0 - end) < 24 && Math.abs(f.y1 - a) < 24);
+        if (g) g.x1 = x + strip;
+        else found.push({ x0: x, x1: x + strip, y0: end, y1: a });
+      }
+      end = end == null ? b : Math.max(end, b);
+    }
+  }
+  // the empty tail of a full-height column (sidebar) is not a gap between modules
+  const columns = [...(probe.boxes || [])].filter((e) => e && e.h >= H * 0.5 && e.w < W * 0.5);
+  const inColumn = (g) => columns.some((c) => g.x0 >= c.x - 1 && g.x1 <= c.x + c.w + strip);
+  return found.filter((g) => g.x1 - g.x0 >= minW && !inColumn(g)).map((g) => ({ x: Math.round(g.x0), w: Math.round(g.x1 - g.x0), y: Math.round(g.y0), h: Math.round(g.y1 - g.y0) }));
 }

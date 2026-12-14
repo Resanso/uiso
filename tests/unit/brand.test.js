@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { brandSafeSpec, usedTokens } from '../../server/design/brand.js';
 import { judgePrompt, criteriaFor, CRITERIA, needsConfirm, confirmTaste, TASTE_MIN } from '../../server/design/judge.js';
-import { planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES } from '../../server/design/explore.js';
+import { planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES, ownerNotesText, continueFrameText, betterRound, shouldRestore } from '../../server/design/explore.js';
 
 // a project that already has a landing using the shared tokens
 const landing = { id: 'L', type: 'frame', name: 'uiso — Landing', children: [
@@ -129,5 +129,59 @@ describe('narrow taste passes are confirmed before the gate holds', () => {
     expect(confirmTaste({ score: 81, pass: true }, { score: 82 }).pass).toBe(true);
     expect(confirmTaste({ score: 80, pass: true }, null).score).toBe(80);
     expect(TASTE_MIN).toBe(80);
+  });
+});
+
+import { emptyGaps } from '../../server/design/critique.js';
+describe('dead gaps on app screens', () => {
+  const page = { w: 1440, h: 2000 };
+  const sidebar = { x: 0, y: 0, w: 240, h: 2000 };
+  const box = (x, y, w, h) => ({ x, y, w, h });
+  it('finds a gap under a short column even when the next column continues', () => {
+    const p = { page, texts: [], buttons: [], boxes: [sidebar, box(240, 0, 640, 800), box(920, 0, 480, 1200), box(240, 1000, 1160, 600), box(20, 40, 200, 40)] };
+    const g = emptyGaps(p);
+    expect(g).toHaveLength(1);
+    expect(g[0]).toMatchObject({ y: 800, h: 200 });
+    expect(g[0].x).toBeGreaterThanOrEqual(240);
+  });
+  it('ignores the empty tail of a full-height sidebar and normal gutters', () => {
+    const p = { page, texts: [], buttons: [], boxes: [sidebar, box(20, 40, 200, 40), box(240, 0, 1160, 800), box(240, 848, 1160, 600)] };
+    expect(emptyGaps(p)).toEqual([]);
+  });
+});
+
+describe('owner notes reach every round', () => {
+  it('formats notes and puts them first in the continuation', () => {
+    expect(ownerNotesText('  ')).toBe('');
+    const t = continueFrameText({ id: 'F', name: 'Dash' }, [], '', 'Modul fokus gelap');
+    expect(t.startsWith('CATATAN PEMILIK')).toBe(true);
+    expect(t).toMatch(/Modul fokus gelap/);
+  });
+});
+
+describe('keep the best round', () => {
+  const R = (score, taste, errors = 0) => ({ score, errors, taste: { score: taste } });
+  it('ranks 0 errors first, then taste, then rules', () => {
+    expect(betterRound(R(85, 79), R(95, 78))).toBe(true);
+    expect(betterRound(R(70, 82, 1), R(85, 78))).toBe(false);
+    expect(betterRound(R(90, 79), R(85, 79))).toBe(true);
+    expect(betterRound(R(85, 79), R(85, 79))).toBe(false);
+  });
+  it('restores only when the last round is clearly worse', () => {
+    const best = { round: 2, report: R(85, 79) };
+    expect(shouldRestore(best, { ...R(85, 74), round: 6 })).toBe(true);
+    expect(shouldRestore(best, { ...R(85, 78), round: 6 })).toBe(false);
+    expect(shouldRestore(best, { ...R(80, 79, 1), round: 6 })).toBe(true);
+    expect(shouldRestore(best, { ...R(85, 79), round: 2 })).toBe(false);
+  });
+});
+
+describe('owner direction reaches the judge', () => {
+  it('judge prompt carries the direction and forbids penalising the choice itself', () => {
+    const p = judgePrompt({ brief: 'Dashboard', spec: { surface: 'dashboard' }, direction: 'Panel run gelap bercahaya sebagai fokus' });
+    expect(p).toMatch(/OWNER DIRECTION FOR THIS SCREEN/);
+    expect(p).toMatch(/Panel run gelap bercahaya/);
+    expect(p).toMatch(/Do NOT penalise these choices themselves/);
+    expect(judgePrompt({ brief: 'Dashboard', spec: { surface: 'dashboard' } })).not.toMatch(/OWNER DIRECTION/);
   });
 });

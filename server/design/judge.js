@@ -65,7 +65,7 @@ export function anchorScores(item) {
   return Object.fromEntries(KEYS.map((k) => [k, Number.isFinite(Number(s[k])) ? Number(s[k]) : d]));
 }
 
-export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [], keys = null }) {
+export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [], keys = null, direction = '' }) {
   const moves = spec?.signature?.moves || [];
   const app = isApp(spec?.surface);
   const all = criteriaFor(spec?.surface);
@@ -83,6 +83,7 @@ export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', re
     `RUBRIC (integer 1–10 per criterion; the descriptions fix what 3/5/7/9 mean):\n${rubric}`,
     moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}` : '',
     taste || '',
+    direction ? `OWNER DIRECTION FOR THIS SCREEN (deliberate choices by the owner, part of the brief): ${String(direction).slice(0, 1500)}\nDo NOT penalise these choices themselves (e.g. a dark, glowing focus module where the researched references are light); judge how well they are executed, and every other criterion as usual.` : '',
     'For each criterion first compare with the anchors, then give the integer. Then list concrete fixes for the weakest criteria.',
     keys ? (app ? 'PARTIAL DESIGN: this is one DIRECTION for the screen (its main layout above the fold), not the finished screen. Judge only the criteria listed.' : 'PARTIAL DESIGN: this is one DIRECTION for the first screen only (hero + the section after it), not a whole page. Judge only the criteria listed; compare the first screens of the anchors.') : '',
     `Reply with JSON only: {"criteria":{${crit.map((c) => `"${c.key}":n`).join(',')}},"verdict":"one sentence","attractive":"what works visually","missing":["what a senior designer would add"],"moves":[{"move":"…","done":true|false,"note":"…"}],"sections":[{"section":"name or position","problem":"…","fix":"concrete change in this tool (frames, fills, PickPhotos/Treat/Showcase/BrowserFrame, sizes)"}],"vsRefs":"how it compares with the references and the liked anchor"}`,

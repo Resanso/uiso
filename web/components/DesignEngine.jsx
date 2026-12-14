@@ -436,6 +436,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
   const [explore, setExplore] = useState(false);
   const [fresh, setFresh] = useState(false);
   const [continueId, setContinueId] = useState('');
+  const [notes, setNotes] = useState('');
 
   useEffect(() => {
     api('/api/design').then(setDs).catch(() => {});
@@ -642,6 +643,15 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
             ))}
           </select>
         </label>
+        <textarea
+          className="de-notes"
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Catatan pemilik untuk run ini (opsional), mis. modul fokus gelap bercahaya, run berjalan di atas lipatan…"
+          aria-label="Catatan pemilik"
+          data-testid="engine-notes"
+        />
         <label className="de-check-row">
           <input type="checkbox" checked={explore} onChange={(e) => setExplore(e.target.checked)} data-testid="engine-explore" /> Jelajahi 3 arah layar pertama dulu, juri memilih pemenang
         </label>
@@ -651,7 +661,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
           data-testid="engine-run"
           onClick={() =>
             run('Mengirim…', async () => {
-              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds, explore, fresh, continueId: fresh || explore ? undefined : continueId || undefined }, model, effort: 'high', preset: 'auto' } });
+              await api('/api/chat', { body: { text: brief, engine: { maxRounds: rounds, explore, fresh, continueId: fresh || explore ? undefined : continueId || undefined, notes: notes.trim() || undefined }, model, effort: 'high', preset: 'auto' } });
             })
           }
         >

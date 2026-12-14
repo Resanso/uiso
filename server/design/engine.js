@@ -482,7 +482,18 @@ export class DesignEngine {
   async judge(doc, top, report, { useCache = true } = {}) {
     if (!this.llm) return heuristicJudge(report);
     const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: JUDGE_MAX_PX });
-    return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`, { useCache });
+    return this.judgeImage(`data:image/png;base64,${shot.png.toString('base64')}`, { useCache, direction: this.ownerNotes(top.id) });
+  }
+
+  /** The owner's direction for one screen (notes from "Lanjutkan layar"); the judge treats it as part of the brief. */
+  ownerNotes(frameId) {
+    return (this.s.ownerNotes || {})[frameId] || '';
+  }
+  setOwnerNotes(frameId, text) {
+    const t = String(text || '').trim().slice(0, 2000);
+    if (!frameId || !t) return;
+    this.s.ownerNotes = { ...(this.s.ownerNotes || {}), [frameId]: t };
+    this.save();
   }
 
   /**
@@ -490,7 +501,7 @@ export class DesignEngine {
    * references and calibration anchors with fixed scores, `samples` independent calls combined by median.
    * legacy:true = the previous single-sample prompt (only for the stability comparison).
    */
-  async judgeImage(src, { samples = JUDGE_SAMPLES, legacy = false, useCache = true, keys = null } = {}) {
+  async judgeImage(src, { samples = JUDGE_SAMPLES, legacy = false, useCache = true, keys = null, direction = '' } = {}) {
     if (!this.llm) throw new Error('Juri visual butuh model (mode mock tidak punya).');
     const res = await sliceImage(src, { targetWidth: 800, sliceHeight: 1500, maxSlices: JUDGE_MAX_SLICES });
     const images = [...res.slices];
@@ -523,7 +534,7 @@ export class DesignEngine {
       if (!j) throw new Error('jawaban juri tidak terbaca');
       return j;
     }
-    return runJudge({ call, prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors, keys }), images, samples, useCache });
+    return runJudge({ call, prompt: judgePrompt({ brief, spec, refs, taste: this.taste.text(brief), resultNote, anchors, keys, direction }), images, samples, useCache });
   }
 
   // ---------- divergent exploration ----------

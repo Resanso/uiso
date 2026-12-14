@@ -18,7 +18,7 @@ import { mountDesignEngine } from './design/routes.js';
 import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
 import { brandSafeSpec } from './design/brand.js';
-import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, pageNameFor } from './design/explore.js';
+import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, ownerNotesText, pageNameFor, betterRound, shouldRestore } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -278,6 +278,10 @@ app.post('/api/chat', async (req, res) => {
       // continue one existing screen: its deliberate bold type scale becomes the spec (no shrinking back)
       const cont = !engine.fresh && engine.continueId ? store.doc.children.find((t) => t.id === engine.continueId && t.type === 'frame') : null;
       session.focusId = cont ? cont.id : null;
+      session.ownerNotes = String(engine.notes || '').trim().slice(0, 2000);
+      // the owner's direction for a continued screen also reaches the judge (stored per screen)
+      if (cont && session.ownerNotes) de.setOwnerNotes(cont.id, session.ownerNotes);
+      if (cont && !session.ownerNotes) session.ownerNotes = de.ownerNotes(cont.id);
       if (cont) {
         const adopted = adoptPageScale(de.s.spec, store.doc, cont);
         if (adopted) {
@@ -339,9 +343,11 @@ app.post('/api/chat', async (req, res) => {
       const cont = store.doc.children.find((t) => t.id === session.focusId);
       const others = store.doc.children.filter((t) => t.type === 'frame' && t.role !== 'reference' && t.id !== cont.id);
       const last = session.designEngine.s.critiques[cont.id];
-      content.unshift({ type: 'text', text: continueFrameText(cont, others, last ? critiqueText(last) : '') });
+      content.unshift({ type: 'text', text: continueFrameText(cont, others, last ? critiqueText(last) : '', session.ownerNotes) });
       emit({ type: 'status', text: `Melanjutkan layar ${cont.name} di tempat (layar lain tidak dikritik).` });
     }
+    if (eng && session.ownerNotes && !session.focusId) content.unshift({ type: 'text', text: ownerNotesText(session.ownerNotes) });
+    if (eng && session.ownerNotes) emit({ type: 'status', text: `Catatan pemilik ikut di setiap putaran: ${session.ownerNotes.slice(0, 160)}${session.ownerNotes.length > 160 ? '…' : ''}` });
     // fresh start: the old conversation and the old screens are not a starting point (no anchoring)
     if (eng && engine.fresh) {
       session.ccSessionId = null;
@@ -446,12 +452,22 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
   }
   const run = { at: new Date().toISOString(), screens: ids, rounds: [] };
   const tasteHist = {};
+  // the best round per screen (snapshot): a run that ends worse than its best round is rolled back to it
+  const best = {};
+  const last = {};
   for (let round = 1; round <= rounds; round++) {
     if (session.abort?.signal.aborted) break;
     const reports = [];
     phase('kritik', { round, label: `Kritik otomatis putaran ${round}` });
     for (const id of touched().length ? touched() : ids) reports.push(await de.critique(store.doc, id, { round, judge: true }));
     for (const r of reports) if (r.taste && !r.taste.heuristic) (tasteHist[r.topId] ||= []).push(r.taste.score);
+    for (const r of reports) {
+      last[r.topId] = { ...r, round };
+      if (!best[r.topId] || betterRound(r, best[r.topId].report)) {
+        const node = store.doc.children.find((t) => t.id === r.topId);
+        if (node) best[r.topId] = { round, report: r, snapshot: JSON.parse(JSON.stringify(node)) };
+      }
+    }
     run.rounds.push(reports.map((r) => ({ id: r.topId, score: r.score, taste: r.taste?.score, pass: r.pass, errors: r.errors, warnings: r.warnings })));
     const failing = reports.filter((r) => !r.pass);
     emit({ type: 'status', text: `Kritik otomatis putaran ${round}: ${reports.map((r) => `${r.name} ${r.score}/100${r.taste ? ` · selera ${r.taste.score}${r.taste.confirm ? ` (dikonfirmasi ${r.taste.confirm.first}/${r.taste.confirm.second})` : ''}` : ''}${r.pass ? ' ✓' : ''}`).join(' · ')}` });
@@ -485,10 +501,25 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
         emit({ type: 'status', text: `Eskalasi ${r.name}: skor selera macet (${hist.join(' → ')}); kelemahan terbesar ${weak}, putaran berikut wajib perubahan struktural.` });
       }
     }
-    const text = failing.map(critiqueText).join('\n\n') + (escalations.length ? '\n\n' + escalations.join('\n\n') + '\n\nKerjakan ESKALASI di atas lebih dulu (perubahan struktural), lalu perbaiki error yang tersisa. Panggil Critique lagi. Tutup dengan ringkasan singkat apa yang diubah.' : '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.');
+    const notesBlock = session.ownerNotes ? '\n\n' + ownerNotesText(session.ownerNotes) : '';
+    const text = failing.map(critiqueText).join('\n\n') + notesBlock + (escalations.length ? '\n\n' + escalations.join('\n\n') + '\n\nKerjakan ESKALASI di atas lebih dulu (perubahan struktural), lalu perbaiki error yang tersisa. Panggil Critique lagi. Tutup dengan ringkasan singkat apa yang diubah.' : '\n\nPerbaiki semua ERROR dan sebanyak mungkin warning DI TEMPAT (Update/Replace, jangan bangun ulang), lalu panggil Critique lagi. Tutup dengan ringkasan singkat.');
     phase('revisi', { round, label: `Memperbaiki ${failing.reduce((n, r) => n + r.errors + r.warnings, 0)} temuan putaran ${round}` });
     emit({ type: 'user', text: `(kritik otomatis putaran ${round}) ${failing.map((r) => `${r.name}: ${r.score}/100${r.taste ? `, selera ${r.taste.score}` : ''}, ${r.errors} error, ${r.warnings} warning`).join('; ')}`, auto: true });
     await runProvider([{ type: 'text', text }], text);
+  }
+  // keep the best: a run that did not pass and ended clearly worse than an earlier round goes back to that round
+  for (const id of Object.keys(best)) {
+    const b = best[id];
+    const l = last[id];
+    if (l?.pass || !shouldRestore(b, l)) continue;
+    await mutate(`Design engine: kembali ke putaran terbaik (${b.round})`, (d) => {
+      const i = d.children.findIndex((t) => t.id === id);
+      if (i >= 0) d.children[i] = b.snapshot;
+    }, 'ai');
+    de.s.critiques[id] = { ...b.report, restoredFrom: l.round };
+    de.save();
+    run.restored = [...(run.restored || []), { id, round: b.round, from: l.round, taste: b.report.taste?.score, lastTaste: l.taste?.score }];
+    emit({ type: 'status', text: `Hasil terbaik dipertahankan: ${b.report.name} kembali ke putaran ${b.round} (aturan ${b.report.score}, selera ${b.report.taste?.score ?? '—'}) karena putaran ${l.round} lebih buruk (aturan ${l.score}, selera ${l.taste?.score ?? '—'}).` });
   }
   // every score of this run in order: Claude's own Critique() calls and the server passes
   run.history = Object.fromEntries(ids.map((id) => [id, (de.s.critiques[id]?.history || []).filter((h) => Date.parse(h.at) >= startedAt).map((h) => ({ source: h.source || 'server', round: h.round, score: h.score }))]));

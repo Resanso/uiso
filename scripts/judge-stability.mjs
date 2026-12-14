@@ -11,7 +11,7 @@ for (let i = 0; i < N; i++) {
   const r = await fetch(`${base}/api/design/judge-image`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ asset, legacy: mode === 'legacy', samples: Number(samplesArg) || 3, cache: false }),
+    body: JSON.stringify({ asset, legacy: mode === 'legacy', samples: Number(samplesArg) || 3, cache: false, frameId: process.env.FRAME || undefined }),
   }).then((x) => x.json());
   const j = r.judge || {};
   runs.push({ score: j.score, criteria: j.criteria || null, samples: j.samples || null, spread: j.spread ?? null, ms: Date.now() - t0, error: r.error || null });

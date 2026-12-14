@@ -226,8 +226,15 @@ export function adoptPageScale(spec, doc, frame) {
 }
 
 /** Continue one existing screen in place (polish to the gates) without losing its boldness. */
-export function continueFrameText(frame, others, lastCritique) {
+/** Owner's notes for this run: they hold for every round (continuation and revise messages). */
+export function ownerNotesText(notes) {
+  const t = String(notes || '').trim().slice(0, 2000);
+  return t ? `CATATAN PEMILIK UNTUK RUN INI (wajib, berlaku di setiap putaran; jangan dilonggarkan demi skor):\n${t}` : '';
+}
+
+export function continueFrameText(frame, others, lastCritique, notes = '') {
   return [
+    ownerNotesText(notes),
     `LANJUTKAN LAYAR "${frame.name}" (id ${frame.id}): iterasi DI TEMPAT (Update/Replace pada node yang ada), jangan bangun ulang dan jangan buat layar baru.`,
     'PERTAHANKAN KEBERANIANNYA: komposisi hero, ukuran display, warna, dan kedalaman tetap; jangan kembali ke halaman aman/generik. Bila aturan bentrok dengan pilihan berani, spesifikasi sudah disesuaikan (lihat SKALA TIPE DINAIKKAN), jadi pakai tokennya, bukan mengecilkan judul.',
     'Target: lulus kedua gerbang (aturan ≥ 85 dengan 0 error, selera juri ≥ 80). Fokus: imagery (ganti foto persona generik dengan foto yang lebih cocok dan di-grade seragam lewat PickPhotos/Treat, atau visual produk tersusun), teks kecil di mockup yang harus terbaca (perbesar/sederhanakan), kerapian perataan dan spasi.',
@@ -252,4 +259,19 @@ export function pageNameFor(brief, surface, name) {
   const product = (t.match(/(?:untuk|aplikasi|app)\s+([\p{L}\d.-]+)/iu) || [])[1] || 'Halaman';
   const kind = !isAppSurface(surface) ? 'Landing' : surface === 'dashboard' || /dashboard/i.test(t) ? 'Dashboard' : 'Aplikasi';
   return `${product} — ${kind} (${name})`;
+}
+
+/** Rank of a critique round: 0 rule errors first, then the taste score, then the rules score. */
+export const roundRank = (r) => [r && !r.errors ? 1 : 0, r?.taste?.score ?? -1, r?.score ?? -1];
+export function betterRound(a, b) {
+  const x = roundRank(a);
+  const y = roundRank(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+/** Restore the best round when the run ends without passing and its last round is clearly worse (≥ `min` taste points or new rule errors). */
+export function shouldRestore(best, last, { min = 2 } = {}) {
+  if (!best || !last || best.round === last.round) return false;
+  if (!last.errors !== !best.report.errors && best.report.errors === 0) return true;
+  return (best.report.taste?.score ?? 0) - (last.taste?.score ?? 0) >= min && !best.report.errors;
 }

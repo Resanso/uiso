@@ -306,3 +306,50 @@ Juri memilih Mini Pen karena cakupan brief: tabel run lengkap (tahap, progres, s
 ![Mini Pen run 1 / final / pen.dev](screenshots/dashboard-uiso/dashboard-r1-final-pendev.jpg)
 ![Layar atas](screenshots/dashboard-uiso/layar-atas-minipen-pendev.jpg)
 ![Brand landing vs dashboard](screenshots/dashboard-uiso/brand-landing-dashboard.jpg)
+
+## 11. Dashboard uiso: dunia gelap + perbaikan (lewat "Lanjutkan layar")
+
+Target pemilik:
+- dunia gelap bercahaya di modul fokus;
+- "Run berjalan" di atas lipatan;
+- celah di bawah galeri ditutup;
+- tipografi dan polish naik dari 7.
+
+Gerbang: aturan ≥ 85 dengan 0 error, dan selera stabil ≥ 80 di **ketiga** pengukuran.
+
+**Perbaikan mesin (semua dengan tes):**
+- **Catatan pemilik** (kolom baru di tab Design engine): ikut di lanjutan dan di setiap pesan revisi. Untuk layar yang dilanjutkan, catatan juga disimpan per layar dan diteruskan ke juri sebagai *OWNER DIRECTION*. Juri tidak boleh menghukum pilihannya (misalnya panel gelap padahal referensi aplikasinya terang), hanya menilai eksekusinya. Juri buta tetap tanpa catatan, sebagai penjaga.
+- **Aturan `empty-gap` untuk layar aplikasi:** mendeteksi celah mati per kolom, sehingga kolom kiri yang pendek di samping kolom kanan yang panjang tetap tertangkap. Ekor sidebar setinggi layar diabaikan. Di dashboard lama, aturan ini menemukan celah 113 px di bawah galeri.
+- **Simpan yang terbaik:** run yang tidak lulus dan berakhir ≥ 2 poin selera lebih buruk (atau dengan error baru) dikembalikan ke putaran terbaiknya. Di run 3, putaran 6 bernilai 74 sehingga layar kembali ke putaran 2 (95/79).
+
+**Run (gerbang server, aturan/selera):**
+
+| Run | Catatan | Putaran 1–6 | Hasil |
+|---|---|---|---|
+| 1 | gelap, run di atas lipatan, tutup celah, tipografi/polish | 85/79 · 85/79 · 85/78 · 85/79 · 85/79 · 85/74 | stabil 78/78/74: panel gelap bersaing dengan proyek unggulan, teks 10–11 px |
+| 2 | panel gelap satu-satunya fokus, teks ≥ 12 px, sidebar penuh | 90/72 · 90/78 · 90/78 · 90/76 · 90/79 · 90/78 | stabil 79/78/78; juri menghukum panel gelap karena referensi terang |
+| 3 | + arahan pemilik ke juri, crop dan aksi kartu rapi | 95/77 · 95/79 · 95/77 · 95/76 · 95/79 · 95/74 | dikembalikan ke putaran 2; stabil 79/79/79 |
+| 4 | fokus tipografi dan polish | 85/79 × 5, lalu 85/79 (konfirmasi 80/79) | stabil **80/79/79** |
+
+**Hasil akhir:** aturan 85 (0 error). Selera stabil **80 / 79 / 79** dengan arahan pemilik, dan 75 tanpa arahan. **Gerbang "≥ 80 di ketiga pengukuran" belum tercapai.** Tipografi dan polish tetap 7 di hampir semua penilaian, padahal ukuran, bobot, dan perataan sudah dirapikan. Juri menilai panel gelap mengurangi ketenangan dibanding referensi terang.
+
+**Juri buta vs pen.dev** (KIND=app, 5 run, tanpa catatan):
+
+| Kriteria | Sebelum (terang) | Sesudah (gelap) | pen.dev (di run sesudah) |
+|---|---|---|---|
+| Keseluruhan | 8,2 vs 7,8 | **8,2** | 7,7 |
+| Kesan pertama | 8,0 | 8,0 | 8,0 |
+| Daya tarik | 7,8 | 7,6 | **8,0** |
+| Konten visual | 9,0 | 9,0 | 7,2 |
+| Warna | 7,2 | 7,2 | **8,0** |
+| Layout & kepadatan | 9,0 | 9,0 | 7,0 |
+| Data nyata | 9,0 | 9,0 | 8,0 |
+| Kelengkapan | 9,0 | 9,0 | 7,6 |
+| Polish | 8,0 | 8,0 | 8,0 |
+| Dipilih | 5/5 | **5/5** | |
+
+**Warna dan daya tarik belum menyusul pen.dev** (7,2 dan 7,6 vs 8,0). Versi gelap pertengahan (setelah run 3) malah turun ke 8,0 vs 8,0 dengan dipilih 4/5. Polish sudah setara.
+
+![Sebelum / sesudah / pen.dev](screenshots/dashboard-gelap/sebelum-sesudah-pendev.jpg)
+![Layar atas sebelum/sesudah](screenshots/dashboard-gelap/layar-atas-sebelum-sesudah.jpg)
+![Brand landing vs dashboard](screenshots/dashboard-gelap/brand-landing-dashboard.jpg)

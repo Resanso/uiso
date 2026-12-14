@@ -85,7 +85,7 @@ export function mountDesignEngine(app, { session, store, projectsDir, broadcast,
     if (!name || !f) throw new Error('Gambar tidak ditemukan di projects/assets atau projects/exports');
     const src = `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}`;
     const t0 = Date.now();
-    const judge = await engine.judgeImage(src, { samples: Math.max(1, Math.min(7, Number(b.samples) || 3)), legacy: !!b.legacy, useCache: b.cache !== false });
+    const judge = await engine.judgeImage(src, { samples: Math.max(1, Math.min(7, Number(b.samples) || 3)), legacy: !!b.legacy, useCache: b.cache !== false, direction: b.frameId ? engine.ownerNotes(String(b.frameId)) : '' });
     return { judge, ms: Date.now() - t0 };
   }));
   app.delete('/api/design/taste/:id', wrap(async (req) => engine.removeTaste(req.params.id) || {}));

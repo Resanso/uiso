@@ -149,9 +149,11 @@ test('lanjutkan layar: layar yang ada dipilih, dilanjutkan di tempat, layar lain
   await expect(sel).toBeDisabled();
   await page.getByTestId('engine-fresh').uncheck();
   await sel.selectOption(top.id);
+  await page.getByTestId('engine-notes').fill('Modul fokus gelap bercahaya; run berjalan di atas lipatan.');
   await page.getByTestId('engine-run').click();
   await expect.poll(async () => (await server.state()).busy, { timeout: 10_000 }).toBe(true);
   await server.waitIdle(90_000);
   const log = (await server.state()).log;
   expect(log.some((e) => e.type === 'status' && new RegExp(`Melanjutkan layar`).test(e.text))).toBe(true);
+  expect(log.some((e) => e.type === 'status' && /Catatan pemilik ikut di setiap putaran: Modul fokus gelap/.test(e.text))).toBe(true);
 });
