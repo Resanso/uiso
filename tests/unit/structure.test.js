@@ -154,6 +154,10 @@ describe('fidelity-structure critique check', () => {
     expect(bad.severity).toBe('error');
     expect(bad.detail).toMatch(/Kemiripan struktur \d+%/);
     expect(bad.fix).toMatch(/sidebar kiri/);
+    // with a researched section composition the layout comes from stage 2: the reference arrangement only warns
+    const composed = critique({ doc: { variables: {}, children: [] }, top: { id: 'S', type: 'frame', name: 'D', children: [] }, probe: probe(LANDING), problems: {}, spec: { ...spec, composition: { sections: [{ key: 'primary' }] } } }).checks.find((c) => c.id === 'fidelity-structure');
+    expect(composed.pass).toBe(false);
+    expect(composed.severity).toBe('warn');
     const mid = run({ ...FOLLOWS, nav: 'topbar', density: 'high', patterns: ['table'], rows: [{ kinds: ['kpi-row'], cols: 1 }, { kinds: ['table'], cols: 1 }, { kinds: ['chart'], cols: 1 }], regions: ['kpi-row', 'table', 'chart'] });
     expect(mid.score).toBeGreaterThanOrEqual(0.5);
     expect(mid.score).toBeLessThan(0.7);

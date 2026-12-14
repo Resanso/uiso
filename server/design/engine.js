@@ -730,7 +730,15 @@ export class DesignEngine {
 
   /** The owner's direction for one screen (notes from "Lanjutkan layar"); the judge treats it as part of the brief. */
   ownerNotes(frameId) {
-    return (this.s.ownerNotes || {})[frameId] || '';
+    // per screen (from "Lanjutkan layar"), else the notes of the run that drew it (same brief)
+    const run = this.s.runNotes && this.s.runNotes.brief === (this.s.research?.brief || '') ? this.s.runNotes.text : '';
+    return (this.s.ownerNotes || {})[frameId] || run || '';
+  }
+  /** Notes of a fresh run: every screen it draws is judged with them (empty text clears them). */
+  setRunNotes(text) {
+    const t = clampNotes(text).text;
+    this.s.runNotes = t ? { text: t, brief: this.s.research?.brief || '' } : null;
+    this.save();
   }
   setOwnerNotes(frameId, text) {
     const t = clampNotes(text).text;

@@ -621,3 +621,18 @@ Paco Coursey (skor tertinggi) tidak dipilih. Prinsipnya yang monokrom bertentang
    - Panel sekarang punya kolom "Font brand" dan "mono", di samping aksen.
 
 Tes: `tests/unit/brief-gaps.test.js`, `tests/unit/designers.test.js`, dan tambahan di `looks.test.js` serta `research.spec.js`.
+
+## 16. Juri tidak lagi menuntut tiruan referensi (temuan dari uji Jurus)
+
+Saat generate ulang halaman Jurus, juri selera menghukum desain karena tidak meniru jalur zigzag Duolingo. Padahal brief melarang zigzag. Ada tiga penyebab, dan semuanya diperbaiki di mesin:
+
+1. **Catatan pemilik untuk run baru sampai ke juri.**
+   - Sebelumnya catatan hanya ikut bila frame dilanjutkan.
+   - Sekarang `setRunNotes` menyimpan catatan run baru, terikat ke brief riset, dan `ownerNotes(frameId)` memakainya bila frame belum punya catatan sendiri.
+2. **Fidelity struktur tidak lagi error bila ada komposisi.**
+   - Bila spesifikasi punya `composition` dari riset tahap 2, struktur yang berbeda dari referensi tahap 1 paling berat bernilai warn, bukan error.
+   - Alasannya, komposisi sengaja memilih varian section dari banyak produk.
+3. **Langkah khas referensi menjadi konteks, bukan kewajiban.**
+   - Dengan komposisi, prompt juri menulisnya sebagai "REFERENCE MOOD (context only, NOT required)".
+
+Tes untuk ketiganya ada di `tests/unit/designers.test.js` dan `tests/unit/structure.test.js`.

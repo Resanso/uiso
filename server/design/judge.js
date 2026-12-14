@@ -81,7 +81,11 @@ export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', re
     anch.length && !app ? 'CALIBRATION ANCHORS (judge the design RELATIVE to these fixed points; a criterion equal to the liked anchor gets its score, equal to the disliked anchor gets that score, in between interpolate, better than the liked anchor may go above it):\n' + anch.join('\n') : '',
     anch.length && app ? "BRAND/TASTE ANCHORS (the owner's examples are marketing pages of the same product; use them ONLY for brand world, colour and quality bar, not as score points; score the app screen on the app rubric against the researched app references):\n" + anch.join('\n') : '',
     `RUBRIC (integer 1–10 per criterion; the descriptions fix what 3/5/7/9 mean):\n${rubric}`,
-    moves.length ? `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}` : '',
+    moves.length
+      ? spec?.composition
+        ? `REFERENCE MOOD (context only, NOT required: the layout follows the researched section composition and the brief; do not penalise a design for not copying a reference's structure, e.g. its path or node layout): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}`
+        : `REQUIRED SIGNATURE MOVES (from the references): ${moves.map((m, i) => `${i + 1}. ${m.move || m}`).join(' ')}`
+      : '',
     taste || '',
     direction ? `OWNER DIRECTION FOR THIS SCREEN (deliberate choices by the owner, part of the brief): ${String(direction).slice(0, 6000)}${String(direction).length > 6000 ? ' […catatan lebih panjang dipotong untuk juri]' : ''}\nDo NOT penalise these choices themselves (e.g. a dark, glowing focus module where the researched references are light); judge how well they are executed, and every other criterion as usual.` : '',
     'For each criterion first compare with the anchors, then give the integer. Then list concrete fixes for the weakest criteria.',

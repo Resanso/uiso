@@ -130,3 +130,33 @@ describe('designer judge panel', () => {
     expect(critiqueText({ name: 'x', round: 1, score: 90, pass: true, checks: [], designerPanel: panel })).toMatch(/PANEL DESAINER/);
   });
 });
+
+import { judgePrompt } from '../../server/design/judge.js';
+import { DesignEngine } from '../../server/design/engine.js';
+import os from 'node:os';
+import fsx from 'node:fs';
+import pathx from 'node:path';
+
+describe('judge context for composed screens and fresh-run notes', () => {
+  it('reference moves are mood, not required, once a section composition exists', () => {
+    const spec = { surface: 'app', signature: { moves: [{ move: 'zigzag path of nodes' }] } };
+    expect(judgePrompt({ spec })).toMatch(/REQUIRED SIGNATURE MOVES/);
+    const p = judgePrompt({ spec: { ...spec, composition: { sections: [] } } });
+    expect(p).toMatch(/REFERENCE MOOD \(context only, NOT required/);
+    expect(p).not.toMatch(/REQUIRED SIGNATURE MOVES/);
+  });
+  it('a fresh run\'s notes reach the judge for every screen it draws; per-screen notes still win', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'de-notes-'));
+    const de = new DesignEngine({ dir });
+    de.s.research = { brief: 'B' };
+    expect(de.ownerNotes('x')).toBe('');
+    de.setRunNotes('aset wajib: logo asli');
+    expect(de.ownerNotes('any-frame')).toBe('aset wajib: logo asli');
+    de.setOwnerNotes('f1', 'arah khusus');
+    expect(de.ownerNotes('f1')).toBe('arah khusus');
+    de.s.research = { brief: 'brief lain' };
+    expect(de.ownerNotes('any-frame')).toBe('');
+    de.setRunNotes('');
+    expect(de.s.runNotes).toBe(null);
+  });
+});

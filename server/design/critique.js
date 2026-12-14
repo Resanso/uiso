@@ -156,7 +156,8 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
           id: 'fidelity-structure',
           group: G,
           label: `Susunan layout setia ke ${F.structure.name} (≥ 70%)`,
-          severity: cmp.score < 0.5 ? 'error' : 'warn',
+          // with a section composition the layout comes from stage 2: the similar product's arrangement is a soft check
+          severity: cmp.score < 0.5 && !spec?.composition ? 'error' : 'warn',
           pass: cmp.score >= 0.7,
           detail: `Kemiripan struktur ${pct}% (navigasi ${Math.round(cmp.parts.nav * 100)}, kolom ${Math.round(cmp.parts.columns * 100)}, jenis panel ${Math.round(cmp.parts.regions * 100)}, urutan ${Math.round(cmp.parts.order * 100)}, kepadatan ${Math.round(cmp.parts.density * 100)}, pola ${Math.round(cmp.parts.patterns * 100)}).${cmp.mismatches.length ? ' ' + cmp.mismatches.join('; ') + '.' : ''} Hasil: ${structureText(probe.structure)}. Referensi: ${structureText(F.structure)}.`,
           fix: cmp.fixes.length ? cmp.fixes.join(' ') : `Pertahankan susunan seperti ${F.structure.name}.`,

@@ -294,6 +294,8 @@ app.post('/api/chat', async (req, res) => {
       if (notes.cut) emit({ type: 'status', text: `Peringatan: catatan pemilik ${notes.length} karakter, melebihi batas ${NOTES_MAX}; ${notes.length - NOTES_MAX} karakter terakhir tidak ikut. Pindahkan bagian penting ke awal atau ke brief.` });
       // the owner's direction for a continued screen also reaches the judge (stored per screen)
       if (cont && session.ownerNotes) de.setOwnerNotes(cont.id, session.ownerNotes);
+      // a fresh run's notes reach the judge for every screen it draws (not only continued screens)
+      if (!cont) de.setRunNotes(session.ownerNotes);
       if (cont && !session.ownerNotes) session.ownerNotes = de.ownerNotes(cont.id);
       if (cont) {
         const adopted = adoptPageScale(de.s.spec, store.doc, cont);
