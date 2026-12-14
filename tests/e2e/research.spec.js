@@ -28,6 +28,13 @@ test('riset otomatis dari brief: kandidat, skor, pilihan per peran, tukar, semat
   await expect(page.getByTestId('research-steps')).toContainText('kandidat unik ditemukan');
   await expect(page.getByTestId('research-pool')).toContainText('lolos mutu');
   await expect(page.getByTestId('spec-look')).toBeVisible();
+  // section/component research (mock: catalog plan): section → chosen variant, with the counts
+  expect(d.composition.sections.length).toBeGreaterThanOrEqual(4);
+  expect(d.spec.composition.sections[0].kind).toBe('hero');
+  expect(d.spec.markdown).toMatch(/KOMPOSISI PER SECTION/);
+  await expect(page.getByTestId('composition')).toBeVisible();
+  await expect(page.getByTestId('comp-hero')).toContainText('hero');
+  await expect(page.getByTestId('composition-stats')).toContainText('section');
   await expect(page.getByTestId('cand-score-0')).toHaveText(String(R.candidates[0].total));
   // swap: make another candidate the typography reference
   const other = R.candidates.findIndex((c) => c.status === 'ok' && c.refId !== R.chosen.roles.type);

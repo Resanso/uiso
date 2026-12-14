@@ -6,6 +6,7 @@ import { normalizeStructure, structureText } from './structure.js';
 import { signatureMoves } from './discover.js';
 import { hexToOklch, oklchStr, darkFor, chroma, lightness, contrast, toHex } from './color.js';
 import { FONT_WEIGHTS, clampWeight, onAccent } from './looks.js';
+import { compositionText } from './sections.js';
 
 const FONT_MAP = [
   [/^geist ?mono|^geistmono/i, 'Geist Mono'],
@@ -343,6 +344,21 @@ export function applyLook(spec, look, { theme = 'auto', brand = {} } = {}) {
   return s;
 }
 
+/**
+ * Compose the page from the section/component research: the composition becomes the layout source; the
+ * product references stay as brand/mood context (their skeleton and structure are no longer the layout).
+ */
+export function withComposition(spec, comp) {
+  if (!spec || !comp?.sections?.length) return spec;
+  const s = JSON.parse(JSON.stringify(spec));
+  s.composition = { sections: comp.sections, stats: comp.stats || null, studied: (comp.studied || []).map((x) => ({ name: x.name, url: x.url })), learned: comp.learned || '' };
+  // landing: the composition replaces the reference's arrangement; app screens keep the similar product's
+  // arrangement (navigation, columns) as a soft check: it is how such apps serve their UI (stage 1)
+  if (s.fidelity?.structure && (s.surface || 'landing') === 'landing') delete s.fidelity.structure;
+  s.markdown = specMarkdown(s, s.sources || []);
+  return s;
+}
+
 export function specVariables(spec) {
   const v = {};
   for (const [k, val] of Object.entries(spec.color.tokens)) v[`color.${k}`] = { type: 'color', value: val };
@@ -380,15 +396,18 @@ function specMarkdown(spec, refs) {
     ...(spec.color.roles?.length ? [`- Peran warna (tiap warna SATU tugas, ambil dari referensi): ${spec.color.roles.map((r) => `$${r.token} ${r.hex} = ${r.job} (${r.from})`).join(' · ')}.`] : []),
     ...(spec.signature
       ? [
-          `- CIRI KHAS WAJIB (tiru dengan caramu sendiri, dinilai juri visual): ${spec.signature.moves.map((m, i) => `${i + 1}) ${m.move} [${m.from}]`).join(' ')}`,
+          spec.composition
+            ? `- SUASANA DARI REFERENSI PRODUK (konteks brand/mood saja, BUKAN sumber layout): ${spec.signature.moves.map((m, i) => `${i + 1}) ${m.move} [${m.from}]`).join(' ')}`
+            : `- CIRI KHAS WAJIB (tiru dengan caramu sendiri, dinilai juri visual): ${spec.signature.moves.map((m, i) => `${i + 1}) ${m.move} [${m.from}]`).join(' ')}`,
           `- Visual referensi: ${spec.signature.refs.map((r) => `${r.name}: hero ${r.hero}; warna ${r.color}; gambar ${r.imagery}${r.imageryNote ? ` (${r.imageryNote})` : ''}; kedalaman ${r.depth}; showcase ${r.showcase}; ritme ${r.rhythm.join(' → ')}`).join(' | ')}.`,
           `- Diizinkan karena referensi memakainya: ${[spec.allow.colorful ? 'warna ekspresif (bidang warna, beberapa peran warna)' : null, spec.allow.gradients ? 'gradien/mesh yang disengaja (maks ' + spec.allow.gradients + ')' : null].filter(Boolean).join(', ') || 'warna terbatas (referensi sendiri hemat warna)'}.`,
         ]
       : []),
     ...(spec.extract?.palette?.length ? [`- PALET REFERENSI (terbaca dari layar, dengan luas pemakaiannya): ${spec.extract.palette.map((p) => `${p.hex} ${p.job}${p.area ? ` [${p.area}]` : ''} (${p.from})`).join(' · ')}.`] : []),
     ...(spec.extract?.type ? [`- PASANGAN TIPE REFERENSI (${spec.extract.type.from}): judul ${spec.extract.type.display}; isi ${spec.extract.type.text}; kontras: ${spec.extract.type.contrast}${spec.extract.type.case && spec.extract.type.case !== 'normal' ? `; huruf ${spec.extract.type.case}` : ''}. Terukur: ${spec.extract.type.measured}.`] : []),
-    ...(spec.extract?.skeleton?.length ? [`- KERANGKA HALAMAN (urutan bagian dari ${spec.extract.skeletonFrom}; ikuti iramanya, isi dengan konten brief ini): ${spec.extract.skeleton.map((k, i) => `${i + 1}. ${k.kind}${k.note ? ` (${k.note})` : ''}`).join(' → ')}.`] : []),
-    ...(spec.extract?.focal ? [`- PERANGKAT FOKUS (satu benda visual yang paling diingat, dari ${spec.extract.focal.from}; buat versimu sendiri untuk brief ini): ${spec.extract.focal.device}.`] : []),
+    ...(spec.composition ? [compositionText(spec.composition)] : []),
+    ...(!spec.composition && spec.extract?.skeleton?.length ? [`- KERANGKA HALAMAN (urutan bagian dari ${spec.extract.skeletonFrom}; ikuti iramanya, isi dengan konten brief ini): ${spec.extract.skeleton.map((k, i) => `${i + 1}. ${k.kind}${k.note ? ` (${k.note})` : ''}`).join(' → ')}.`] : []),
+    ...(!spec.composition && spec.extract?.focal ? [`- PERANGKAT FOKUS (satu benda visual yang paling diingat, dari ${spec.extract.focal.from}; buat versimu sendiri untuk brief ini): ${spec.extract.focal.device}.`] : []),
     `- Radius: sm ${spec.radius.sm}, md ${spec.radius.md}, lg ${spec.radius.lg}${spec.radius.pill ? ', tombol pill' : ''} ($radius.*).`,
     `- Layout: lebar konten ${spec.layout.contentWidth}, 12 kolom${spec.layout.gridColumns.length ? `, grid yang umum di referensi: ${spec.layout.gridColumns.join('/')} kolom` : ''}.`,
     `- Tombol: tinggi ${b.height}, radius ${b.radius >= 999 ? 'pill' : b.radius}, padding-x ${b.padX}, teks ${b.size}/${b.weight}, primer ${b.style === 'accent' ? 'warna aksen' : 'gelap netral'}. Kartu: radius ${spec.components.card.radius}, garis tipis $color.border, bayangan ${spec.components.card.shadow}. Input: tinggi ${spec.components.input.height}.`,

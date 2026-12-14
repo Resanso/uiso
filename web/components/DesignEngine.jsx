@@ -19,6 +19,64 @@ const ROLE_LABEL = { layout: 'Layout', type: 'Tipografi', details: 'Detail' };
 const STATUS_LABEL = { antre: 'antre', menangkap: 'menangkap…', ok: 'terukur', dilewati: 'dilewati', gagal: 'gagal' };
 const KIND_LABEL = { help: 'pusat bantuan', docs: 'dokumentasi', changelog: 'changelog', demo: 'demo publik', gallery: 'galeri layar', tour: 'tur produk', marketing: 'situs pemasaran' };
 
+/** Section/component research: stage 1 (similar products studied) and stage 2 (section → chosen variant → why → sources). */
+function Composition({ C }) {
+  if (!C?.sections?.length) return null;
+  const st = C.stats || {};
+  const src = (list) =>
+    list.map((x) =>
+      x.url ? (
+        <a key={x.product} className="tag" href={x.url} target="_blank" rel="noreferrer" title={x.why || x.note || ''}>
+          {x.product}
+        </a>
+      ) : (
+        <span key={x.product} className="tag">
+          {x.product}
+        </span>
+      ),
+    );
+  return (
+    <div className="de-composition" data-testid="composition">
+      <div className="de-sub">Riset per section dan komponen</div>
+      {C.studied?.length > 0 && (
+        <div className="de-reason" data-testid="composition-stage1">
+          <strong>Tahap 1, produk mirip dipelajari:</strong> {C.studied.map((x) => x.name).join(', ')}
+          {C.learned ? `. ${C.learned}` : ''}
+        </div>
+      )}
+      <div className="de-chips" data-testid="composition-stats">
+        <span className="tag">{st.sections} section</span>
+        <span className="tag">{st.components} komponen</span>
+        <span className="tag">{st.variantsPerSection} varian/section</span>
+        <span className="tag">{st.products} produk contoh</span>
+        <span className="tag ok">
+          {st.withSources}/{st.decisions} keputusan bersumber
+        </span>
+      </div>
+      <ol className="de-comp-list">
+        {C.sections.map((s) => (
+          <li key={s.key} data-testid={`comp-${s.key}`}>
+            <div>
+              <strong>{s.kind}</strong> <span className="de-meta">{s.key}</span> → <strong>{s.label || s.variant}</strong>{' '}
+              <span className="de-meta">
+                ({s.researched}/{s.considered} varian berbukti{s.by === 'model' ? ', dipilih model' : ''})
+              </span>
+            </div>
+            <div className="de-reason">{s.why}</div>
+            {s.sources?.length > 0 && <div className="de-chips">{src(s.sources)}</div>}
+            {s.components?.map((c) => (
+              <div key={c.kind} className="de-comp-sub">
+                <span className="de-meta">{c.kind}</span> → {c.variant}
+                {c.why ? <span className="de-meta"> · {c.why}</span> : null} {c.sources?.length > 0 && src(c.sources)}
+              </div>
+            ))}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function Research({ R, pinned, busy, onChoose, onPin }) {
   if (!R) return null;
   const c = R.cost || {};
@@ -532,6 +590,7 @@ export function DesignEngine({ state, busy, toast, editor, client, activity, onO
                 </button>
               )}
             </div>
+            <Composition C={ds.composition} />
             <Research R={ds.research} pinned={ds.pinned || []} busy={!!work || busy || !!ds.busy} onChoose={(role, id) => api('/api/design/research/choose', { body: { role, id } }).catch((e) => toast(e.message))} onPin={(id, on) => api('/api/design/pin', { body: { id, on } }).catch((e) => toast(e.message))} />
           </>
         ) : (

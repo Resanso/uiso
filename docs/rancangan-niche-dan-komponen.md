@@ -1,12 +1,35 @@
-# Rancangan: desain niche dan reuse library komponen
+# Rancangan: riset per section/komponen, desain niche, dan reuse library komponen
 
-Status: **rancangan untuk ditinjau pemilik**, belum dibangun.
+Status:
+- **Bagian 0 sudah dibangun.**
+- Bagian 1 dan 2 masih rancangan; keduanya dicolokkan ke bagian 0.
+
 Tempatnya di pipeline: riset → spesifikasi → generate → kritik.
 
-Ada dua kemampuan:
+Tiga kemampuan:
 
-1. **Desain niche.** Setiap keputusan desain berangkat dari pengetahuan yang sudah dimiliki uiso dan dari riset produk nyata di niche yang sama. Sumber tiap keputusan ditampilkan.
-2. **Reuse library komponen.** uiso mengambil komponen dari library populer dan terbaru, mengubahnya ke format node Mini Pen, lalu menyesuaikannya dengan token dan kebutuhan produk. Komponen tidak lagi digambar dari nol. Lisensi tiap komponen dihormati dan dicatat.
+0. **Riset dua tahap (tulang punggung).** Pertama, pelajari 1–2 produk mirip untuk melihat cara mereka menyajikan UI. Lalu riset per section dan per komponen lintas produk dan domain, dan pilih varian yang cocok untuk produk ini. Halaman disusun dari pilihan itu, bukan direplika dari satu produk.
+1. **Desain niche.** Pengetahuan yang sudah dimiliki uiso dan kartu niche memberi masukan untuk rencana section dan pilihan varian. Sumber tiap keputusan ditampilkan.
+2. **Reuse library komponen.** Varian komponen yang terpilih dicocokkan dengan komponen dari library populer berlisensi, lalu disesuaikan dengan token dan kebutuhan produk.
+
+---
+
+## 0. Riset dua tahap: produk mirip → section dan komponen (sudah dibangun)
+
+**Kenapa.** Mencari produk mirip lalu meniru halamannya menghasilkan UI generik atau replika. Tetapi 1–2 produk mirip tetap berguna untuk melihat cara mereka menyajikan UI: apa yang ditunjukkan dulu, bagaimana nilai dibuktikan, dan apa yang mereka lewatkan (koreksi pemilik).
+
+**Alur** (`server/design/sections.js`, `DesignEngine.researchSections`):
+
+1. **Riset produk (tetap ada).** Tiga sudut pencarian, gerbang mutu, dan ≥ 8 kandidat lolos. Produk terpilih dipakai sebagai konteks brand/suasana (look, palet), **bukan sumber layout**.
+2. **Tahap 1.** 1–2 produk terpilih yang paling relevan (fit tertinggi) diringkas: urutan section, layar pertama, perangkat fokus, dan tampilan. Ringkasan ini masuk ke rencana dengan larangan menyalin urutan atau layoutnya. Model menulis `learned`: apa yang dipakai dan apa yang ditambahkan.
+3. **Rencana.** Halaman dipecah menjadi 6–9 section untuk landing (4–6 untuk aplikasi). Tiap section punya tujuan, konten spesifik produk, dan komponen di dalamnya (card, stat-tile, cta-group, product-window, …).
+4. **Tahap 2, riset per section.** Satu panggilan pencarian web per section, paralel (maksimal 4 sekaligus). Pencarian dilakukan **lintas domain**: galeri section/komponen dan situs bagus di industri lain yang menyelesaikan tujuan yang sama. Hasilnya contoh nyata per varian (produk, domain, URL, elemen, fokus, alasan), plus 2–4 varian per komponen dengan contohnya. Katalog awal (`SECTION_VARIANTS`, `COMPONENT_VARIANTS`) diperluas oleh varian baru yang ditemukan.
+5. **Pilih.** Art director model memilih satu varian per section dan per komponen untuk niche, pengguna, dan konten produk ini (bukan yang paling populer, dan tidak boleh bentuk sama berturut-turut). Setiap pilihan disertai alasan, sumber (produk dari daftar), elemen, fokus, dan dua cadangan. Pilihan yang tidak valid jatuh ke varian yang terbukti di riset.
+6. **Spesifikasi.** `spec.composition` dan blok markdown "KOMPOSISI PER SECTION" menjadi sumber layout. Untuk landing, kerangka, perangkat fokus, dan struktur produk referensi tidak dipakai lagi. "Ciri khas wajib" produk turun menjadi "suasana dari referensi produk". Layar aplikasi tetap memakai susunan navigasi/kolom produk mirip sebagai cek lunak, karena itu konvensi cara aplikasi sejenis menyajikan UI.
+7. **Eksplorasi 3 arah.** Ketiga arah memakai varian hero terpilih ditambah dua cadangannya, satu varian per arah.
+8. **Panel.** Tahap 1 (produk yang dipelajari dan apa yang dipakai), angka (section, komponen, varian per section, produk contoh, keputusan bersumber), lalu daftar section → varian → alasan → sumber (tautan), dan komponen → varian → sumber.
+
+Hasil riset section ikut di-cache bersama riset kategori untuk brief yang sama.
 
 ---
 
@@ -52,6 +75,8 @@ Riset sekarang punya 3 sudut: galeri, produk sekategori, dan kategori bersebelah
 
 - **niche-leaders.** Produk yang dipakai praktisi di domain itu, termasuk yang lokal/regional bila brief menyebut negara atau bahasa. Contoh kueri: `"<domain> software" <negara>`, `"practice management" <domain>`, `<domain> "case study" product`.
 - **niche-conventions.** Halaman yang menjelaskan cara kerja domain: help center, glosarium, template laporan resmi. Halaman ini tidak ditangkap sebagai referensi visual. Isinya hanya dibaca untuk mengisi konvensi dan kosakata kartu niche.
+
+Kartu niche juga dicolokkan ke bagian 0: konvensi dan kosakata niche masuk ke rencana section (tahap 1) dan ke prompt riset per section, sebagai kata kunci domain dan larangan.
 
 Kueri dibangun dari tiga bahan:
 
@@ -142,7 +167,10 @@ Disimpan di `server/design/components/registry.json`, lalu di-cache per proyek d
 5. **Simpan sebagai komponen proyek.** Hasilnya menjadi frame `reusable: true` di halaman "Komponen" dokumen. Claude memakainya lewat `ref` + `overrides`, mekanisme yang sudah ada.
 6. **Modifikasi untuk produk.** Claude memilih varian dan slot sesuai brief. Kebutuhan baru (misalnya kartu proyek dengan thumbnail dan skor) dibuat dengan menurunkan komponen dasar (Copy + ubah). Hasil turunan dicatat sebagai `derivedFrom: 'shadcn/card'`.
 
-### 2.4 Pemilihan per brief
+### 2.4 Pemilihan per brief (dari varian komponen yang terpilih)
+
+Varian komponen yang dipilih di bagian 0 (mis. `card = testimonial`, `cta-group = input-button`) menjadi kunci pencarian di registry. Komponen library yang `kind`/`tags`-nya cocok dipakai dan disesuaikan dengan token, sehingga keputusan riset langsung menjadi komponen nyata.
+
 
 API snippet baru untuk Claude:
 

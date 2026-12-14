@@ -5,6 +5,8 @@ import path from 'node:path';
 import { writeAtomic } from '../docstore.js';
 import { captureReference } from './research.js';
 import { buildSpec, applyLook, mapFont } from './spec.js';
+import { sectionPlanPrompt, normalizePlan, sectionResearchPrompt, normalizeSectionResearch, choosePrompt, tableText, resolveComposition, compositionStats, DEFAULT_PLAN } from './sections.js';
+import { withComposition } from './spec.js';
 import { scoreLooks, lookShortlistText, lookPickPrompt, resolveLook, FONT_PAIRS, COLOR_WORLDS } from './looks.js';
 import { critique, critiqueText } from './critique.js';
 import { probeDoc, measure, sliceImage } from '../layout.js';
@@ -66,7 +68,7 @@ export class DesignEngine {
   }
   publicState() {
     const { refs, selected, spec, settings, critiques, runs, research, pinned } = this.s;
-    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null, look: this.s.look || null };
+    return { refs, selected, spec, settings, critiques, runs: runs.slice(-10), busy: this.busy, research, pinned: pinned || [], taste: this.taste.list(), directions: this.s.directions || null, look: this.s.look || null, composition: this.s.composition ? { ...this.s.composition, research: undefined } : null };
   }
   emit(extra = {}) {
     this.broadcast({ type: 'design', state: this.publicState(), ...extra });
@@ -177,6 +179,7 @@ export class DesignEngine {
     const t0 = Date.now();
     const prevForced = {};
     this.s.look = null; // a new brief chooses its own look
+    this.s.composition = null; // …and its own section/component composition
     const R = (this.s.research = { v: CACHE_VERSION, brief: String(brief).trim(), at: new Date().toISOString(), status: 'berjalan', steps: [], queries: [], candidates: [], chosen: null, forced: prevForced, cost: { usd: 0, searches: 0, calls: 0 }, cached: false });
     const step = (text) => {
       R.steps.push({ ms: Date.now() - t0, text });
@@ -395,8 +398,27 @@ export class DesignEngine {
           step('Pemilihan look gagal, spesifikasi memakai font/warna referensi: ' + e.message);
         }
       }
+      // section- and component-level research: the page is composed from researched variants, not one product
+      if (!signal?.aborted) {
+        try {
+          const cachedComp = R.cached ? this.readCache(R.category)?.composition : null;
+          if (cachedComp && cachedComp.brief === R.brief) {
+            this.s.composition = cachedComp;
+            step(`Memakai riset section tersimpan: ${cachedComp.stats.sections} section, ${cachedComp.stats.components} komponen.`);
+          } else {
+            await this.researchSections({ call: this.llm ? call : null, brief, cls, step, signal });
+            if (!candidates) {
+              const c = this.readCache(R.category);
+              if (c) this.writeCache(R.category, { ...c, composition: this.s.composition });
+            }
+          }
+          this.buildSpec();
+        } catch (e) {
+          step('Riset section/komponen gagal, layout memakai rencana standar: ' + e.message);
+        }
+      }
       R.status = 'selesai';
-      step(`Referensi terpilih: ${R.chosen.text}.`);
+      step(`Referensi produk (konteks brand dan suasana): ${R.chosen.text}.`);
       return R;
     } catch (e) {
       R.status = 'gagal';
@@ -504,6 +526,61 @@ export class DesignEngine {
     this.buildSpec();
     return look;
   }
+  /**
+   * Plan the page into sections + components, research each section's real variants across products and
+   * domains (one web call per section, parallel), then choose one variant per section and per component
+   * for this product with a reason and sources. Stores this.s.composition.
+   */
+  async researchSections({ call = null, brief = this.s.research?.brief || '', cls = this.s.research?.cls || {}, step = () => {}, signal } = {}) {
+    const t0 = Date.now();
+    // stage 1: how 1–2 similar products serve their UI (the most relevant chosen references), to plan from
+    const cands = this.s.research?.candidates || [];
+    const fit = (r) => Number(cands.find((c) => c.refId === r.id)?.llm?.fit) || 0;
+    const studied = this.s.selected
+      .map((id) => this.s.refs.find((r) => r.id === id))
+      .filter((r) => r?.signature)
+      .sort((a, b) => fit(b) - fit(a))
+      .slice(0, 2)
+      .map((r) => ({ id: r.id, name: r.name, url: r.url, skeleton: r.signature.skeleton || [], hero: r.signature.hero || '', focal: r.signature.focal || '', look: [r.signature.color, r.signature.typePairing ? `${r.signature.typePairing.display} / ${r.signature.typePairing.text}` : ''].filter(Boolean).join('; ').slice(0, 200) }));
+    let plan = null;
+    let learned = '';
+    if (call) {
+      step(studied.length ? `Tahap 1: mempelajari cara ${studied.map((x) => x.name).join(' dan ')} menyajikan UI-nya, lalu merencanakan section dan komponen…` : 'Riset per section: merencanakan section dan komponen halaman…');
+      try {
+        const j = parseJson((await call({ prompt: sectionPlanPrompt({ brief, cls, studied }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
+        plan = normalizePlan(j, cls);
+        learned = String(j?.learned || '').slice(0, 400);
+      } catch {}
+    }
+    plan ||= normalizePlan(null, cls);
+    step(`${studied.length ? 'Tahap 2: ' : ''}Rencana: ${plan.length} section (${plan.map((s) => s.kind).join(' → ')}), ${plan.reduce((n, s) => n + s.components.length, 0)} komponen. Meriset varian tiap section lintas produk dan domain…`);
+    const research = {};
+    if (call) {
+      await pool(plan, 4, async (sec) => {
+        if (signal?.aborted) return;
+        try {
+          const r = await call({ prompt: sectionResearchPrompt({ section: sec, cls, brief }), model: RESEARCH_MODELS.judge, web: true, maxTurns: 10 });
+          research[sec.key] = normalizeSectionResearch(parseJson(r.text), sec);
+        } catch (e) {
+          research[sec.key] = { examples: [], components: [], error: e.message };
+        }
+      });
+    }
+    let pick = null;
+    if (call && !signal?.aborted) {
+      step('Memilih varian per section dan per komponen untuk produk ini…');
+      try {
+        pick = parseJson((await call({ prompt: choosePrompt({ brief, cls, plan, table: tableText(plan, research), taste: this.taste.text(brief), look: this.s.look }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
+      } catch {}
+    }
+    const comp = resolveComposition(plan, research, pick);
+    comp.stats = compositionStats(comp, research);
+    this.s.composition = { at: new Date().toISOString(), brief: String(brief).trim(), studied, learned, plan, research, ...comp, ms: Date.now() - t0 };
+    const st = comp.stats;
+    step(`Riset section selesai: ${st.sections} section, ${st.components} komponen, rata-rata ${st.variantsPerSection} varian per section dipertimbangkan, ${st.products} produk contoh lintas domain, ${st.withSources}/${st.decisions} keputusan bersumber.`);
+    this.save();
+    return this.s.composition;
+  }
   /** Owner override: a pairing and/or world by id (from the library or the last short list). null clears the look. */
   setLook({ pair = null, world = null } = {}) {
     if (!pair && !world) {
@@ -526,7 +603,8 @@ export class DesignEngine {
     const ch = this.s.research?.chosen;
     const roles = ch && ch.ids.length === this.s.selected.length && ch.ids.every((id) => this.s.selected.includes(id)) ? ch.roles : null;
     const base = buildSpec(refs, { surface, theme, brand, roles });
-    this.s.spec = this.s.look ? applyLook(base, this.s.look, { theme, brand }) : base;
+    const looked = this.s.look ? applyLook(base, this.s.look, { theme, brand }) : base;
+    this.s.spec = this.s.composition ? withComposition(looked, this.s.composition) : looked;
     this.save();
     this.emit();
     return this.s.spec;
@@ -635,8 +713,14 @@ export class DesignEngine {
       ? [
           `${spec.type?.scale?.map((x) => `${x.role} ${x.size}`).join(', ') || ''}; fonts ${spec.fonts?.heading}/${spec.fonts?.body}; colour roles: ${(spec.color?.roles || []).map((r) => `${r.hex} ${r.job}`).join('; ')}`,
           look ? `LOOK (fixed by the taste engine, every direction uses it): type pairing ${look.pair.name} (display ${look.pair.display} w${look.pair.displayWeight}, tracking ${look.pair.track}em; text ${look.pair.text}); colour world ${look.world.name}, ${spec.theme} ground ${tok('bg')}, text ${tok('text')}, action ${tok('accent')}${(spec.color.roles || []).map((r) => `, ${r.hex} = ${r.job}`).join('')}. Directions differ in composition, scale, imagery and WHERE the colour roles take area, not in fonts or palette.` : '',
-          spec.extract?.skeleton?.length ? `Reference skeleton (${spec.extract.skeletonFrom}): ${spec.extract.skeleton.map((k) => k.kind).join(' → ')}` : '',
-          spec.extract?.focal ? `Reference focal device (${spec.extract.focal.from}): ${spec.extract.focal.device}` : '',
+          ...(() => {
+            const hero = spec.composition?.sections?.find((x) => x.kind === 'hero');
+            if (!hero) return [];
+            const alts = [hero.variant, ...hero.alternatives];
+            return [`HERO VARIANTS FROM SECTION RESEARCH (use one per direction, in this order: ${alts.map((a, i) => `${i + 1}) ${a}`).join(', ')}; chosen: ${hero.variant} — ${hero.why}). The page after the hero follows the researched section composition, not any one reference product.`];
+          })(),
+          !spec.composition && spec.extract?.skeleton?.length ? `Reference skeleton (${spec.extract.skeletonFrom}): ${spec.extract.skeleton.map((k) => k.kind).join(' → ')}` : '',
+          !spec.composition && spec.extract?.focal ? `Reference focal device (${spec.extract.focal.from}): ${spec.extract.focal.device}` : '',
         ]
           .filter(Boolean)
           .join('\n')

@@ -454,3 +454,91 @@ Ukuran lain, spasi, radius dan struktur tetap dari referensi. Brand tetap menang
 ![Layar atas](screenshots/selera-riset/layar-atas.jpg)
 ![Panel riset](screenshots/selera-riset/panel-riset.png)
 ![Look terpilih](screenshots/selera-riset/panel-look.png)
+
+## 13. Riset dua tahap: produk mirip, lalu per section dan komponen (uji di landing uiso, proyek yang sama)
+
+**Masalah.** Riset yang hanya mencari produk mirip cenderung menghasilkan UI generik atau replika dari referensinya.
+
+**Perubahan.** Riset sekarang berjalan dalam dua tahap (`server/design/sections.js`, `DesignEngine.researchSections`). Rancangan lengkapnya ada di `docs/rancangan-niche-dan-komponen.md` bagian 0.
+
+1. **Tahap 1: 1–2 produk mirip** (koreksi pemilik). Produk mirip dipakai untuk melihat cara mereka menyajikan UI: urutan section, layar pertama, cara membuktikan nilai, dan tampilannya. Ringkasannya masuk ke rencana section dengan larangan menyalin. Model menulis apa yang diambil dan apa yang ditambahkan.
+2. **Rencana section.** Halaman dipecah menjadi section; tiap section punya tujuan, konten, dan daftar komponen.
+3. **Tahap 2: riset per section.** Satu panggilan pencarian web per section (4 paralel), lintas domain. Tiap section mengumpulkan varian nyata beserta contoh produk dan URL, plus varian per komponen di dalamnya. Katalog awal diperluas oleh varian yang ditemukan.
+4. **Pilih.** Satu varian dipilih per section dan per komponen untuk niche, pengguna, dan konten produk ini, dengan alasan, sumber, dan dua cadangan.
+5. **Spesifikasi.** `spec.composition` dan blok "KOMPOSISI PER SECTION" menjadi sumber layout landing. Kerangka dan perangkat fokus referensi tidak dipakai lagi; ciri khas referensi turun menjadi "suasana". Layar aplikasi tetap memakai struktur produk mirip sebagai cek lunak.
+6. **Eksplorasi.** Ketiga arah memakai varian hero terpilih dan dua cadangannya, satu varian per arah.
+7. **Panel.** Tahap 1 → angka → section → varian → alasan → sumber (tautan) → komponen.
+
+Produk referensi tetap dipakai sebagai konteks brand dan suasana (look, palet).
+
+**Riset di brief landing uiso:**
+
+| | Sebelum (riset produk mirip) | **Sesudah (dua tahap)** |
+|---|---|---|
+| Sumber layout | kerangka 1 produk referensi (Framer/Linear) | **komposisi per section** |
+| Produk yang dipelajari (tahap 1) | 13 referensi, ciri khas wajib | **Framer, Linear** (cara menyajikan UI, tidak disalin) |
+| Section diriset | 0 | **10** |
+| Komponen diriset | 0 | **27** |
+| Varian dipertimbangkan per section | – | **7** (katalog + riset; 54 varian dari riset) |
+| Produk contoh lintas domain | – | **73** |
+| Keputusan bersumber | – | **37/37** |
+
+**Pilihan per section (varian, contoh sumber):**
+
+| # | Section | Varian | Sumber |
+|---|---|---|---|
+| 1 | hero | pernyataan tengah + jendela lebar | Framer, Campsite, Linear |
+| 2 | proof | marquee logo + strip statistik | Supabase, Framer |
+| 3 | features | satu layar dengan anotasi berlabel | Supernotes, FlowMapp |
+| 4 | process | langkah bernomor | Glide, Albato |
+| 5 | showcase | jendela kanvas penuh | Subframe, Framer |
+| 6 | features | bento | Plain, Vercel |
+| 7 | testimoni | dinding kutipan masonry | Span, Crescent |
+| 8 | pricing | kartu tier developer | Mistral Le Chat, Vercel |
+| 9 | faq | akordeon dengan judul terpisah | Linear Pricing, Apollo |
+| 10 | cta | gema hero | Lovable, Netlify |
+
+### Hasil di landing uiso (brief sama, frame baru, kanvas kosong, 3 arah)
+
+Look: Bricolage Grotesque + Instrument Sans, Studio senja.
+
+Arah dan alur run:
+- A Senja Riset Atlas 74, B Kanvas Berlapis Bukti 72, **C Blok Warna Riset 75 (menang)**.
+- Run awal berakhir di aturan 80 dan selera 79.
+- Satu kali "Lanjutkan layar" menaikkannya ke **aturan 85 (0 error) dan selera 81**.
+- 14 frame lama dan 420 variabel lama **identik**.
+
+| | v4-final | v5b (terbaik sebelumnya) | **v6 (riset section)** |
+|---|---|---|---|
+| Aturan | 95 | 85 | **85** (0 error) |
+| Selera stabil (3×) | 80 / 81 / 82 | 83 / 83 / 83 | **83 / 81 / 81** |
+| Polish (selera) | 7–8 | 7 | **7** |
+
+**Juri buta (5 run, opus), v6 sebagai A:**
+
+| Lawan | Skor v6 vs lawan | v6 dipilih | Pembanding v5b |
+|---|---|---|---|
+| pen.dev | **8,1 vs 7,8** | **5/5** | v5b 8,5 vs 7,7, 5/5 |
+| v4-final | **8,2 vs 8,2** | **3/5** | v5b 8,0 vs 8,0, 2/5 |
+| v5b | 8,0 vs 8,1 | 1/5 | – |
+
+Polish menurut juri buta: v6 7,0–7,4; pen.dev 8,6–8,8.
+
+**Cek replika** (`scripts/replica-check.mjs`, 3 run, opus): kemiripan 0–10 terhadap tiap referensi, dengan putusan "replika" bila satu referensi jelas ditiru.
+
+| | Framer | Linear | Raycast | Replika |
+|---|---|---|---|---|
+| v5b | 4 | 4 | 3 | 0/3 |
+| **v6** | **3** | **3,3** | **1,3** | **0/3** |
+
+Juri menilai v6 hanya meminjam konvensi umum alat developer (mock editor di hero, judul dua warna). Strukturnya sendiri: pita oranye/navy bergantian, anotasi riset, jejak sumber.
+
+**Kesimpulan:**
+- v6 lebih jauh dari referensi mana pun dibanding v5b, menang telak atas pen.dev, dan unggul tipis atas v4-final.
+- v6 masih kalah tipis dari v5b (1/5).
+- **Celah polish tetap di 7.** Ini butuh pekerjaan terpisah, bukan riset.
+
+![v5b / v6 / pen.dev](screenshots/riset-section/v5b-v6-pendev.jpg)
+![Layar atas v6](screenshots/riset-section/layar-atas.jpg)
+![Panel: tahap 1](screenshots/riset-section/panel-tahap1.png)
+![Panel: komposisi per section](screenshots/riset-section/panel-komposisi.png)
