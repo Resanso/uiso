@@ -36,6 +36,16 @@ async function browser() {
   return browserP;
 }
 
+const BLANK = '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>';
+/** Blank same-origin page for rendering; without a running server (scripts, tests) an inline blank page, never a Chromium error page. */
+async function blank(p) {
+  // check the server first: a browser navigation to an unreachable URL commits a Chromium error page LATER,
+  // destroying the context of whatever runs next (flaky "Execution context was destroyed")
+  const up = await fetch(`${baseUrl}/__blank`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok).catch(() => false);
+  if (up && (await p.goto(`${baseUrl}/__blank`, { timeout: 5000 }).then((r) => !!r && r.ok()).catch(() => false))) return;
+  await p.setContent(BLANK);
+}
+
 async function page() {
   if (pageP) {
     const p = await pageP.catch(() => null);
@@ -46,7 +56,7 @@ async function page() {
       const b = await browser();
       const ctx = await b.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
       const p = await ctx.newPage();
-      await p.goto(`${baseUrl}/__blank`).catch(() => {});
+      await blank(p);
       return p;
     })();
   }
@@ -175,7 +185,7 @@ export function screenshot(doc, ids, { scale = 1, theme = 'light', maxPx = 8000 
       const ctx = await b.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: scale });
       try {
         const p = await ctx.newPage();
-        await p.goto(`${baseUrl}/__blank`).catch(() => {});
+        await blank(p);
         await mount(p, doc, [top], { theme, zeroOrigin: true });
         const el = await p.$(`[data-id="${CSS_escape(id)}"]`);
         if (!el) throw new Error(`TakeScreenshot: node "${id}" tidak dirender (mungkin visible:false)`);
@@ -201,7 +211,7 @@ export function probeDoc(doc, topId, { theme } = {}) {
     const ctx = await b.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
     try {
       const p = await ctx.newPage();
-      await p.goto(`${baseUrl}/__blank`).catch(() => {});
+      await blank(p);
       await mount(p, doc, [top], { theme: theme || top.theme || 'light', zeroOrigin: true });
       return await p.evaluate(PROBE, { rootSelector: `[data-id="${CSS_escape(top.id)}"]`, maxY: 20000 });
     } finally {
