@@ -532,7 +532,7 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
             emit({ type: 'status', text: `Eskalasi tipografi: skala spesifikasi dinaikkan (display ${next.type.scale.find((x) => x.role === 'display').size}, h1 ${next.type.scale.find((x) => x.role === 'h1').size}) agar aturan dan juri sepakat.` });
           }
         }
-        escalations.push(escalationText(weak, r.taste, hist, de.s.spec?.surface));
+        escalations.push(escalationText(weak, r.taste, hist, de.s.spec?.surface, session.ownerNotes));
         run.escalations = [...(run.escalations || []), { round, id: r.topId, weakness: weak, hist: hist.slice() }];
         emit({ type: 'status', text: `Eskalasi ${r.name}: skor selera macet (${hist.join(' → ')}); kelemahan terbesar ${weak}, putaran berikut wajib perubahan struktural.` });
       }

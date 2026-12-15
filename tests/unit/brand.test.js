@@ -220,3 +220,12 @@ describe('planPrompt with long notes', () => {
     expect(planPrompt({ brief: 'b', surface: 'dashboard', notes })).toContain('ARAHAN DESAIN TERBARU: satu peta');
   });
 });
+
+describe('escalation under owner notes', () => {
+  it('changes the main device instead of adding modules, and is unchanged without notes', () => {
+    const t = escalationText('imagery', { criteria: { imagery: 6 } }, [66, 66, 65], 'dashboard', 'satu peta perjalanan; hindari banyak kartu');
+    expect(t).toMatch(/CATATAN PEMILIK MENANG ATAS ESKALASI/);
+    expect(t).toMatch(/menghapus atau melebur/);
+    expect(escalationText('imagery', null, [66, 66], 'dashboard')).not.toMatch(/CATATAN PEMILIK/);
+  });
+});

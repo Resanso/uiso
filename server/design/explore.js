@@ -263,14 +263,15 @@ export function continueFrameText(frame, others, lastCritique, notes = '') {
   ].filter(Boolean).join('\n');
 }
 
-export function escalationText(weakness, judge, hist, surface = 'landing') {
+export function escalationText(weakness, judge, hist, surface = 'landing', notes = '') {
   const E = isAppSurface(surface) ? ESCALATE_APP : ESCALATE;
   const label = CRITERIA.find((c) => c.key === weakness)?.label || weakness;
   return [
     `ESKALASI (skor selera macet: ${hist.join(' → ')}; memoles tidak cukup). Kelemahan terbesar menurut juri: ${label}${judge?.criteria?.[weakness] != null ? ` (${judge.criteria[weakness]}/10)` : ''}.`,
     `Putaran ini WAJIB membuat perubahan STRUKTURAL di sana, bukan tweak: ${E[weakness] || E.first_impression}`,
+    hasNotes(notes) ? 'CATATAN PEMILIK MENANG ATAS ESKALASI INI: perubahan struktural dilakukan PADA perangkat utama dari arahan pemilik (dan latarnya), bukan dengan menambah kartu, panel, mockup, thumbnail, atau modul baru. Bila layar sudah berisi elemen yang tidak diminta arahan, perubahan terbaik adalah menghapus atau melebur elemen itu ke perangkat utama.' : '',
     (isAppSurface(surface) ? 'Pertahankan modul, data, dan kelebihan lain; tetap layar aplikasi.' : 'Pertahankan konten dan kelebihan lain (tabel jejak riset, contoh berjalan, halaman jualan lengkap).') + ' Setelah selesai, TakeScreenshot overview untuk membandingkan sebelum/sesudah, lalu Critique.',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 /** Name of the continued winner: "<product> — Landing (<name>)", or "<product> — Dashboard/Aplikasi (<name>)" for app screens. */
