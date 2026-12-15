@@ -185,3 +185,14 @@ describe('owner direction reaches the judge', () => {
     expect(judgePrompt({ brief: 'Dashboard', spec: { surface: 'dashboard' } })).not.toMatch(/OWNER DIRECTION/);
   });
 });
+
+describe('planPrompt owner direction', () => {
+  it('carries the notes for app and landing surfaces, binding for every direction', () => {
+    for (const surface of ['dashboard', 'landing']) {
+      const p = planPrompt({ brief: 'b', surface, notes: 'satu peta perjalanan' });
+      expect(p).toContain('OWNER DIRECTION');
+      expect(p).toContain('satu peta perjalanan');
+    }
+    expect(planPrompt({ brief: 'b', surface: 'dashboard' })).not.toContain('OWNER DIRECTION');
+  });
+});

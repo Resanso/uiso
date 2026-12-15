@@ -442,7 +442,7 @@ export class DesignEngine {
       if (!signal?.aborted) {
         try {
           const cachedComp = R.cached ? this.readCache(R.category)?.composition : null;
-          if (cachedComp && cachedComp.brief === R.brief) {
+          if (cachedComp && cachedComp.brief === R.brief && (cachedComp.direction || '') === this.direction()) {
             this.s.composition = cachedComp;
             step(`Memakai riset section tersimpan: ${cachedComp.stats.sections} section, ${cachedComp.stats.components} komponen.`);
           } else {
@@ -610,7 +610,7 @@ export class DesignEngine {
     if (call) {
       step(studied.length ? `Tahap 1: mempelajari cara ${studied.map((x) => x.name).join(' dan ')} menyajikan UI-nya, lalu merencanakan section dan komponen…` : 'Riset per section: merencanakan section dan komponen halaman…');
       try {
-        const j = parseJson((await call({ prompt: sectionPlanPrompt({ brief, cls, studied }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
+        const j = parseJson((await call({ prompt: sectionPlanPrompt({ brief, cls, studied, notes: this.direction() }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
         plan = normalizePlan(j, cls);
         learned = String(j?.learned || '').slice(0, 400);
       } catch {}
@@ -622,7 +622,7 @@ export class DesignEngine {
       await pool(plan, 4, async (sec) => {
         if (signal?.aborted) return;
         try {
-          const r = await call({ prompt: sectionResearchPrompt({ section: sec, cls, brief }), model: RESEARCH_MODELS.judge, web: true, maxTurns: 10 });
+          const r = await call({ prompt: sectionResearchPrompt({ section: sec, cls, brief, notes: this.direction() }), model: RESEARCH_MODELS.judge, web: true, maxTurns: 10 });
           research[sec.key] = normalizeSectionResearch(parseJson(r.text), sec);
         } catch (e) {
           research[sec.key] = { examples: [], components: [], error: e.message };
@@ -633,12 +633,12 @@ export class DesignEngine {
     if (call && !signal?.aborted) {
       step('Memilih varian per section dan per komponen untuk produk ini…');
       try {
-        pick = parseJson((await call({ prompt: choosePrompt({ brief, cls, plan, table: tableText(plan, research), taste: this.taste.text(brief), look: this.s.look }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
+        pick = parseJson((await call({ prompt: choosePrompt({ brief, cls, plan, table: tableText(plan, research), taste: this.taste.text(brief), look: this.s.look, notes: this.direction() }), model: RESEARCH_MODELS.judge, maxTurns: 1 })).text);
       } catch {}
     }
     const comp = resolveComposition(plan, research, pick);
     comp.stats = compositionStats(comp, research);
-    this.s.composition = { at: new Date().toISOString(), brief: String(brief).trim(), studied, learned, plan, research, ...comp, ms: Date.now() - t0 };
+    this.s.composition = { at: new Date().toISOString(), brief: String(brief).trim(), direction: this.direction(), studied, learned, plan, research, ...comp, ms: Date.now() - t0 };
     const st = comp.stats;
     step(`Riset section selesai: ${st.sections} section, ${st.components} komponen, rata-rata ${st.variantsPerSection} varian per section dipertimbangkan, ${st.products} produk contoh lintas domain, ${st.withSources}/${st.decisions} keputusan bersumber.`);
     this.save();
@@ -739,6 +739,19 @@ export class DesignEngine {
     const run = this.s.runNotes && this.s.runNotes.brief === (this.s.research?.brief || '') ? this.s.runNotes.text : '';
     return (this.s.ownerNotes || {})[frameId] || run || '';
   }
+  /** The owner's direction for a fresh run, set BEFORE research: it steers the section plan, variant choice and directions. */
+  setDirection(text) {
+    const t = clampNotes(text).text;
+    this.s.direction = t ? { text: t } : null;
+    this.save();
+  }
+  direction() {
+    return this.s.direction?.text || '';
+  }
+  /** True when the stored section composition was planned under other owner direction than the current one. */
+  compositionStale() {
+    return !!this.s.composition && (this.s.composition.direction || '') !== this.direction();
+  }
   /** Notes of a fresh run: every screen it draws is judged with them (empty text clears them). */
   setRunNotes(text) {
     const t = clampNotes(text).text;
@@ -818,7 +831,7 @@ export class DesignEngine {
           .join('\n')
       : '';
     try {
-      const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief), surface }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
+      const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief), surface, notes: this.direction() }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
       return normalizeDirections(parseJson(r.text), surface);
     } catch {
       return fallbackDirections(surface);

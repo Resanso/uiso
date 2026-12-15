@@ -1,7 +1,7 @@
 // Section- and component-level research: plan, per-section research across domains, choice with sources,
 // spec composition (layout source) with product references demoted to brand/mood context.
 import { describe, it, expect } from 'vitest';
-import { SECTION_VARIANTS, COMPONENT_VARIANTS, DEFAULT_PLAN, sectionPlanPrompt, normalizePlan, sectionResearchPrompt, normalizeSectionResearch, variantsFor, componentOptions, tableText, choosePrompt, resolveComposition, compositionStats, compositionText, servingText } from '../../server/design/sections.js';
+import { SECTION_VARIANTS, COMPONENT_VARIANTS, DEFAULT_PLAN, sectionPlanPrompt, normalizePlan, sectionResearchPrompt, normalizeSectionResearch, variantsFor, componentOptions, tableText, choosePrompt, resolveComposition, compositionStats, compositionText, servingText, ownerDirectionText, DIRECTION_MAX } from '../../server/design/sections.js';
 import { buildSpec, withComposition } from '../../server/design/spec.js';
 import { normalizeSignature } from '../../server/design/discover.js';
 
@@ -115,5 +115,24 @@ describe('composition in the spec: layout source, products as mood', () => {
     expect(s.markdown).toMatch(/SUASANA DARI REFERENSI PRODUK \(konteks brand\/mood saja/);
     expect(s.fidelity?.structure).toBeUndefined();
     expect(compositionText(null)).toBe('');
+  });
+});
+
+describe('owner direction reaches the structural prompts', () => {
+  const notes = 'Satu peta perjalanan bergaya Duolingo; hindari kartu, daftar, dan panel.';
+  const plan = normalizePlan(null, { ...cls, screenType: 'dashboard' });
+  it('section plan, section research and choice carry the notes as binding direction', () => {
+    expect(sectionPlanPrompt({ brief: 'b', cls, notes })).toContain('ARAHAN PEMILIK');
+    expect(sectionPlanPrompt({ brief: 'b', cls, notes })).toContain('peta perjalanan bergaya Duolingo');
+    expect(sectionResearchPrompt({ section: plan[0], cls, brief: 'b', notes })).toContain('Owner direction');
+    expect(choosePrompt({ brief: 'b', cls, plan, table: '', notes })).toContain('peta perjalanan bergaya Duolingo');
+  });
+  it('without notes the prompts are unchanged', () => {
+    expect(sectionPlanPrompt({ brief: 'b', cls })).not.toContain('ARAHAN PEMILIK');
+    expect(choosePrompt({ brief: 'b', cls, plan, table: '' })).not.toContain('ARAHAN PEMILIK');
+    expect(ownerDirectionText('')).toBe('');
+  });
+  it('long notes are cut to the direction limit', () => {
+    expect(ownerDirectionText('x'.repeat(DIRECTION_MAX + 500)).length).toBeLessThan(DIRECTION_MAX + 400);
   });
 });

@@ -21,11 +21,13 @@ export const APP_STRATEGIES = [
 export const isAppSurface = (surface) => !!surface && surface !== 'landing';
 export const strategiesFor = (surface) => (isAppSurface(surface) ? APP_STRATEGIES : STRATEGIES);
 
-export function planPrompt({ brief, specText = '', moves = [], taste = '', surface = 'landing' }) {
+export function planPrompt({ brief, specText = '', moves = [], taste = '', surface = 'landing', notes = '' }) {
+  const own = String(notes || '').trim() ? `OWNER DIRECTION (binding for EVERY direction; directions vary only within it, never against it; if it asks for one main device instead of many cards/lists/panels, every direction is built around that one device):\n${String(notes).trim().slice(0, 6000)}` : '';
   if (isAppSurface(surface))
     return [
       'You are the design lead of a top product-design studio. Propose THREE clearly different, bold layouts for this APP SCREEN (desktop, the full screen above the fold). It must read as a real, dense, usable product screen, never a marketing page: navigation, real data, states, actions.',
       `BRIEF: ${brief}`,
+      own,
       specText ? `SPEC SUMMARY (tokens and references the screen inherits):\n${specText}` : '',
       moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
       taste || '',
@@ -38,6 +40,7 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '', surfa
   return [
     'You are the creative director of a top product-design studio. Propose THREE clearly different, bold directions for the FIRST SCREEN (hero + the section right after it) of this page. Not safe, not generic: each must be a direction a strong studio would pitch.',
     `BRIEF: ${brief}`,
+    own,
     specText ? `SPEC SUMMARY (tokens and references the page inherits):\n${specText}` : '',
     moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
     taste || '',

@@ -265,6 +265,8 @@ app.post('/api/chat', async (req, res) => {
       const wantResearch = engine.research !== false && de.s.settings.research !== 'off';
       const R = de.s.research;
       const needResearch = wantResearch && !(R && R.status === 'selesai' && R.brief === String(text).trim() && (R.v || 1) >= CACHE_VERSION && de.s.spec);
+      // the owner's direction steers research (section plan, variant choice) and the directions, so it is set first
+      if (engine.fresh || !engine.continueId) de.setDirection(engine.notes);
       const estimate = { riset: needResearch ? est.riset : 0, spec: est.spec, desain: est.desain, kritik: est.kritik };
       if (needResearch) {
         phase('riset', { label: 'Mencari UI nyata untuk brief ini', estimate });
@@ -283,6 +285,16 @@ app.post('/api/chat', async (req, res) => {
           emit({ type: 'status', text: `Desainer dipilih (prinsip dari karya publik): ${d.picks.map((p) => `${p.name} — ${p.why}`).join(' | ')}` });
         } catch (e) {
           emit({ type: 'status', text: 'Pemilihan desainer gagal: ' + e.message });
+        }
+      }
+      // reused research whose section composition was planned under other owner direction: re-plan the sections
+      if (wantResearch && !needResearch && de.compositionStale()) {
+        emit({ type: 'status', text: 'Arahan pemilik berubah: merencanakan ulang section dan komponen dengan arahan ini…' });
+        try {
+          await de.researchSections({ call: de.llm ? (o) => de.llm(o) : null, step: (t) => emit({ type: 'status', text: t }), signal: session.abort?.signal });
+          de.buildSpec();
+        } catch (e) {
+          emit({ type: 'status', text: 'Perencanaan ulang section gagal: ' + e.message });
         }
       }
       // reused research with a spec from an older derivation: rebuild it from the same references

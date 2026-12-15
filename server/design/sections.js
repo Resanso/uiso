@@ -122,13 +122,13 @@ export function servingText(studied = []) {
     .join('\n');
 }
 
-export function sectionPlanPrompt({ brief, cls, studied = [] }) {
+export function sectionPlanPrompt({ brief, cls, studied = [], notes = '' }) {
   const app = isApp(cls);
   const kinds = Object.keys(SECTION_VARIANTS).filter((k) => (app ? ['nav', 'header', 'primary', 'rail'].includes(k) : !['nav', 'header', 'primary', 'rail'].includes(k)));
   return `Kamu lead product designer. Rencanakan ${app ? 'layar aplikasi' : 'halaman'} ini menjadi SECTION berurutan, dan untuk tiap section KOMPONEN di dalamnya. Ini rencana isi, bukan gaya.
 Brief: """${String(brief).slice(0, 1500)}"""
 Kategori: ${cls?.productType || '-'} · layar ${cls?.screenType || '-'} · pengguna ${cls?.audience || '-'}.
-Jenis section yang dikenal: ${kinds.join(', ')} (boleh dipakai lebih dari sekali, mis. proof untuk testimoni).
+${ownerDirectionText(notes)}Jenis section yang dikenal: ${kinds.join(', ')} (boleh dipakai lebih dari sekali, mis. proof untuk testimoni).
 Jenis komponen yang dikenal: ${Object.keys(COMPONENT_VARIANTS).join(', ')}.
 ${studied.length ? `TAHAP 1, cara ${studied.length} produk yang mirip menyajikan UI-nya (pelajari alurnya: apa yang ditunjukkan dulu, bagaimana nilai dibuktikan, apa yang mereka lewatkan; JANGAN salin urutan atau layoutnya, pakai untuk merencanakan section produk ini sendiri):
 ${servingText(studied)}
@@ -154,14 +154,21 @@ export function normalizePlan(j, cls) {
   return out.length >= 3 ? out : fb.map((s) => ({ ...s, content: '' }));
 }
 
+/** The owner's run notes as binding direction for the structural prompts (plan, research, choice). */
+export const DIRECTION_MAX = 6000;
+export function ownerDirectionText(notes) {
+  const t = String(notes || '').trim().slice(0, DIRECTION_MAX);
+  return t ? `ARAHAN PEMILIK (mengikat; menang atas kebiasaan kategori dan atas produk referensi. Bila arahan meminta satu perangkat utama atau melarang banyak kartu/daftar/panel, rencana dan pilihan WAJIB mengikutinya):\n"""${t}"""\n` : '';
+}
+
 // ---------- 2. research per section (+ its components), across domains ----------
-export function sectionResearchPrompt({ section, cls, brief, max = 6 }) {
+export function sectionResearchPrompt({ section, cls, brief, max = 6, notes = '' }) {
   const known = SECTION_VARIANTS[section.kind].map((v) => `${v.id} (${v.label})`).join('; ');
   const comps = section.components.map((c) => `${c}: ${COMPONENT_VARIANTS[c].join(', ')}`).join(' | ');
   return `You are a senior product designer researching ONE SECTION of a page, not a whole product. Goal: the range of real, shipped ways to build this section, so we can choose one that fits — never copy one product's page.
 Section: ${section.kind} ("${section.key}") — goal: ${section.goal}${section.content ? `; content: ${section.content}` : ''}.
 Product we design for: ${cls?.productType || '-'} (${cls?.screenType || 'landing'}), users: ${cls?.audience || '-'}. Brief: """${String(brief).slice(0, 600)}"""
-Known variants (extend if you find others): ${known}.
+${notes ? `Owner direction (binding; prefer variants that serve it): """${String(notes).trim().slice(0, 1500)}"""\n` : ''}Known variants (extend if you find others): ${known}.
 Components inside this section and their known variants: ${comps || '-'}.
 Use WebSearch (at most 4 searches). Look ACROSS domains, not only this category: galleries of real sections/components (e.g. land-book.com, lapa.ninja, godly.website, saaslandingpage.com, onepagelove.com, mobbin.com public pages, component galleries), and well-designed sites in other industries that solved the same section goal. Real shipped products only (no Dribbble concepts, no templates).
 Return up to ${max} examples of the SECTION (each a different variant or a notably different take) and, for each component kind, 2-4 observed variants with one example each.
@@ -208,11 +215,11 @@ export function componentOptions(section, research) {
 }
 
 // ---------- 3. choose per section and per component, for this product ----------
-export function choosePrompt({ brief, cls, plan, table, taste = '', look = null }) {
+export function choosePrompt({ brief, cls, plan, table, taste = '', look = null, notes = '' }) {
   return `Kamu art director senior. Untuk tiap section di bawah, PILIH satu varian section dan satu varian untuk tiap komponennya yang paling cocok untuk produk ini (niche, pengguna, konten nyata yang dimilikinya), bukan yang paling populer. Halaman harus bervariasi: jangan pilih bentuk yang sama untuk section yang berurutan. Pilihan harus punya alasan spesifik untuk produk ini dan menyebut contoh nyata yang menjadi sumbernya (produk dari daftar).
 Brief: """${String(brief).slice(0, 1200)}"""
 Kategori: ${cls?.productType || '-'} · pengguna ${cls?.audience || '-'} · nada ${cls?.tone || '-'}.${look ? `\nLook (sudah dipilih): huruf ${look.pair?.name}, dunia warna ${look.world?.name}.` : ''}
-${taste ? `${taste}\n` : ''}
+${ownerDirectionText(notes)}${taste ? `${taste}\n` : ''}
 ${table}
 Balas HANYA JSON: {"sections":[{"key":"<key>","variant":"<id varian>","alternatives":["<id cadangan 1>","<id cadangan 2>"],"why":"<1-2 kalimat Indonesia>","sources":["<produk>",…],"elements":["<elemen yang dipakai>"],"focal":"<perangkat fokus section ini, versi produk ini>","components":[{"kind":"<jenis>","variant":"<id>","why":"<1 kalimat>","sources":["<produk>"]}]}]}`;
 }
