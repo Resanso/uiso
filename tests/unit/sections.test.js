@@ -136,3 +136,14 @@ describe('owner direction reaches the structural prompts', () => {
     expect(ownerDirectionText('x'.repeat(DIRECTION_MAX + 500)).length).toBeLessThan(DIRECTION_MAX + 400);
   });
 });
+
+describe('owner direction at the end of long notes', () => {
+  it('is not cut off (the binding block often comes last)', () => {
+    const notes = 'DATA '.repeat(1500) + 'ARAHAN DESAIN TERBARU: satu peta perjalanan';
+    expect(notes.length).toBeGreaterThan(7000);
+    const plan = normalizePlan(null, cls);
+    expect(sectionPlanPrompt({ brief: 'b', cls, notes })).toContain('ARAHAN DESAIN TERBARU: satu peta perjalanan');
+    expect(sectionResearchPrompt({ section: plan[0], cls, brief: 'b', notes })).toContain('ARAHAN DESAIN TERBARU');
+    expect(choosePrompt({ brief: 'b', cls, plan, table: '', notes })).toContain('ARAHAN DESAIN TERBARU');
+  });
+});

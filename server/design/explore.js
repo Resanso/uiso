@@ -18,11 +18,18 @@ export const APP_STRATEGIES = [
   { key: 'table', label: 'ruang kerja padat data', hint: 'data-dense workspace: sidebar navigation, the main list/table of items with thumbnails, columns, filters and row actions fills the work area, a right rail carries quota and activity; light or neutral ground with the brand accent for state.' },
   { key: 'gallery', label: 'galeri visual', hint: 'visual board: the items as a large thumbnail gallery that shows the finished work, status and scores overlaid on the cards, compact header metrics and a slim activity strip; imagery carries the screen.' },
 ];
+/** With owner direction the three directions vary WITHIN it (the fixed strategies above would override it). */
+export const OWNER_STRATEGIES = [
+  { key: 'pure', label: 'perangkat utama penuh', hint: "the owner's one main device fills the work area at full scale and IS the screen; navigation and status shrink to one thin bar; nothing else competes." },
+  { key: 'companion', label: 'perangkat utama + satu pendamping', hint: "the owner's one main device takes most of the screen; at most ONE small companion element (e.g. the next step or progress) sits beside or on it; no card grids, lists or side panels." },
+  { key: 'world', label: 'perangkat utama dalam dunia yang didesain', hint: "the owner's one main device sits inside a designed illustrative ground (terrain, regions, paths, mascot placement) that carries the screen; minimal chrome." },
+];
 export const isAppSurface = (surface) => !!surface && surface !== 'landing';
-export const strategiesFor = (surface) => (isAppSurface(surface) ? APP_STRATEGIES : STRATEGIES);
+export const hasNotes = (notes) => !!String(notes || '').trim();
+export const strategiesFor = (surface, notes = '') => (hasNotes(notes) ? OWNER_STRATEGIES : isAppSurface(surface) ? APP_STRATEGIES : STRATEGIES);
 
 export function planPrompt({ brief, specText = '', moves = [], taste = '', surface = 'landing', notes = '' }) {
-  const own = String(notes || '').trim() ? `OWNER DIRECTION (binding for EVERY direction; directions vary only within it, never against it; if it asks for one main device instead of many cards/lists/panels, every direction is built around that one device):\n${String(notes).trim().slice(0, 6000)}` : '';
+  const own = String(notes || '').trim() ? `OWNER DIRECTION (binding for EVERY direction; directions vary only within it, never against it; if it asks for one main device instead of many cards/lists/panels, every direction is built around that one device):\n${clampNotes(notes).text}` : '';
   if (isAppSurface(surface))
     return [
       'You are the design lead of a top product-design studio. Propose THREE clearly different, bold layouts for this APP SCREEN (desktop, the full screen above the fold). It must read as a real, dense, usable product screen, never a marketing page: navigation, real data, states, actions.',
@@ -31,7 +38,7 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '', surfa
       specText ? `SPEC SUMMARY (tokens and references the screen inherits):\n${specText}` : '',
       moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
       taste || '',
-      `One direction per strategy, in this order:\n${APP_STRATEGIES.map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
+      `One direction per strategy, in this order:\n${strategiesFor(surface, notes).map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
       'Each must have one clear focal module, a confident colour world consistent with the product brand, and realistic, specific data. Give each its own layout grid, density and imagery strategy. If the spec gives a LOOK, use its fonts and palette exactly.',
       'Reply JSON only: {"directions":[{"name":"2-4 words","composition":"layout grid and zones","colorWorld":"roles: ground, text, action, state colours with hex","imagery":"thumbnails/avatars/charts and where they come from (Showcase / PickPhotos / composed)","hero":"the focal module in one sentence","next":"the other modules and where they sit","risk":"what makes it bold"}]}',
     ]
@@ -44,7 +51,7 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '', surfa
     specText ? `SPEC SUMMARY (tokens and references the page inherits):\n${specText}` : '',
     moves.length ? `SIGNATURE MOVES FROM THE RESEARCHED REFERENCES: ${moves.map((m) => m.move || m).join(' | ')}` : '',
     taste || '',
-    `One direction per strategy, in this order:\n${STRATEGIES.map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
+    `One direction per strategy, in this order:\n${strategiesFor(surface, notes).map((s, i) => `${i + 1}. ${s.hint}`).join('\n')}`,
     'Each hero must instantly SHOW the product\'s value (for a tool: the transformation from input to result made visible), with one strong focal point and confident colour. Give each its own composition, colour world and imagery strategy. If the spec gives a LOOK, every direction uses its fonts and palette exactly; the colour world then says where each colour role takes area.',
     'Reply JSON only: {"directions":[{"name":"2-4 words","composition":"…","colorWorld":"roles: ground, text, action, accent(s) with hex","imagery":"what pictures, from which tool (PickPhotos query / Showcase / composed scene)","hero":"the hero picture in one sentence","next":"the section after the hero","risk":"what makes it bold"}]}',
   ]
@@ -52,14 +59,14 @@ export function planPrompt({ brief, specText = '', moves = [], taste = '', surfa
     .join('\n\n');
 }
 
-export function fallbackDirections(surface = 'landing') {
-  return strategiesFor(surface).map((s) => ({ key: s.key, strategy: s.label, name: s.label, composition: s.hint, colorWorld: '', imagery: '', hero: '', next: '', risk: '' }));
+export function fallbackDirections(surface = 'landing', notes = '') {
+  return strategiesFor(surface, notes).map((s) => ({ key: s.key, strategy: s.label, name: s.label, composition: s.hint, colorWorld: '', imagery: '', hero: '', next: '', risk: '' }));
 }
 
-export function normalizeDirections(j, surface = 'landing') {
+export function normalizeDirections(j, surface = 'landing', notes = '') {
   const list = Array.isArray(j?.directions) ? j.directions : [];
-  const fb = fallbackDirections(surface);
-  return strategiesFor(surface).map((s, i) => {
+  const fb = fallbackDirections(surface, notes);
+  return strategiesFor(surface, notes).map((s, i) => {
     const d = list[i] || {};
     const str = (v, n = 400) => String(v ?? '').trim().slice(0, n);
     return { key: s.key, strategy: s.label, name: str(d.name, 40) || fb[i].name, composition: str(d.composition) || s.hint, colorWorld: str(d.colorWorld), imagery: str(d.imagery), hero: str(d.hero), next: str(d.next), risk: str(d.risk, 200) };
@@ -69,22 +76,25 @@ export function normalizeDirections(j, surface = 'landing') {
 export const LETTERS = ['A', 'B', 'C'];
 export const directionFrameName = (i, d) => `Arah ${LETTERS[i]} — ${d.name}`;
 
-export function directionText(d, i, { first = false, surface = 'landing' } = {}) {
+export function directionText(d, i, { first = false, surface = 'landing', notes = '' } = {}) {
+  const own = hasNotes(notes);
   if (isAppSurface(surface))
     return [
+      own ? 'IKUTI CATATAN PEMILIK di atas: ketiga arah bervariasi DI DALAM arahan itu, tidak melawannya.' : '',
       first ? 'TAHAP ARAH (eksplorasi divergen): sebelum layar final, bangun TIGA arah layout yang jelas berbeda untuk layar aplikasi ini. Mulai dari kanvas kosong: JANGAN membuka, menyalin, atau mengubah layar lain di dokumen (mis. landing); bangun frame baru di ruang kosong (FindEmptySpace). Ini layar APLIKASI, bukan halaman pemasaran: tanpa hero, harga, FAQ, atau CTA jualan.' : '',
-      `Bangun ARAH ${LETTERS[i]} sekarang, sebagai frame baru bernama tepat "${directionFrameName(i, d)}" (lebar 1440, tinggi 1000), berisi layar utama lengkap di atas lipatan: navigasi, modul fokus, dan modul lain dengan data nyata yang spesifik (bukan placeholder).`,
+      `Bangun ARAH ${LETTERS[i]} sekarang, sebagai frame baru bernama tepat "${directionFrameName(i, d)}" (lebar 1440, tinggi 1000), berisi layar utama lengkap di atas lipatan${own ? ' sesuai CATATAN PEMILIK (perangkat utama dari arahan pemilik, bukan kumpulan modul)' : ': navigasi, modul fokus, dan modul lain'} dengan data nyata yang spesifik (bukan placeholder).`,
       `Strategi: ${d.strategy}. Komposisi: ${d.composition}`,
       d.colorWorld ? `Dunia warna: ${d.colorWorld}` : '',
       d.imagery ? `Konten visual: ${d.imagery}` : '',
       d.hero ? `Modul fokus: ${d.hero}` : '',
       d.next ? `Modul lain: ${d.next}` : '',
       d.risk ? `Yang membuatnya berani: ${d.risk}` : '',
-      'Satu titik fokus yang langsung terbaca, kepadatan seperti aplikasi nyata, teks tetap terbaca (≥ $size.small untuk data). Arah ini harus berbeda nyata dari arah lain (grid, kepadatan, strategi visual). Jangan memanggil Critique di tahap ini; cukup satu TakeScreenshot overview, lalu berhenti dan ringkas dalam 2 kalimat.',
+      own ? 'Arahan pemilik menang atas kebiasaan dashboard: jangan menambah kartu, daftar, atau panel yang tidak diminta. Teks tetap terbaca (≥ $size.small untuk data). Arah ini harus berbeda nyata dari arah lain dalam batas arahan itu. Jangan memanggil Critique di tahap ini; cukup satu TakeScreenshot overview, lalu berhenti dan ringkas dalam 2 kalimat.' : 'Satu titik fokus yang langsung terbaca, kepadatan seperti aplikasi nyata, teks tetap terbaca (≥ $size.small untuk data). Arah ini harus berbeda nyata dari arah lain (grid, kepadatan, strategi visual). Jangan memanggil Critique di tahap ini; cukup satu TakeScreenshot overview, lalu berhenti dan ringkas dalam 2 kalimat.',
     ]
       .filter(Boolean)
       .join('\n');
   return [
+    own ? 'IKUTI CATATAN PEMILIK di atas: ketiga arah bervariasi DI DALAM arahan itu, tidak melawannya.' : '',
     first ? 'TAHAP ARAH (eksplorasi divergen): sebelum halaman penuh, bangun TIGA arah yang jelas berbeda untuk layar pertama. Mulai dari kanvas kosong: JANGAN membuka, menyalin, atau mengubah layar lama di dokumen; bangun frame baru di ruang kosong (FindEmptySpace).' : '',
     `Bangun ARAH ${LETTERS[i]} sekarang, sebagai frame baru bernama tepat "${directionFrameName(i, d)}" (lebar 1440, height fit_content, layout vertical), berisi HANYA hero + section sesudahnya, dengan konten lengkap dan visual nyata (bukan placeholder).`,
     `Strategi: ${d.strategy}. Komposisi: ${d.composition}`,

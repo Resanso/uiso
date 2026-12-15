@@ -155,7 +155,8 @@ export function normalizePlan(j, cls) {
 }
 
 /** The owner's run notes as binding direction for the structural prompts (plan, research, choice). */
-export const DIRECTION_MAX = 6000;
+// same limit as the owner notes (NOTES_MAX): a shorter cut silently drops the direction at the END of long notes
+export const DIRECTION_MAX = 12000;
 export function ownerDirectionText(notes) {
   const t = String(notes || '').trim().slice(0, DIRECTION_MAX);
   return t ? `ARAHAN PEMILIK (mengikat; menang atas kebiasaan kategori dan atas produk referensi. Bila arahan meminta satu perangkat utama atau melarang banyak kartu/daftar/panel, rencana dan pilihan WAJIB mengikutinya):\n"""${t}"""\n` : '';
@@ -168,7 +169,7 @@ export function sectionResearchPrompt({ section, cls, brief, max = 6, notes = ''
   return `You are a senior product designer researching ONE SECTION of a page, not a whole product. Goal: the range of real, shipped ways to build this section, so we can choose one that fits — never copy one product's page.
 Section: ${section.kind} ("${section.key}") — goal: ${section.goal}${section.content ? `; content: ${section.content}` : ''}.
 Product we design for: ${cls?.productType || '-'} (${cls?.screenType || 'landing'}), users: ${cls?.audience || '-'}. Brief: """${String(brief).slice(0, 600)}"""
-${notes ? `Owner direction (binding; prefer variants that serve it): """${String(notes).trim().slice(0, 1500)}"""\n` : ''}Known variants (extend if you find others): ${known}.
+${notes ? `Owner direction (binding; prefer variants that serve it): """${String(notes).trim().slice(0, DIRECTION_MAX)}"""\n` : ''}Known variants (extend if you find others): ${known}.
 Components inside this section and their known variants: ${comps || '-'}.
 Use WebSearch (at most 4 searches). Look ACROSS domains, not only this category: galleries of real sections/components (e.g. land-book.com, lapa.ninja, godly.website, saaslandingpage.com, onepagelove.com, mobbin.com public pages, component galleries), and well-designed sites in other industries that solved the same section goal. Real shipped products only (no Dribbble concepts, no templates).
 Return up to ${max} examples of the SECTION (each a different variant or a notably different take) and, for each component kind, 2-4 observed variants with one example each.

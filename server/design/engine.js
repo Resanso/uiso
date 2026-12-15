@@ -44,6 +44,9 @@ async function pool(items, n, fn) {
   }));
 }
 
+/** Version of how the owner direction reaches the section plan (2: the full notes, no longer cut at 6000 characters). */
+export const DIRECTION_V = 2;
+
 export class DesignEngine {
   constructor({ dir, broadcast = () => {}, log = () => {} }) {
     this.dir = dir;
@@ -442,7 +445,7 @@ export class DesignEngine {
       if (!signal?.aborted) {
         try {
           const cachedComp = R.cached ? this.readCache(R.category)?.composition : null;
-          if (cachedComp && cachedComp.brief === R.brief && (cachedComp.direction || '') === this.direction()) {
+          if (cachedComp && cachedComp.brief === R.brief && (cachedComp.direction || '') === this.direction() && (!this.direction() || (cachedComp.directionV || 1) >= DIRECTION_V)) {
             this.s.composition = cachedComp;
             step(`Memakai riset section tersimpan: ${cachedComp.stats.sections} section, ${cachedComp.stats.components} komponen.`);
           } else {
@@ -638,7 +641,7 @@ export class DesignEngine {
     }
     const comp = resolveComposition(plan, research, pick);
     comp.stats = compositionStats(comp, research);
-    this.s.composition = { at: new Date().toISOString(), brief: String(brief).trim(), direction: this.direction(), studied, learned, plan, research, ...comp, ms: Date.now() - t0 };
+    this.s.composition = { at: new Date().toISOString(), brief: String(brief).trim(), direction: this.direction(), directionV: DIRECTION_V, studied, learned, plan, research, ...comp, ms: Date.now() - t0 };
     const st = comp.stats;
     step(`Riset section selesai: ${st.sections} section, ${st.components} komponen, rata-rata ${st.variantsPerSection} varian per section dipertimbangkan, ${st.products} produk contoh lintas domain, ${st.withSources}/${st.decisions} keputusan bersumber.`);
     this.save();
@@ -750,7 +753,8 @@ export class DesignEngine {
   }
   /** True when the stored section composition was planned under other owner direction than the current one. */
   compositionStale() {
-    return !!this.s.composition && (this.s.composition.direction || '') !== this.direction();
+    const c = this.s.composition;
+    return !!c && ((c.direction || '') !== this.direction() || (!!this.direction() && (c.directionV || 1) < DIRECTION_V));
   }
   /** Notes of a fresh run: every screen it draws is judged with them (empty text clears them). */
   setRunNotes(text) {
@@ -810,7 +814,7 @@ export class DesignEngine {
   /** Three bold directions for the first screen (planner model); fixed strategies when no model. */
   async planDirections(brief) {
     const surface = this.s.spec?.surface || 'landing';
-    if (!this.llm) return fallbackDirections(surface);
+    if (!this.llm) return fallbackDirections(surface, this.direction());
     const spec = this.s.spec;
     const look = spec?.look;
     const tok = (k) => spec?.color?.tokens?.[k]?.[spec.theme === 'dark' ? 'dark' : 'light'];
@@ -832,9 +836,9 @@ export class DesignEngine {
       : '';
     try {
       const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief), surface, notes: this.direction() }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
-      return normalizeDirections(parseJson(r.text), surface);
+      return normalizeDirections(parseJson(r.text), surface, this.direction());
     } catch {
-      return fallbackDirections(surface);
+      return fallbackDirections(surface, this.direction());
     }
   }
 

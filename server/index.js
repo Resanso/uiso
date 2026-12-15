@@ -437,7 +437,7 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
     const d = items[i];
     d.status = 'dibangun';
     publish();
-    const msg = directionText(d, i, { first: i === 0, surface: de.s.spec?.surface });
+    const msg = directionText(d, i, { first: i === 0, surface: de.s.spec?.surface, notes: de.direction() });
     await runProvider(i === 0 ? [...content, { type: 'text', text: msg }] : [{ type: 'text', text: msg }], msg);
     const fresh = store.doc.children.filter((t) => t.type === 'frame' && !before.has(t.id) && !used.has(t.id));
     const f = fresh.find((t) => t.name === d.frameName) || fresh.find((t) => String(t.name || '').startsWith(`Arah ${d.letter}`)) || fresh[fresh.length - 1];

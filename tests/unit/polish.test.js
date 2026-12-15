@@ -106,3 +106,23 @@ describe('credit lines', () => {
     expect(creditLine({ title: 'Bowl', creator: 'Ana (source)', license: 'cc0' })).toMatch(/oleh Ana \(/);
   });
 });
+
+describe('owner direction and the stored section composition', () => {
+  it('a composition planned without the direction, under other direction, or under the old cut is re-planned', async () => {
+    const fsx = await import('node:fs');
+    const os = await import('node:os');
+    const pathx = await import('node:path');
+    const { DesignEngine, DIRECTION_V } = await import('../../server/design/engine.js');
+    const de = new DesignEngine({ dir: fsx.mkdtempSync(pathx.join(os.tmpdir(), 'de-dir-')) });
+    de.setDirection('satu peta perjalanan');
+    expect(de.direction()).toBe('satu peta perjalanan');
+    de.s.composition = { brief: 'b' };
+    expect(de.compositionStale()).toBe(true);
+    de.s.composition = { brief: 'b', direction: 'satu peta perjalanan' }; // planned before DIRECTION_V 2 (notes cut)
+    expect(de.compositionStale()).toBe(true);
+    de.s.composition = { brief: 'b', direction: 'satu peta perjalanan', directionV: DIRECTION_V };
+    expect(de.compositionStale()).toBe(false);
+    de.setDirection('');
+    expect(de.compositionStale()).toBe(true);
+  });
+});

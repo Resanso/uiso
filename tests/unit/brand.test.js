@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { brandSafeSpec, usedTokens } from '../../server/design/brand.js';
 import { judgePrompt, criteriaFor, CRITERIA, needsConfirm, confirmTaste, TASTE_MIN } from '../../server/design/judge.js';
-import { planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES, ownerNotesText, continueFrameText, betterRound, shouldRestore } from '../../server/design/explore.js';
+import { strategiesFor, OWNER_STRATEGIES, planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES, ownerNotesText, continueFrameText, betterRound, shouldRestore } from '../../server/design/explore.js';
 
 // a project that already has a landing using the shared tokens
 const landing = { id: 'L', type: 'frame', name: 'uiso — Landing', children: [
@@ -194,5 +194,29 @@ describe('planPrompt owner direction', () => {
       expect(p).toContain('satu peta perjalanan');
     }
     expect(planPrompt({ brief: 'b', surface: 'dashboard' })).not.toContain('OWNER DIRECTION');
+  });
+});
+
+describe('directions under owner direction', () => {
+  it('replace the fixed dashboard strategies with variations inside the owner direction', () => {
+    const notes = 'satu peta perjalanan';
+    expect(strategiesFor('dashboard', notes)).toBe(OWNER_STRATEGIES);
+    expect(strategiesFor('dashboard')).toBe(APP_STRATEGIES);
+    const p = planPrompt({ brief: 'b', surface: 'dashboard', notes });
+    expect(p).not.toMatch(/data-dense workspace/);
+    expect(p).toMatch(/owner's one main device/);
+    const dirs = normalizeDirections({ directions: [{ name: 'Peta' }] }, 'dashboard', notes);
+    expect(dirs.map((d) => d.key)).toEqual(OWNER_STRATEGIES.map((s) => s.key));
+    const msg = directionText(dirs[0], 0, { first: true, surface: 'dashboard', notes });
+    expect(msg).toMatch(/IKUTI CATATAN PEMILIK/);
+    expect(msg).not.toMatch(/kepadatan seperti aplikasi nyata/);
+    expect(directionText(dirs[0], 0, { surface: 'dashboard' })).toMatch(/kepadatan seperti aplikasi nyata/);
+  });
+});
+
+describe('planPrompt with long notes', () => {
+  it('keeps the direction at the end of 7000+ character notes', () => {
+    const notes = 'DATA '.repeat(1500) + 'ARAHAN DESAIN TERBARU: satu peta';
+    expect(planPrompt({ brief: 'b', surface: 'dashboard', notes })).toContain('ARAHAN DESAIN TERBARU: satu peta');
   });
 });
