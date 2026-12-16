@@ -122,6 +122,18 @@ describe('design engine: critique', () => {
 });
 
 describe('design engine: coba-design fixes', () => {
+  it('a phone frame from a desktop landing spec is not held to the desktop column or display ratio (AccessBanx mobile)', () => {
+    const refs = [{ id: 'a', name: 'A', url: 'https://a.test', metrics: summarize(probe()) }];
+    const spec = buildSpec(refs, { surface: 'landing' });
+    const texts = [T({ id: 'h', x: 24, w: 342, size: 40, weight: 600, len: 30, y: 100, lineHeight: 42, letterSpacing: -1.2 }), T({ id: 'p', x: 24, w: 342, size: 15, len: 200, y: 200, lines: 5 })];
+    const phone = probe({ page: { w: 390, h: 3000 }, texts, sections: [{ id: 's1', y: 0, h: 800, bg: '#fbfbfa', contentW: 342, padTop: 48, padBottom: 48 }], containers: [] });
+    const ids = (pr) => critique({ doc: { variables: {}, children: [] }, top: { id: 'S', type: 'frame', name: 'M', children: [] }, probe: pr, problems: {}, spec }).checks.filter((c) => !c.pass).map((c) => c.id);
+    const failed = ids(phone);
+    expect(failed).not.toContain('content-width');
+    expect(failed).not.toContain('fidelity-layout');
+    // the same narrow column on a desktop frame is still flagged
+    expect(ids({ ...phone, page: { w: 1440, h: 3000 } })).toContain('content-width');
+  });
   it('nested-cards names the inner card and its innermost outer card (counted once)', () => {
     const box = (id, x, y, w, h) => ({ id, x, y, w, h, radius: 8, bg: '#111', border: [1, 1, 1, 1], shadow: false, pad: [16, 16, 16, 16] });
     // panel > card > tile: tile is inside both, but is reported once, against "card"

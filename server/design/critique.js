@@ -31,6 +31,12 @@ const isLiteralColor = (v) => typeof v === 'string' && !v.startsWith('$') && /^(
  * @param problems measure() problems { id: [text] }
  * @param spec design spec or null (then only generic rules apply)
  */
+/** A phone-width frame (< 768px) checked against a desktop spec: desktop column and display/body ratio do not apply. */
+export function phoneFrame(probe, spec) {
+  const w = probe?.page?.w || 0;
+  return !spec?.mobile && w > 0 && w < 768;
+}
+
 export function critique({ doc, top, probe, problems = {}, spec = null, round = 1, bounds = null, credits = [] }) {
   const theme = top.theme || 'light';
   const R = (v) => resolveValue(doc, v, theme);
@@ -112,7 +118,8 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     const badBtn = probe.buttons.filter((b) => b.h < bh - 4 || b.h > bh + 8);
     add({ id: 'button-size', group: 'Token & spesifikasi', label: `Tinggi tombol ≈ ${bh}px`, nodes: uniq(badBtn.map((b) => b.id)), detail: badBtn.length ? `Tinggi tombol: ${[...new Set(badBtn.map((b) => b.h))].join(', ')}px` : `${probe.buttons.length} tombol sesuai`, fix: `Set tinggi/padding tombol supaya ${bh}px.` });
     // a centred content column is a page idea; app screens fill the width between their navigation
-    if (!spec.mobile && m.layout.contentWidth && spec.surface === 'landing') {
+    // a phone-width frame drawn from a desktop spec (second screen of the same brief) has no centred desktop column
+    if (!spec.mobile && !phoneFrame(probe, spec) && m.layout.contentWidth && spec.surface === 'landing') {
       const cw = m.layout.contentWidth;
       const want2 = spec.layout.contentWidth;
       add({ id: 'content-width', group: 'Token & spesifikasi', label: `Lebar konten ≈ ${want2}px`, pass: Math.abs(cw - want2) / want2 <= 0.15, detail: `Lebar konten terukur ${Math.round(cw)}px, spesifikasi ${want2}px`, fix: `Batasi kontainer konten ke ${want2}px dan pusatkan.` });
@@ -124,7 +131,7 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
   if (F) {
     const near = (a, b, tol) => a == null || b == null || Math.abs(a - b) <= Math.max(tol.abs || 0, Math.abs(b) * (tol.rel || 0));
     const G = 'Kesetiaan referensi';
-    if (spec.surface === 'landing' && !F.layout.fromScreenshot) {
+    if (spec.surface === 'landing' && !F.layout.fromScreenshot && !phoneFrame(probe, spec)) {
       const off = [];
       if (!near(m.spacing.sectionPad, F.layout.sectionPad, { rel: 0.35, abs: 16 })) off.push(`padding section ${m.spacing.sectionPad} vs ${F.layout.sectionPad}`);
       // the spec may widen a narrow reference column (landing floor); fidelity follows the spec's column then
@@ -138,7 +145,7 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     if (!shotOnly('type')) {
       const offT = [];
       const ratio = m.type.display && m.type.body ? m.type.display / m.type.body : null;
-      if (spec.surface === 'landing' && !spec.escalated?.type && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
+      if (spec.surface === 'landing' && !spec.escalated?.type && !phoneFrame(probe, spec) && !near(ratio, F.type.ratio, { rel: 0.3 })) offT.push(`rasio judul/body ${ratio?.toFixed(2)} vs ${F.type.ratio}`);
       if (!near(m.type.displayWeight, F.type.displayWeight, { abs: 100 })) offT.push(`bobot judul ${m.type.displayWeight} vs ${F.type.displayWeight}`);
       if (F.type.tracking != null && F.type.tracking < -0.01 && !(m.type.displayTracking < 0)) offT.push(`tracking judul ${m.type.displayTracking} (referensi rapat ${F.type.tracking})`);
       add({ id: 'fidelity-type', group: G, label: `Tipografi setia ke ${F.type.name}`, pass: !offT.length, detail: offT.length ? offT.join('; ') : `Rasio, bobot, dan tracking judul dekat dengan ${F.type.name}`, fix: `Pakai skala/bobot/tracking dari spesifikasi ($size.display, letterSpacing) seperti ${F.type.name}.` });
