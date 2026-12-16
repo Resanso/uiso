@@ -92,12 +92,16 @@ export function summarize(p) {
   const accent = accentBtn || linkColor || null;
   const area = Math.max(1, p.page.w * p.page.h);
   // layout
-  // content width per section = horizontal extent of its text (backgrounds and decorative lines ignored)
+  // content width per section = horizontal extent of its text (backgrounds and decorative lines ignored), widened to
+  // the section's content box when that box stays inside the page column: a heading on the left beside a product visual
+  // (whose text is not measured) spans the visual too, and the polish rule content-column measures the same box
   const contentWs = p.sections
     .map((s) => {
       const ts = texts.filter((t) => t.y >= s.y && t.y < s.y + s.h && t.w < p.page.w * 0.98);
       if (ts.length < 2) return null;
-      return Math.max(...ts.map((t) => t.x + t.w)) - Math.min(...ts.map((t) => t.x));
+      const textW = Math.max(...ts.map((t) => t.x + t.w)) - Math.min(...ts.map((t) => t.x));
+      const box = s.contentW && s.contentW <= p.page.w * 0.92 ? s.contentW : 0;
+      return Math.max(textW, box);
     })
     .filter((w) => w && w > 300 && w <= p.page.w);
   const sectionPads = p.sections.flatMap((s) => [s.padTop, s.padBottom]).filter((v) => v != null && v >= 8 && v <= 320);

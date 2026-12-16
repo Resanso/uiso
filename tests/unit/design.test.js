@@ -40,6 +40,16 @@ describe('design engine: color', () => {
 });
 
 describe('design engine: metrics + spec', () => {
+  it('content width spans a product visual beside a narrow heading, not past the page column', () => {
+    // AccessBanx landing: headings 560px wide on the left, product visuals across the 1152px column
+    const texts = [T({ id: 'a', x: 144, w: 560, y: 100 }), T({ id: 'b', x: 144, w: 520, y: 180 })];
+    const secs = (cw) => [{ id: 's1', y: 0, h: 800, bg: '#fbfbfa', contentW: cw, padTop: 96, padBottom: 64 }];
+    expect(summarize(probe({ texts, sections: secs(1152) })).layout.contentWidth).toBe(1152);
+    // an edge-to-edge bleed (photo to the page edge) does not count as the column
+    expect(summarize(probe({ texts, sections: secs(1400) })).layout.contentWidth).toBe(560);
+    // no box: the text extent as before
+    expect(summarize(probe({ texts, sections: secs(null) })).layout.contentWidth).toBe(560);
+  });
   it('summarizes a probe into comparable numbers', () => {
     const m = summarize(probe());
     expect(m.type.body).toBe(15);
