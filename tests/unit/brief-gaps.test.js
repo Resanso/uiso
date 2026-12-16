@@ -2,7 +2,7 @@
 // the brief ignored by research, a brand font named in the brief not binding.
 import { describe, it, expect } from 'vitest';
 import { clampNotes, ownerNotesText, NOTES_MAX } from '../../server/design/explore.js';
-import { namedProducts, mergeNames, namedStrategy, markNamed, strategyPrompt, classifyPrompt } from '../../server/design/discover.js';
+import { namedProducts, mergeNames, namedStrategy, markNamed, strategyPrompt, classifyPrompt, referenceNames } from '../../server/design/discover.js';
 import { brandFromBrief, effectiveBrand } from '../../server/design/brand.js';
 import { scoreLooks } from '../../server/design/looks.js';
 import { servingText } from '../../server/design/sections.js';
@@ -36,6 +36,16 @@ describe('products named in the brief', () => {
     expect(n).not.toContain('Ada Career CPNS');
     expect(namedProducts(UISO)).toEqual([]);
     expect(namedProducts('Landing untuk toko kopi, mirip Blue Bottle dan Onyx Coffee Lab, nuansa hangat.')).toEqual(['Blue Bottle', 'Onyx Coffee Lab']);
+  });
+  it('partners the product works with are not design references (AccessBanx: acquirers in parentheses)', () => {
+    const ABX = 'Landing page untuk AccessBanx, payment gateway QRIS untuk merchant di Indonesia. Satu API; AccessBanx menormalisasi beberapa acquirer (Yokke/Mandiri, BRI, Pivot) sehingga status dan webhook sama apa pun acquirer-nya. Target: developer dan CTO.';
+    expect(namedProducts(ABX)).toEqual([]);
+    // the model's list is filtered the same way: names only seen in partner sentences drop, reference names stay
+    expect(referenceNames(ABX, ['Yokke', 'Mandiri', 'BRI', 'Pivot'])).toEqual([]);
+    const withRef = ABX + ' Referensi rasa visual: Stripe dan Linear.';
+    expect(namedProducts(withRef)).toEqual(['Stripe', 'Linear']);
+    expect(referenceNames(withRef, ['Yokke', 'Stripe', 'Linear', 'Vercel'])).toEqual(['Stripe', 'Linear', 'Vercel']);
+    expect(classifyPrompt(ABX)).toMatch(/JANGAN mitra\/integrasi/);
   });
   it('merges the model list with the heuristic one, de-duplicated', () => {
     expect(mergeNames(['Duolingo', 'khan academy'], ['Khan Academy', 'Busuu'])).toEqual(['Duolingo', 'khan academy', 'Busuu']);

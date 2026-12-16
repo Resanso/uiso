@@ -51,7 +51,7 @@ export function classifyPrompt(brief) {
  "audience": "<siapa penggunanya, singkat>",
  "tone": "<karakter visual yang cocok, 3-6 kata>",
  "searchTerms": ["<3-5 frasa bahasa Inggris untuk mencari produk sejenis yang desainnya bagus>"],
- "namedProducts": ["<produk/situs nyata yang DISEBUT di brief sebagai contoh, pesaing, atau referensi, urut seperti di brief; [] bila tidak ada; JANGAN produk yang sedang didesain>"]}
+ "namedProducts": ["<produk/situs nyata yang DISEBUT di brief sebagai contoh, pesaing, atau referensi, urut seperti di brief; [] bila tidak ada; JANGAN produk yang sedang didesain, dan JANGAN mitra/integrasi/bank/acquirer/pemasok yang dipakai atau didukung produk itu>"]}
 Brief: """${String(brief).slice(0, 4000)}"""`;
 }
 
@@ -65,9 +65,14 @@ const NOT_NAMES = /^(?:CPNS|SKD|TIU|TWK|TKP|UTBK|XP|UI|UX|AI|API|HTML|CSS|SaaS|P
 export function namedProducts(brief) {
   const out = [];
   const raw = String(brief || '');
-  const inner = [...raw.matchAll(/\(([^()]*)\)/g)].map((m) => m[1]);
-  const text = raw.replace(/\([^()]*\)/g, ' ');
-  for (const sentence of [...text.split(/(?<=[.!?])\s+|\n+/), ...inner]) {
+  // a list counts only in a sentence that names references (mirip, seperti, riset, pesaing, like, …); names of
+  // partners the product works with ("beberapa acquirer (Yokke, BRI, Pivot)") are not design references
+  const parts = [];
+  for (const sentence of sentences(raw)) {
+    if (!REF_CUE.test(sentence)) continue;
+    parts.push(sentence.replace(/\([^()]*\)/g, ' '), ...[...sentence.matchAll(/\(([^()]*)\)/g)].map((m) => m[1]));
+  }
+  for (const sentence of parts) {
     const after = sentence.includes(':') ? sentence.slice(sentence.lastIndexOf(':') + 1) : sentence;
     const names = after
       .split(/,|;|\/|\s+dan\s+|\s+and\s+|\s+atau\s+/)
@@ -76,6 +81,43 @@ export function namedProducts(brief) {
     if (names.length >= 2) out.push(...names);
   }
   return mergeNames(out);
+}
+/** Words that mark a sentence as naming design references, examples or competitors (Indonesian and English). */
+export const REF_CUE = /\b(?:mirip|seperti|ala|contoh(?:nya)?|referensi|acuan|inspirasi|terinspirasi|pesaing|kompetitor|riset|tiru|meniru|setara|sekelas|like|such as|inspired|reference|references|competitors?|similar to|research)\b|\b(?:mis|e\.g)\./i;
+/** Sentences of a brief; a parenthesis never splits a sentence. */
+function sentences(raw) {
+  const out = [];
+  let cur = '';
+  let depth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === '\n' && depth === 0) {
+      out.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+    if (depth === 0 && /[.!?]/.test(ch) && /\s/.test(raw[i + 1] || ' ') && !/\b(?:mis|e\.g|dll|dsb|cth)\.$/i.test(cur)) {
+      out.push(cur);
+      cur = '';
+    }
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+/**
+ * Model-named products kept only when the brief names them as references: a name that appears only in sentences
+ * without a reference cue (a partner bank, an integration, a supplier) is dropped. Names not found literally are kept.
+ */
+export function referenceNames(brief, names) {
+  const ss = sentences(String(brief || ''));
+  return (names || []).filter((n) => {
+    const k = String(n || '').toLowerCase();
+    const hits = ss.filter((s) => s.toLowerCase().includes(k));
+    return !hits.length || hits.some((s) => REF_CUE.test(s));
+  });
 }
 /** Union of name lists, de-duplicated by product key, first spelling kept. */
 export function mergeNames(...lists) {

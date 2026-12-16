@@ -12,7 +12,7 @@ import { critique, critiqueText } from './critique.js';
 import { probeDoc, measure, sliceImage } from '../layout.js';
 import { topLevelOf } from '../../shared/doc.js';
 import { RULES_TEXT } from './rules.js';
-import { namedProducts, mergeNames, namedStrategy, markNamed } from './discover.js';
+import { namedProducts, mergeNames, namedStrategy, markNamed, referenceNames } from './discover.js';
 import { brandFromBrief, effectiveBrand } from './brand.js';
 import { signaturePrompt, normalizeSignature, classifyPrompt, strategyPrompt, strategiesForCls, mergeCandidates, postQuality, poolStats, QUALITY, rankPrompt, parseJson, categoryKey, cleanCandidates, heuristicScore, combineScore, selectReferences, rolesText, metricsLine, ROLES, isAppBrief, uiClass, appAdjust, KIND_LABEL_ID } from './discover.js';
 import { normalizeStructure, structureText } from './structure.js';
@@ -234,7 +234,7 @@ export class DesignEngine {
       const app = isAppBrief(cls);
       step(`Kategori: ${cls.productType} · layar ${cls.screenType} · ${cls.audience}`);
       // products the brief names (model + list heuristic): searched directly, preferred as stage-1 similar products
-      R.named = mergeNames(Array.isArray(cls.namedProducts) ? cls.namedProducts.map(String) : [], namedProducts(brief)).slice(0, 24);
+      R.named = mergeNames(referenceNames(brief, Array.isArray(cls.namedProducts) ? cls.namedProducts.map(String) : []), namedProducts(brief)).slice(0, 24);
       const bb = this.s.briefBrand || {};
       if (Object.keys(bb).length) step(`Brand dari brief (mengikat, pengaturan pemilik tetap menang): ${[bb.heading ? `font ${bb.heading}` : '', bb.mono ? `mono ${bb.mono}` : '', bb.accent ? `aksi ${bb.accent}` : ''].filter(Boolean).join(', ')}.`);
       if (R.named.length) step(`Produk yang disebut di brief (${R.named.length}): ${R.named.join(', ')}. Dicari langsung dan didahulukan sebagai produk mirip (tahap 1).`);
