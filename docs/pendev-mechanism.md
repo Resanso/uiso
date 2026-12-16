@@ -701,3 +701,83 @@ Dampak ke Jurus (tanpa run baru):
 ![detail mockup](screenshots/polish/detail-mockup.jpg)
 ![detail judul](screenshots/polish/detail-judul.jpg)
 ![detail kredit](screenshots/polish/detail-kredit.jpg)
+
+## 18. Arahan pemilik sampai ke riset dan arah (temuan dari Jurus v-engine-polish)
+
+Saat generate ulang Jurus dengan arahan "satu peta perjalanan, sedikit komponen", run pertama tetap menghasilkan dashboard kartu. Penyebabnya ada di mesin:
+
+| Commit | Penyebab | Perbaikan |
+|---|---|---|
+| 58d4930 | Catatan pemilik hanya sampai ke model pembangun dan juri. Rencana section, pilihan varian, dan tiga arah dibuat tanpa arahan pemilik. | `setDirection` disimpan sebelum riset. Arahan ikut ke `sectionPlanPrompt`, `sectionResearchPrompt`, `choosePrompt`, dan `planPrompt`. Komposisi yang direncanakan dengan arahan lain direncanakan ulang. |
+| 172194d | Arah layar aplikasi selalu memakai strategi tetap (pusat status, tabel padat, galeri). Arahan juga terpotong di 6.000 karakter, padahal blok arahan ada di akhir catatan. | Dengan catatan, tiga arah bervariasi DI DALAM arahan (`OWNER_STRATEGIES`). Batasnya sama dengan catatan (12.000). |
+| 344e0f6 | Eskalasi "imagery macet" menambah thumbnail dan mockup HP. | Dengan catatan, eskalasi mengubah perangkat utama dan lebih memilih menghapus atau melebur elemen. |
+| a424026 | Render memuat halaman kosong dari server; bila 5178 mati, Chromium memuat halaman error dan konteks berikutnya rusak (juri buta crash, tes imagery gagal acak). | Server dicek dulu dengan `fetch`. Bila tidak ada, dipakai halaman kosong inline (tes `layout-offline`). |
+
+## 19. Sisa celah polish v10, variasi antar-run, dan juri layar fokus (uji di landing uiso)
+
+### Penyebab yang diukur (v10 `qmqba` vs pen.dev)
+
+| Celah | v10 (terukur) | pen.dev |
+|---|---|---|
+| Kolom konten | 960 dari 1440 px (spesifikasi mengambil median referensi, batas bawah 960) | ±1310 px |
+| Teks mockup | 44 dari 156 teks di visual produk < 12px; di skala juri (1440 → 800) 11px terbaca ±6px | mockup lebar, teks 11–13px |
+| Mosaik | satu section berisi 5 tile, tersempit 256px | 2 tile besar |
+| Section berulang | 2 section berupa daftar/tabel baris selebar konten (perbandingan + tabel jejak) | 1 |
+| Judul section | 48px, leading 1.05, tracking −0.023em | ±52–56px, leading ±1.0, tracking ±−0.045em |
+
+### Perbaikan di mesin
+
+1. **Spesifikasi (commit ae518b6, `SPEC_VERSION` 3):**
+   - Kolom landing minimal 1152 px (maksimal 1312).
+   - Batas bawah tracking optik judul: −0.04em pada 40–63px, −0.045em pada ≥ 64px. Leading 1.02 (40–63px) dan 0.98 (≥ 64px).
+   - Judul section memakai bobot ≥ 600.
+2. **Aturan Polish baru (diukur di render):**
+   - `content-column`: median kolom section ≥ 78% lebar halaman.
+   - `mosaic-density`: ≤ 4 tile per section, tiap tile ≥ 300px.
+   - `repeated-rows`: paling banyak satu section daftar/tabel baris selebar konten.
+   - `illustration-text` diperketat: ≥ 80% teks mockup ≥ 12px, < 11px paling banyak 10%.
+   - `heading-optics` diperketat: ≤ −0.03em pada ≥ 40px.
+   - Pada v10, kelima aturan ini gagal; pada v12 tiga di antaranya lulus.
+3. **Variasi antar-run (commit f7b8f36):**
+   - Sumbernya: tiap run merencanakan tiga arah baru, lalu memilih skor tertinggi dari satu penilaian, walau selisihnya 1–3 poin. v8 dan v10 menang dengan arah "Senja", v9 kalah dengan "Kanvas Berlapis".
+   - Provider Claude Code tidak menerima temperature, jadi variasi tidak bisa diredam lewat suhu.
+   - **Memori arah:** pemenang tiap run disimpan beserta selera halaman jadinya. Bila ≥ 78, arah itu ikut ke run berikutnya untuk brief yang sama, menggantikan arah baru dengan strategi yang sama. Dua arah lain tetap baru, jadi eksplorasi tidak hilang.
+   - **Penilaian ulang:** dua arah teratas yang selisihnya ≤ 3 poin dinilai ulang dengan 5 sampel sebelum memilih.
+   - State lama diisi dari pemenang terakhir (`seedDirectionMemory`).
+4. **Juri layar aplikasi berfokus (commit f7b8f36; pesan commit-nya hanya menyebut variasi):**
+   - Rubrik aplikasi mendefinisikan skor tinggi sebagai layar padat banyak modul. Di Jurus, dashboard yang mengabaikan arahan dinilai 70, sedangkan peta yang mengikutinya 65.
+   - Bila arahan pemilik meminta satu perangkat utama atau sedikit komponen (`wantsFocus`), juri memakai rubrik FOKUS. Rubrik ini sama ketat, tetapi mengukur layar berfokus: kartu, daftar, dan panel yang bersaing justru bernilai rendah.
+   - Eskalasi layar berfokus (`ESCALATE_FOCUS`) bekerja pada perangkat utama, bukan menambah thumbnail.
+   - Hasil ukur (`scripts/judge-app-direction.mjs`, 3 sampel):
+
+| Gambar Jurus | Rubrik lama | Rubrik fokus |
+|---|---|---|
+| Peta final (ikut arahan) | 65 | 64 |
+| Dashboard run 1 (mengabaikan arahan) | 70 | 63 (struktur 7 → 4) |
+| Versi dengan mockup HP | — | 65 (struktur 5) |
+
+   - Urutannya sekarang benar. Angka peta tetap ±64–65: di rubrik fokus juri menilai visual perangkat, tipografi, dan polish peta itu 6. Batas itu ada di desainnya, bukan di rubrik.
+
+### Hasil di uiso (brief sama, proyek sama, frame baru; 31 frame lama dan semua variabel identik)
+
+| Frame | Aturan | Selera stabil 3× | Polish juri (3×) | Blind vs pen.dev | vs v10 | vs v6 | Panel desainer |
+|---|---|---|---|---|---|---|---|
+| v10 `qmqba` | 95 | 82/80/80 | 7 | 5:0 | — | 1:4 | 6,6 / 7,4 |
+| v12 `gqq51` | 85 (lulus di putaran 1, selera 84) | 80/82/84 | 7, 8, 8 | 5:0 (8,7 vs 7,6) | 5:0 (8,8 vs 8,0) | 2:3 (8,3 vs 8,0) | 7,1 / 7,3 |
+
+- Run v12 membawa arah "Senja di Meja" dari memori. Arah A (77) dan C (76) dinilai ulang, dan A menang.
+- Polish-check v12 gagal dua aturan:
+  - `concentric-radius`: satu sudut;
+  - `mosaic-density`: 7 tile terhitung, karena mockup HP di dalam tile ikut terhitung sebagai tile. Ini kelemahan aturan yang belum diperbaiki.
+
+### Yang belum membaik (jujur)
+
+- v6 masih sedikit lebih disukai juri buta (2:3), karena blok warna oranye dan potongan diagonalnya lebih berani.
+- Halaman masih ±11.500 px, sedangkan pen.dev ±7.000 px.
+- Di mockup hero, harga kartu tertutup label seleksi "Grid kelas".
+- Nilai polish juri naik dari 7 menjadi 7–8, belum stabil di 8.
+- Selera layar aplikasi berfokus (Jurus) tetap ±65; yang diperbaiki adalah urutan penilaiannya, bukan angkanya.
+
+![v12 utuh](screenshots/polish-2/v12-utuh.jpg)
+![detail mockup v12](screenshots/polish-2/detail-mockup-v12.jpg)
+![v12 | pen.dev | v10 | v6](screenshots/polish-2/sbs-v12-pendev-v10-v6.jpg)
