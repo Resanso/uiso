@@ -88,6 +88,10 @@ describe('app screens are judged and explored as apps, not landing pages', () =>
   it('winner name follows the surface', () => {
     expect(pageNameFor('Dashboard aplikasi uiso (layar utama setelah login)', 'dashboard', 'Pusat Status')).toBe('uiso — Dashboard (Pusat Status)');
     expect(pageNameFor('Landing page untuk uiso, alat desain', 'landing', 'Kanvas')).toBe('uiso — Landing (Kanvas)');
+    // "aplikasi web untuk merchant": generic words are skipped, the brand is found (AccessBanx dashboard run named "web — Dashboard")
+    const abx = 'Halaman utama Dashboard Merchant AccessBanx (layar Ringkasan setelah login), aplikasi web untuk merchant yang menerima pembayaran QRIS dinamis lewat AccessBanx, payment gateway QRIS di Indonesia.';
+    expect(pageNameFor(abx, 'dashboard', 'Peta Aliran Uang')).toBe('AccessBanx — Dashboard (Peta Aliran Uang)');
+    expect(pageNameFor('Landing page untuk AccessBanx (PT Accessbanx), payment gateway QRIS', 'landing', 'Kasir')).toBe('AccessBanx — Landing (Kasir)');
   });
 });
 

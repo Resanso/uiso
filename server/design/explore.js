@@ -285,9 +285,25 @@ export function escalationText(weakness, judge, hist, surface = 'landing', notes
 }
 
 /** Name of the continued winner: "<product> — Landing (<name>)", or "<product> — Dashboard/Aplikasi (<name>)" for app screens. */
+// words after "untuk / aplikasi / app" that describe the kind of thing, never the product's name
+const GENERIC_NAME = /^(?:web|mobile|seluler|desktop|android|ios|merchant|pengguna|bisnis|tim|admin|internal|kasir|toko|perusahaan|pelanggan|developer|the|a|an|our|my|semua|para|sebuah|satu|baru|halaman|layar|dashboard|landing|aplikasi|app)$/i;
+export function productNameIn(brief) {
+  const t = String(brief || '');
+  for (const m of t.matchAll(/(?:untuk|aplikasi|app)\s+([\p{L}\d.-]+)/giu)) {
+    const w = m[1].replace(/[.-]+$/, '');
+    if (w && !GENERIC_NAME.test(w)) return w;
+  }
+  // otherwise the most repeated brand-like word (inner capital or a capitalised word not opening a sentence)
+  const counts = new Map();
+  for (const m of t.matchAll(/(?<![.!?]\s|^)\b(\p{Lu}[\p{L}\d]*\p{Lu}[\p{L}\d]*|\p{Lu}\p{Ll}[\p{L}\d]+)\b/gu)) {
+    if (GENERIC_NAME.test(m[1])) continue;
+    counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || /\p{Lu}.*\p{Lu}/u.test(b[0]) - /\p{Lu}.*\p{Lu}/u.test(a[0]))[0]?.[0] || 'Halaman';
+}
 export function pageNameFor(brief, surface, name) {
   const t = String(brief || '');
-  const product = (t.match(/(?:untuk|aplikasi|app)\s+([\p{L}\d.-]+)/iu) || [])[1] || 'Halaman';
+  const product = productNameIn(t);
   const kind = !isAppSurface(surface) ? 'Landing' : surface === 'dashboard' || /dashboard/i.test(t) ? 'Dashboard' : 'Aplikasi';
   return `${product} — ${kind} (${name})`;
 }
