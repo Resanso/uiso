@@ -34,7 +34,10 @@ describe('polish checks', () => {
   });
   it('keeps text inside product visuals legible', () => {
     const many = (size, n) => Array.from({ length: n }, (_, i) => ({ illus: 'v', id: `x${size}-${i}`, size, len: 10 }));
-    expect(get({ illusTexts: [...many(12, 10), ...many(10, 2)] }, 'illustration-text').pass).toBe(true);
+    expect(get({ illusTexts: [...many(12, 10), ...many(11, 1)] }, 'illustration-text').pass).toBe(true);
+    // at page scale 11px reads as ≈ 6px: more than 20% below 12px fails (uiso v10: 44 of 156)
+    expect(get({ illusTexts: [...many(12, 7), ...many(11, 3)] }, 'illustration-text').pass).toBe(false);
+    expect(get({ illusTexts: [...many(12, 10), ...many(10, 2)] }, 'illustration-text').pass).toBe(false);
     expect(get({ illusTexts: [...many(12, 10), ...many(9, 1)] }, 'illustration-text').pass).toBe(false);
     expect(get({ illusTexts: [...many(12, 6), ...many(10, 6)] }, 'illustration-text').pass).toBe(false);
     expect(get({ illusTexts: many(9, 3) }, 'illustration-text')).toBeUndefined(); // too few to judge
@@ -49,7 +52,11 @@ describe('type optics in the spec', () => {
     expect(a.lineHeight).toBeGreaterThan(b.lineHeight);
     expect(b.lineHeight).toBeGreaterThanOrEqual(c.lineHeight);
     expect(b.letterSpacing / 56).toBeLessThan(a.letterSpacing / 18);
-    expect(c.letterSpacing).toBeCloseTo(-3.8, 1);
+    expect(c.letterSpacing).toBeCloseTo(-4.3, 1);
+    // optical floor: a loosely tracked pairing still sets a 48px section title at ≤ −0.04em (pen.dev ≈ −0.045em)
+    const d = headingOptics(48, -0.02);
+    expect(d.letterSpacing / 48).toBeLessThanOrEqual(-0.04 + 0.002);
+    expect(d.lineHeight).toBeLessThanOrEqual(1.02);
   });
   it('fills a hole between the section title and the small headings', () => {
     const scale = [
@@ -124,5 +131,34 @@ describe('owner direction and the stored section composition', () => {
     expect(de.compositionStale()).toBe(false);
     de.setDirection('');
     expect(de.compositionStale()).toBe(true);
+  });
+});
+
+describe('page rhythm (landing)', () => {
+  const sec = (id, y, h, contentW) => ({ id, y, h, contentW });
+  const base = (over = {}) => ({
+    page: { w: 1440, h: 6000 },
+    sections: [sec('hero', 0, 1000, 1312), sec('a', 1000, 1000, 960), sec('b', 2000, 1000, 960), sec('c', 3000, 1000, 960), sec('foot', 4000, 500, 960)],
+    structure: { screen: 'page', panels: [] },
+    ...over,
+  });
+  it('wants a wide content column (uiso v10: 960 of 1440)', () => {
+    expect(get(base(), 'content-column').pass).toBe(false);
+    const wide = base({ sections: base().sections.map((x) => ({ ...x, contentW: 1216 })) });
+    expect(get(wide, 'content-column').pass).toBe(true);
+  });
+  it('flags a crowded mosaic: more than 4 tiles or narrow tiles in one section', () => {
+    const tiles = [600, 344, 400, 272, 256].map((w, i) => ({ kind: 'media', name: 't' + i, x: 0, y: 1100 + i, w, h: 400 }));
+    expect(get(base({ structure: { screen: 'page', panels: tiles } }), 'mosaic-density').pass).toBe(false);
+    const two = [560, 720].map((w, i) => ({ kind: 'media', name: 't' + i, x: 0, y: 1100, w, h: 400 }));
+    expect(get(base({ structure: { screen: 'page', panels: two } }), 'mosaic-density').pass).toBe(true);
+  });
+  it('allows one full-width row list/table section, not two', () => {
+    const rows = [{ kind: 'list', y: 1200, w: 960 }, { kind: 'table', y: 2200, w: 960 }].map((p) => ({ ...p, name: '', x: 240, h: 300 }));
+    expect(get(base({ structure: { screen: 'page', panels: rows } }), 'repeated-rows').pass).toBe(false);
+    expect(get(base({ structure: { screen: 'page', panels: rows.slice(0, 1) } }), 'repeated-rows').pass).toBe(true);
+  });
+  it('does not apply to app screens', () => {
+    expect(get(base({ structure: { screen: 'app', panels: [] } }), 'content-column')).toBeUndefined();
   });
 });

@@ -127,7 +127,9 @@ export function critique({ doc, top, probe, problems = {}, spec = null, round = 
     if (spec.surface === 'landing' && !F.layout.fromScreenshot) {
       const off = [];
       if (!near(m.spacing.sectionPad, F.layout.sectionPad, { rel: 0.35, abs: 16 })) off.push(`padding section ${m.spacing.sectionPad} vs ${F.layout.sectionPad}`);
-      if (!near(m.layout.contentWidth, F.layout.contentWidth, { rel: 0.2 })) off.push(`lebar konten ${Math.round(m.layout.contentWidth)} vs ${Math.round(F.layout.contentWidth)}`);
+      // the spec may widen a narrow reference column (landing floor); fidelity follows the spec's column then
+      const fcw = Math.max(F.layout.contentWidth || 0, spec.layout?.contentWidth || 0) || F.layout.contentWidth;
+      if (!near(m.layout.contentWidth, fcw, { rel: 0.2 })) off.push(`lebar konten ${Math.round(m.layout.contentWidth)} vs ${Math.round(fcw)}`);
       add({ id: 'fidelity-layout', group: G, label: `Ritme layout setia ke ${F.layout.name}`, pass: !off.length, detail: off.length ? off.join('; ') : `Padding section dan lebar konten dekat dengan ${F.layout.name}`, fix: `Samakan padding section ($space.section) dan lebar konten dengan ${F.layout.name}.` });
     }
     // numbers measured on a help/changelog page say nothing about the app screenshot inside it:
@@ -347,6 +349,46 @@ export function emptyGaps(probe, { min = 96, minW = 160, strip = 40 } = {}) {
  * Polish: the measurable details behind a judge's "tiny text, cramped, two glowing objects, loose headings".
  * Works on the probe of the rendered screen only, so it applies to any screen with or without a spec.
  */
+/**
+ * Landing-page rhythm, measured on the render (pen.dev comparison, uiso v10):
+ * - content-column: sections use a wide column (pen.dev ≈ 1310 of 1440); a 960 column shrinks every mockup and tile;
+ * - mosaic-density: one section shows at most 4 media tiles, none narrower than 300px (v10: 5 tiles, 256–600px);
+ * - repeated-rows: at most one full-width row list/table section besides FAQ/footer (v10: comparison rows + trace table).
+ */
+export function pageRhythmChecks(probe) {
+  const out = [];
+  const st = probe.structure || {};
+  const W = probe.page?.w || 0;
+  if (st.screen !== 'page' || W < 1200) return out;
+  const secs = (probe.sections || []).slice();
+  const body = secs.slice(1, -1).filter((x) => x.contentW);
+  const cws = body.map((x) => x.contentW).sort((a, b) => a - b);
+  const med = cws.length ? cws[Math.floor(cws.length / 2)] : null;
+  if (med) {
+    const want = Math.round(W * 0.78);
+    out.push({ id: 'content-column', label: `Kolom konten lebar (≥ ${want}px di ${W})`, pass: med >= want, nodes: [], detail: `Lebar kolom konten (median section) ${med}px dari ${W}px`, fix: `Pakai lebar konten dari spesifikasi (≥ ${want}px) untuk section; kolom sempit membuat mockup, tile, dan teksnya kecil di skala halaman.` });
+  }
+  const panels = st.panels || [];
+  const secOf = (p) => secs.findIndex((x) => p.y >= x.y - 1 && p.y < x.y + x.h);
+  const bySec = {};
+  for (const p of panels) {
+    const i = secOf(p);
+    if (i < 0) continue;
+    (bySec[i] ||= []).push(p);
+  }
+  const dense = [];
+  for (const [i, ps] of Object.entries(bySec)) {
+    const media = ps.filter((p) => p.kind === 'media');
+    const narrow = media.filter((p) => p.w < 300);
+    if (media.length > 4 || (media.length >= 3 && narrow.length)) dense.push({ sec: secs[i].id, n: media.length, min: Math.min(...media.map((p) => p.w)) });
+  }
+  out.push({ id: 'mosaic-density', label: 'Mosaik lega (≤ 4 tile per section, tiap tile ≥ 300px)', pass: !dense.length, nodes: dense.map((d) => d.sec), detail: dense.length ? dense.map((d) => `section ${d.sec}: ${d.n} tile, tersempit ${Math.round(d.min)}px`).join('; ') : 'Mosaik lega', fix: 'Tampilkan 2–3 contoh besar (tiap ≥ 360px) dengan satu fokus; sisanya jadi tautan "lihat semua".' });
+  const cw = med || W * 0.8;
+  const rowSecs = [...new Set(panels.filter((p) => (p.kind === 'table' || p.kind === 'list') && p.w >= cw * 0.6).map(secOf).filter((i) => i > 0 && i < secs.length - 1))];
+  out.push({ id: 'repeated-rows', label: 'Paling banyak satu section tabel/daftar baris selebar konten', pass: rowSecs.length <= 1, nodes: rowSecs.map((i) => secs[i].id), detail: rowSecs.length ? `${rowSecs.length} section berupa tabel/daftar baris selebar konten` : 'Tidak ada tabel berulang', fix: 'Pertahankan satu tabel/daftar baris; ubah yang lain menjadi visual, kartu besar, atau gabungkan isinya.' });
+  return out;
+}
+
 export function polishChecks(probe) {
   const out = [];
   const push = out.push.bind(out);
@@ -358,14 +400,15 @@ export function polishChecks(probe) {
   const loose = heads.filter((t) => {
     const lh = t.lineHeight / t.size;
     const ls = (t.letterSpacing || 0) / t.size;
-    return lh > (t.size >= 48 ? 1.1 : 1.2) + 0.001 || ls > (t.size >= 40 ? -0.012 : -0.004);
+    // pen.dev-like section titles: ≈ 1.0 leading and ≈ −0.04em at 48–60px (measured); our old −0.023em read loose
+    return lh > (t.size >= 48 ? 1.06 : 1.2) + 0.001 || ls > (t.size >= 40 ? -0.03 : -0.004) + 0.0005;
   });
   out.push({
     id: 'heading-optics',
     label: 'Judul besar rapat (leading ≤ 1.1–1.2, tracking negatif)',
     nodes: uniq(loose.map((t) => t.id)),
     detail: loose.length ? `${loose.length} judul longgar: ${[...new Set(loose.map((t) => `${Math.round(t.size)}px lh ${(t.lineHeight / t.size).toFixed(2)} ls ${((t.letterSpacing || 0) / t.size).toFixed(3)}em`))].slice(0, 4).join(', ')}` : `${heads.length} judul ≥ 28px rapat`,
-    fix: 'Pakai lineHeight dan letterSpacing dari $size/peran judul di spesifikasi: makin besar makin rapat (≥ 48px: leading ≤ 1.1, tracking ≈ −0.03em).',
+    fix: 'Pakai lineHeight dan letterSpacing dari $size/peran judul di spesifikasi: makin besar makin rapat (≥ 48px: leading ≈ 1.0, tracking ≤ −0.03em, idealnya ≈ −0.04em).',
   });
   // 2. small capitals need air: uppercase labels are tracked out
   const caps = texts.filter((t) => t.transform === 'uppercase' && t.size <= 14 && ((t.letterSpacing || 0) / t.size) < 0.02);
@@ -413,17 +456,19 @@ export function polishChecks(probe) {
   // 6. text inside product pictures stays legible: tiny UI text reads as cramped, not as detail
   const it = probe.illusTexts || [];
   if (it.length >= 8) {
+    // judged at page scale (1440 → 800 px), 11px UI text reads as ≈ 6px: most of it must be ≥ 12px
     const tiny = it.filter((t) => t.size < 11 - 0.01);
+    const small = it.filter((t) => t.size < 12 - 0.01);
     const micro = it.filter((t) => t.size < 10 - 0.01);
-    const share = tiny.length / it.length;
     out.push({
       id: 'illustration-text',
-      label: 'Teks di visual produk terbaca (≥ 11px; < 10px tidak boleh)',
-      pass: !micro.length && share <= 0.25,
-      nodes: uniq(tiny.map((t) => t.id)),
-      detail: `${tiny.length} dari ${it.length} teks di visual produk < 11px${micro.length ? `, ${micro.length} di bawah 10px` : ''}`,
-      fix: 'Perbesar mockup (lebih sedikit isi, skala lebih besar) atau naikkan teksnya ke 11–13px; hapus teks yang tidak perlu dibaca.',
+      label: 'Teks di visual produk terbaca di skala halaman (≥ 12px untuk ≥ 80%; < 11px paling banyak 10%)',
+      pass: !micro.length && tiny.length / it.length <= 0.1 && small.length / it.length <= 0.2,
+      nodes: uniq(small.map((t) => t.id)),
+      detail: `${small.length} dari ${it.length} teks di visual produk < 12px (${tiny.length} < 11px${micro.length ? `, ${micro.length} < 10px` : ''})`,
+      fix: 'Perbesar mockup (lebih sedikit isi, skala lebih besar) atau naikkan teksnya ke 12–14px; hapus teks yang tidak perlu dibaca.',
     });
   }
+  for (const c of pageRhythmChecks(probe)) out.push(c);
   return out;
 }

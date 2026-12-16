@@ -100,7 +100,7 @@ describe('research: spec by role and fidelity critique', () => {
     expect(spec.fonts.heading).toBe('Instrument Sans');
     expect(spec.type.display).toBe(80);
     expect(spec.spacing.sectionPad).toBe(160);
-    expect(spec.layout.contentWidth).toBe(1000);
+    expect(spec.layout.contentWidth).toBe(1152); // reference 1000 → landing floor 1152 (pen.dev ≈ 1310)
     expect(spec.radius.md).toBe(24);
     expect(spec.components.button.radius).toBe(999);
     expect(spec.roles).toEqual({ layout: { id: 'L', name: 'LayoutCo' }, type: { id: 'T', name: 'TypeCo' }, details: { id: 'D', name: 'DetailCo' } });
@@ -110,14 +110,14 @@ describe('research: spec by role and fidelity critique', () => {
   });
   it('critique: fidelity checks pass near the references and name the drift otherwise', () => {
     const spec = buildSpec(refs, { surface: 'landing', roles: { layout: 'L', type: 'T', details: 'D' } });
-    const T = (o) => ({ id: o.id, tag: 'P', x: 220, y: o.y, w: 900, h: o.size * 1.2, text: 'x', len: o.len || 40, size: o.size, weight: o.weight || 400, family: 'Instrument Sans', lineHeight: o.size * 1.2, letterSpacing: o.ls || 0, transform: 'none', align: 'left', italic: false, mono: false, tabular: false, color: '#111111', bg: '#ffffff', bgUnknown: false, link: false, decoration: 'none', lines: 1 });
+    const T = (o) => ({ id: o.id, tag: 'P', x: 170, y: o.y, w: 1100, h: o.size * 1.2, text: 'x', len: o.len || 40, size: o.size, weight: o.weight || 400, family: 'Instrument Sans', lineHeight: o.size * 1.2, letterSpacing: o.ls || 0, transform: 'none', align: 'left', italic: false, mono: false, tabular: false, color: '#111111', bg: '#ffffff', bgUnknown: false, link: false, decoration: 'none', lines: 1 });
     const probe = (o) => ({
       page: { w: 1440, h: 2000 },
       texts: [T({ id: 'h', y: 200, size: o.display, weight: o.weight, ls: o.ls, len: 20 }), T({ id: 'p', y: 300, size: 16, len: 200 }), T({ id: 'p2', y: 1200, size: 16, len: 200 }), T({ id: 'p3', y: 1300, size: 16, len: 120 })],
       boxes: [{ id: 'card', x: 220, y: 1100, w: 300, h: 200, radius: o.radius, bg: '#f6f6f6', border: null, shadow: false, pad: [24, 24, 24, 24] }],
       buttons: [{ id: 'b', x: 220, y: 400, w: 140, h: o.btnH, radius: o.pill ? 999 : 8, bg: '#111111', border: false, padX: 16, size: 14, weight: 500, text: 'Mulai' }],
       containers: [],
-      sections: [{ id: 's1', y: 0, h: 1000, bg: '#ffffff', contentW: 1000, padTop: o.pad, padBottom: o.pad }, { id: 's2', y: 1000, h: 1000, bg: '#ffffff', contentW: 1000, padTop: o.pad, padBottom: o.pad }],
+      sections: [{ id: 's1', y: 0, h: 1000, bg: '#ffffff', contentW: 1152, padTop: o.pad, padBottom: o.pad }, { id: 's2', y: 1000, h: 1000, bg: '#ffffff', contentW: 1152, padTop: o.pad, padBottom: o.pad }],
       bgAreas: [['#ffffff', 2880000]], borders: [], gradients: 0, gradientText: 0, shadows: 0, accentArea: 0,
     });
     const top = { id: 'S', type: 'frame', name: 'L', children: [] };

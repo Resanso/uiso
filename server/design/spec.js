@@ -46,16 +46,18 @@ const LADDER = [2, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112,
  * reuses the research (otherwise a change to the derivation, e.g. the type optics, never reaches new screens).
  * 2: heading optics (leading/tracking by size), section title ≈ 0.55 × display, no holes in the landing scale.
  */
-export const SPEC_VERSION = 2;
+export const SPEC_VERSION = 3; // 3: optical heading floor, wide landing column
 
 /**
  * Optical setting for a heading of `size` px with a pairing tracking `track` (em, ≤ 0): the bigger the type, the
  * tighter the leading and the closer the tracking gets to the full display tracking. Returns { lineHeight, letterSpacing (px) }.
  */
 export function headingOptics(size, track = -0.02) {
-  const lineHeight = size >= 64 ? 1 : size >= 40 ? 1.05 : size >= 28 ? 1.12 : size >= 20 ? 1.2 : 1.3;
+  const lineHeight = size >= 64 ? 0.98 : size >= 40 ? 1.02 : size >= 28 ? 1.1 : size >= 20 ? 1.2 : 1.3;
   const k = Math.max(0, Math.min(1, (size - 14) / 50));
-  const em = Math.min(0, track) * k;
+  // optical floor (pen.dev measured ≈ −0.045em at 52–56px): big headings are tight even when the pairing tracks loosely
+  const optical = size >= 64 ? -0.045 : size >= 40 ? -0.04 : size >= 28 ? -0.025 : size >= 20 ? -0.012 : 0;
+  const em = Math.min(Math.min(0, track) * k, optical);
   return { lineHeight, letterSpacing: Math.round(em * size * 10) / 10 || 0 };
 }
 
@@ -230,7 +232,8 @@ export function buildSpec(refs, opts = {}) {
   const radius = { sm: ev(Math.min(smallR, cardR)), md: ev(cardR), lg: ev(Math.max(largeR, cardR)), pill };
 
   // ---- layout ----
-  const contentWidth = mobile ? 390 : Math.max(960, Math.min(1280, r8(median(ML.map((m) => m.layout.contentWidth)) || 1200)));
+  // landings: a wide column (pen.dev ≈ 1310 of 1440); narrow reference columns (960) shrank every mockup and tile
+  const contentWidth = mobile ? 390 : Math.max(1152, Math.min(1312, r8(median(ML.map((m) => m.layout.contentWidth)) || 1216)));
   const cols = ML.flatMap((m) => m.layout.gridColumns);
   const gridColumns = [...new Set(cols)].slice(0, 3);
   const buttons = MD.map((m) => m.button).filter(Boolean);
@@ -356,7 +359,8 @@ export function applyLook(spec, look, { theme = 'auto', brand = {} } = {}) {
       if (s.fidelity?.type) s.fidelity.type.ratio = Math.round((want / body) * 100) / 100;
     }
   }
-  const headW = (size) => clampWeight(s.fonts.heading, size >= 28 ? dw : Math.min(dw, 600));
+  // section titles carry weight like the display (pen.dev: ≥ 600 at 40px+), smaller headings stay ≤ 600
+  const headW = (size) => clampWeight(s.fonts.heading, size >= 40 ? Math.max(dw, 600) : size >= 28 ? dw : Math.min(dw, 600));
   // section titles at ≈ 0.55 × display on landings (also when the reference display was already big enough)
   if ((s.surface || 'landing') === 'landing' && !s.mobile) {
     const disp = s.type.scale.find((x) => x.role === 'display');
