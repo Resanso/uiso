@@ -162,3 +162,20 @@ describe('page rhythm (landing)', () => {
     expect(get(base({ structure: { screen: 'app', panels: [] } }), 'content-column')).toBeUndefined();
   });
 });
+
+describe('direction memory seeded from stored state', () => {
+  it('learns the last winner and its finished taste, then carries it into the next pool', async () => {
+    const fsx = await import('node:fs');
+    const os = await import('node:os');
+    const pathx = await import('node:path');
+    const { DesignEngine } = await import('../../server/design/engine.js');
+    const de = new DesignEngine({ dir: fsx.mkdtempSync(pathx.join(os.tmpdir(), 'de-mem-')) });
+    const dir = (key, name) => ({ key, strategy: key, name, composition: 'c' });
+    de.s.directions = { brief: 'b', winner: 'A', items: [{ letter: 'A', frameId: 'q', ...dir('image', 'Senja di Meja') }] };
+    de.s.runs = [{ rounds: [[{ id: 'q', taste: 76 }], [{ id: 'q', taste: 80 }]] }];
+    const out = de.carry([dir('image', 'Baru A'), dir('product', 'Baru B'), dir('color', 'Baru C')], 'b', 'landing');
+    expect(out[0].name).toBe('Senja di Meja');
+    expect(de.lastCarried.taste).toBe(80);
+    expect(out[1].name).toBe('Baru B');
+  });
+});

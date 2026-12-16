@@ -25,7 +25,7 @@ export const JUDGE_MAX_PX = 20000;
 export const JUDGE_MAX_SLICES = 9;
 import { photosInDoc } from './assets.js';
 import { scoreDesigners, pickPrompt, resolvePicks, designerHints, designerSpec, runDesignerPanel, loadDesigners } from './designers.js';
-import { planPrompt, normalizeDirections, fallbackDirections, DIRECTION_CRITERIA, clampNotes } from './explore.js';
+import { planPrompt, normalizeDirections, fallbackDirections, DIRECTION_CRITERIA, clampNotes, carryDirection, rememberDirection } from './explore.js';
 
 // research made by an older pipeline (no app-UI classification / structure) is redone, never reused
 export const CACHE_VERSION = 4;
@@ -836,14 +836,36 @@ export class DesignEngine {
       : '';
     try {
       const r = await this.llm({ prompt: planPrompt({ brief, specText, moves: spec?.signature?.moves || [], taste: this.taste.text(brief), surface, notes: this.direction() }), model: RESEARCH_MODELS.judge, maxTurns: 1 });
-      return normalizeDirections(parseJson(r.text), surface, this.direction());
+      return this.carry(normalizeDirections(parseJson(r.text), surface, this.direction()), brief, surface);
     } catch {
-      return fallbackDirections(surface, this.direction());
+      return this.carry(fallbackDirections(surface, this.direction()), brief, surface);
     }
   }
 
+  /** Elitism: the best finished direction of an earlier run of this brief joins the pool (see carryDirection). */
+  carry(dirs, brief, surface) {
+    if (!this.s.directionMemory) this.seedDirectionMemory(surface);
+    const { dirs: out, carried } = carryDirection(dirs, this.s.directionMemory || {}, { brief, surface, notes: this.direction() });
+    this.lastCarried = carried;
+    return out;
+  }
+  /** State from before the memory existed: learn from the last stored directions and the run that finished the winner. */
+  seedDirectionMemory(surface) {
+    const D = this.s.directions;
+    const w = D?.items?.find((x) => x.letter === D.winner);
+    const run = w?.frameId && (this.s.runs || []).slice().reverse().find((r) => (r.rounds || []).some((rr) => rr.some((x) => x.id === w.frameId && Number.isFinite(x.taste))));
+    const fin = run && run.rounds[run.rounds.length - 1].find((x) => x.id === w.frameId);
+    this.s.directionMemory = {};
+    if (fin && Number.isFinite(fin.taste)) this.s.directionMemory = rememberDirection({}, { brief: D.brief, surface, notes: this.direction(), direction: w, taste: fin.taste, frameId: w.frameId });
+  }
+  /** After a run: remember the winning direction with the taste its finished page reached. */
+  rememberWinner({ brief, surface, direction, taste, frameId }) {
+    this.s.directionMemory = rememberDirection(this.s.directionMemory || {}, { brief, surface, notes: this.direction(), direction, taste, frameId });
+    this.save();
+  }
+
   /** Score one direction frame (hero + next section) with the stable judge; saves a thumbnail. */
-  async judgeDirection(doc, frameId) {
+  async judgeDirection(doc, frameId, { samples, useCache = true } = {}) {
     const top = topLevelOf(doc, frameId);
     if (!top) throw new Error('Frame arah tidak ditemukan');
     const [shot] = await screenshot(doc, [top.id], { theme: top.theme || 'light', maxPx: 4000 });
@@ -855,7 +877,7 @@ export class DesignEngine {
       fs.mkdirSync(this.assetsDir, { recursive: true });
       fs.writeFileSync(path.join(this.assetsDir, thumb), Buffer.from(t.slices[0], 'base64'));
     }
-    const judge = this.llm ? await this.judgeImage(src, { keys: DIRECTION_CRITERIA }) : { score: 60, criteria: null, verdict: 'Perkiraan tanpa model.', heuristic: true };
+    const judge = this.llm ? await this.judgeImage(src, { keys: DIRECTION_CRITERIA, ...(samples ? { samples } : {}), useCache }) : { score: 60, criteria: null, verdict: 'Perkiraan tanpa model.', heuristic: true };
     return { frameId: top.id, frameName: top.name, score: judge.score, criteria: judge.criteria, verdict: judge.verdict, samples: judge.samples, spread: judge.spread, thumb: thumb ? `/assets/${thumb}?v=${Date.now()}` : null };
   }
   setDirections(x) {

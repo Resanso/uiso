@@ -50,11 +50,29 @@ const APP_BANDS = {
   show_dont_tell: { label: 'Data nyata & status', bands: { 3: 'lorem ipsum or vague labels', 5: 'plausible data, few states', 7: 'specific, consistent data with live states (running, done, failed) and numbers', 9: 'one coherent dataset across modules; states, progress and scores you could act on' } },
   completeness: { label: 'Kelengkapan layar', bands: { 3: 'only a few of the requested modules', 5: 'requested modules present but no navigation or actions', 7: 'all requested modules, navigation, primary actions', 9: 'complete and usable: navigation, search, actions per item, empty/limit states, nothing marketing-like' } },
 };
+/**
+ * Focused app screens: when the owner asks for ONE main device and few components (e.g. a learning path map),
+ * the density bands above reward exactly what the owner ruled out (measured on Jurus: a card dashboard that ignored
+ * the direction scored 70, the map that followed it 65). These bands are as strict, but measure the focused screen.
+ */
+const FOCUS_BANDS = {
+  first_impression: { label: 'Kesan pertama layar', bands: { 3: 'no clear main device, or a generic template', 5: 'the main device is there but competes with panels of similar weight', 7: 'the main device dominates at first glance in a recognisable brand world', 9: 'one composed, memorable main device; you instantly see where you are and what to do next' } },
+  imagery: { label: 'Visual perangkat utama', bands: { 3: 'the main device is drawn with default shapes, placeholder icons or grey boxes', 5: 'a plain diagram of the device, generic icons, flat ground', 7: 'a crafted device: custom nodes/icons, designed ground, consistent illustration style', 9: 'an art-directed device: every node, path, mascot and ground share one illustration language at a finished level' } },
+  section_variety: { label: 'Fokus & struktur', bands: { 3: 'many competing cards, lists and panels (what the owner ruled out)', 5: 'one main device but still crowded by rails, rows or panels of equal weight', 7: 'one main device carries the screen; the few companions are clearly subordinate', 9: 'the single device IS the screen; each companion earns its place and sits in or beside it with deliberate rhythm' } },
+  show_dont_tell: { label: 'Data nyata & status', bands: { 3: 'lorem ipsum or vague labels', 5: 'plausible data, states unclear on the device', 7: 'specific data and states (done, current, locked, reward) readable on the device itself', 9: 'one coherent dataset; progress, current step and next action are shown by the device, not explained beside it' } },
+  completeness: { label: 'Kelengkapan layar', bands: { 3: 'the requested journey is missing parts', 5: 'everything present but spread over extra panels', 7: 'everything the brief requires is reachable from the main device plus navigation and one primary action', 9: 'complete without extra panels: navigation, primary action, empty/guest states folded into the device' } },
+};
+/** Owner direction that asks for a focused screen (one main device, few components). */
+export function wantsFocus(direction) {
+  const t = String(direction || '').toLowerCase();
+  return /(sedikit|kurangi|hindari banyak) (komponen|kartu|panel)|satu (peta|perangkat utama|perangkat)|one main device|fewer components|few components|single (map|device)/.test(t);
+}
 const isApp = (surface) => !!surface && surface !== 'landing';
 /** Rubric for a surface: landing = CRITERIA; app/dashboard = same keys and weights, app bands. */
-export function criteriaFor(surface) {
+export function criteriaFor(surface, { focus = false } = {}) {
   if (!isApp(surface)) return CRITERIA;
-  return CRITERIA.map((c) => (APP_BANDS[c.key] ? { ...c, ...APP_BANDS[c.key] } : c));
+  const B = focus ? FOCUS_BANDS : APP_BANDS;
+  return CRITERIA.map((c) => (B[c.key] ? { ...c, ...B[c.key] } : c));
 }
 // reference scores for anchors without calibration data (liked / disliked)
 const DEFAULT_ANCHOR = { like: 8.5, dislike: 4.5 };
@@ -68,13 +86,14 @@ export function anchorScores(item) {
 export function judgePrompt({ brief = '', spec = null, refs = [], taste = '', resultNote = '', anchors = [], keys = null, direction = '' }) {
   const moves = spec?.signature?.moves || [];
   const app = isApp(spec?.surface);
-  const all = criteriaFor(spec?.surface);
+  const focus = app && wantsFocus(direction);
+  const all = criteriaFor(spec?.surface, { focus });
   const crit = keys ? all.filter((c) => keys.includes(c.key)) : all;
   const rubric = crit.map((c) => `- ${c.key}: ${Object.entries(c.bands).map(([n, t]) => `${n} = ${t}`).join('; ')}`).join('\n');
   const anch = anchors.map((a) => `${a.verdict === 'like' ? 'LIKED' : 'DISLIKED'} anchor "${a.title}" (${a.imageNote}), owner's note: ${a.note}.${app ? '' : ` Its FIXED reference scores: ${KEYS.map((k) => `${k} ${a.scores?.[k] ?? '?'}`).join(', ')}.`}`);
   return [
     app
-      ? `You are a senior product designer judging an APP SCREEN (${spec.surface}) produced by a design tool: a real, dense, usable product screen, not a marketing page. Score it with the rubric below. Be consistent: the same design must always get the same scores. Marketing elements (hero claims, pricing, FAQ, sales CTAs) are a flaw here.`
+      ? `You are a senior product designer judging an APP SCREEN (${spec.surface}) produced by a design tool: ${focus ? "a real, usable product screen that the owner wants FOCUSED on one main device (see OWNER DIRECTION); density and extra modules are not a merit here, and competing cards/lists/panels the owner ruled out are a flaw" : 'a real, dense, usable product screen'}, not a marketing page. Score it with the rubric below. Be consistent: the same design must always get the same scores. Marketing elements (hero claims, pricing, FAQ, sales CTAs) are a flaw here.`
       : 'You are a senior product/brand designer judging a landing page or app screen produced by a design tool. Score it with the rubric below. Be consistent: the same design must always get the same scores.',
     brief ? `BRIEF: ${brief}` : '',
     `IMAGES: ${resultNote}${refs.length ? ' Then the researched references: ' + refs.map((r) => `${r.name} (${r.imageNote})`).join('; ') + '.' : ''}`,

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { brandSafeSpec, usedTokens } from '../../server/design/brand.js';
 import { judgePrompt, criteriaFor, CRITERIA, needsConfirm, confirmTaste, TASTE_MIN } from '../../server/design/judge.js';
-import { strategiesFor, OWNER_STRATEGIES, planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES, ownerNotesText, continueFrameText, betterRound, shouldRestore } from '../../server/design/explore.js';
+import { rememberDirection, carryDirection, closeCall, strategiesFor, OWNER_STRATEGIES, planPrompt, normalizeDirections, directionText, continueText, escalationText, pageNameFor, escalateTypeScale, capAppScale, adoptPageScale, APP_TYPE, APP_STRATEGIES, ownerNotesText, continueFrameText, betterRound, shouldRestore } from '../../server/design/explore.js';
 
 // a project that already has a landing using the shared tokens
 const landing = { id: 'L', type: 'frame', name: 'uiso — Landing', children: [
@@ -227,5 +227,32 @@ describe('escalation under owner notes', () => {
     expect(t).toMatch(/CATATAN PEMILIK MENANG ATAS ESKALASI/);
     expect(t).toMatch(/menghapus atau melebur/);
     expect(escalationText('imagery', null, [66, 66], 'dashboard')).not.toMatch(/CATATAN PEMILIK/);
+  });
+});
+
+describe('run-to-run stability', () => {
+  const d = (key, name) => ({ key, strategy: key, name, composition: 'c', colorWorld: '', imagery: '', hero: '', next: '', risk: '' });
+  const dirs = [d('image', 'Baru A'), d('product', 'Baru B'), d('color', 'Baru C')];
+  const ctx = { brief: 'b', surface: 'landing' };
+  it('carries a remembered winner only when its finished page scored well', () => {
+    let mem = rememberDirection({}, { ...ctx, direction: d('image', 'Senja di Meja'), taste: 80, frameId: 'f1' });
+    const r = carryDirection(dirs, mem, ctx);
+    expect(r.dirs[0].name).toBe('Senja di Meja');
+    expect(r.dirs[0].carried.taste).toBe(80);
+    expect(r.dirs.slice(1).map((x) => x.name)).toEqual(['Baru B', 'Baru C']); // the other two stay new
+    mem = rememberDirection({}, { ...ctx, direction: d('image', 'Lemah'), taste: 70, frameId: 'f2' });
+    expect(carryDirection(dirs, mem, ctx).carried).toBeNull();
+  });
+  it('keeps the best per brief and does not mix briefs or owner notes', () => {
+    let mem = rememberDirection({}, { ...ctx, direction: d('product', 'Kanvas'), taste: 79, frameId: 'a' });
+    mem = rememberDirection(mem, { ...ctx, direction: d('image', 'Senja'), taste: 82, frameId: 'b' });
+    const r = carryDirection(dirs, mem, ctx);
+    expect(r.carried.direction.name).toBe('Senja');
+    expect(carryDirection(dirs, mem, { brief: 'lain', surface: 'landing' }).carried).toBeNull();
+    expect(carryDirection(dirs, mem, { ...ctx, notes: 'arahan baru' }).carried).toBeNull();
+  });
+  it('re-judges the top two only when they are within the close-call margin', () => {
+    expect(closeCall([{ score: 77 }, { score: 75 }, { score: 68 }]).map((x) => x.score)).toEqual([77, 75]);
+    expect(closeCall([{ score: 77 }, { score: 72 }])).toEqual([]);
   });
 });

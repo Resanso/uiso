@@ -4,7 +4,7 @@
 // - Escalate: when the taste score stalls between critique rounds, the next round makes a structural change
 //   at the biggest weakness instead of polishing.
 import { parseJson } from './discover.js';
-import { CRITERIA } from './judge.js';
+import { CRITERIA, wantsFocus } from './judge.js';
 
 export const STRATEGIES = [
   { key: 'image', label: 'dipimpin gambar', hint: 'image-led: one large art-directed visual (a graded photo set or a composed scene with a real photo) carries the first screen; the product appears inside that world.' },
@@ -146,6 +146,16 @@ const ESCALATE_APP = {
   color: 'WARNA: tetapkan peran warna baru lewat SetVariables (latar, permukaan, teks, aksi, status berjalan/selesai/gagal, satu warna brand ekspresif) dan terapkan konsisten; status harus terbaca dari warnanya.',
   typography: 'HIERARKI: skala tipe aplikasi yang jelas: judul layar, judul modul, angka kunci besar (tabular), label kecil dijatah; perbaiki teks yang terlalu kecil (< $size.small) di tabel dan kartu.',
 };
+/** Escalation for a focused app screen (owner: one main device, few components), matching the judge's focus bands. */
+const ESCALATE_FOCUS = {
+  first_impression: 'PERANGKAT UTAMA: besarkan perangkat utama sampai menguasai layar pertama (≥ 70% area kerja), posisi sekarang dan aksi berikutnya terbaca dalam satu pandang; kecilkan atau lebur elemen lain.',
+  imagery: 'GARAP PERANGKAT UTAMA: node/ikon khusus dengan satu bahasa ilustrasi (ketebalan garis, sudut, bayangan sama), latar yang didesain di bawah perangkat (bidang per bagian, tekstur halus), maskot di titik yang tepat. JANGAN menambah thumbnail, mockup, atau kartu baru.',
+  section_variety: 'LEBUR PENDAMPING: pindahkan pendamping (daftar, rel, kartu) KE DALAM atau menempel pada perangkat utama (mis. bagian berikutnya sebagai kelanjutan jalur, misi sebagai chip di dekat node aktif); hapus panel yang tersisa.',
+  show_dont_tell: 'STATUS DI PERANGKAT: tunjukkan selesai/aktif/terkunci/hadiah langsung di perangkat (bentuk, warna, label pendek), bukan di panel penjelas terpisah.',
+  completeness: 'LENGKAP TANPA PANEL: semua yang diminta brief dicapai dari perangkat utama + navigasi + satu aksi utama; keadaan tamu/kosong dilebur ke perangkat.',
+  color: ESCALATE_APP.color,
+  typography: ESCALATE_APP.typography,
+};
 const ESCALATE = {
   first_impression: 'KESAN PERTAMA: bangun ULANG layar pertama dengan komposisi baru (bukan memoles): satu visual pahlawan yang memperlihatkan transformasi masukan → hasil, ukuran besar (≥ 60% tinggi layar pertama), judul pendek berukuran display yang menempel pada visual, satu titik fokus, latar dengan warna yakin. Hapus elemen hero lama yang bersaing.',
   imagery: 'IMAGERY: ganti visual utama hero dan section terlemah dengan strategi gambar baru: adegan tersusun berlapis (jendela produk besar + 2–3 kartu Showcase di kedalaman berbeda + anotasi), atau set foto PickPhotos yang di-grade sama; minimal satu puncak visual selebar konten. Bukan menambah thumbnail kecil.',
@@ -264,7 +274,7 @@ export function continueFrameText(frame, others, lastCritique, notes = '') {
 }
 
 export function escalationText(weakness, judge, hist, surface = 'landing', notes = '') {
-  const E = isAppSurface(surface) ? ESCALATE_APP : ESCALATE;
+  const E = isAppSurface(surface) ? (wantsFocus(notes) ? ESCALATE_FOCUS : ESCALATE_APP) : ESCALATE;
   const label = CRITERIA.find((c) => c.key === weakness)?.label || weakness;
   return [
     `ESKALASI (skor selera macet: ${hist.join(' → ')}; memoles tidak cukup). Kelemahan terbesar menurut juri: ${label}${judge?.criteria?.[weakness] != null ? ` (${judge.criteria[weakness]}/10)` : ''}.`,
@@ -295,4 +305,40 @@ export function shouldRestore(best, last, { min = 2 } = {}) {
   if (!best || !last || best.round === last.round) return false;
   if (!last.errors !== !best.report.errors && best.report.errors === 0) return true;
   return (best.report.taste?.score ?? 0) - (last.taste?.score ?? 0) >= min && !best.report.errors;
+}
+
+// ---------- run-to-run stability: direction memory and close-call re-judging ----------
+/** A remembered direction only comes back when its finished page actually scored well (stable taste). */
+export const CARRY_MIN_TASTE = 78;
+/** Two directions closer than this (taste points) are a coin flip for one judging pass: judge both again. */
+export const CLOSE_CALL = 3;
+const memKey = (brief, surface, notes) => `${surface || 'landing'}::${String(brief || '').trim()}::${String(notes || '').trim().length}`;
+
+/** Store the finished winner of a run (direction + final stable taste); keeps the 4 best per brief. */
+export function rememberDirection(memory = {}, { brief, surface, notes = '', direction, taste, frameId, at = new Date().toISOString() }) {
+  if (!direction || !Number.isFinite(taste)) return memory;
+  const k = memKey(brief, surface, notes);
+  const keep = ({ key, strategy, name, composition, colorWorld, imagery, hero, next, risk }) => ({ key, strategy, name, composition, colorWorld, imagery, hero, next, risk });
+  const list = [...(memory[k] || []).filter((x) => x.frameId !== frameId), { direction: keep(direction), taste, frameId, at }].sort((a, b) => b.taste - a.taste).slice(0, 4);
+  return { ...memory, [k]: list };
+}
+
+/**
+ * Elitism for directions: the best remembered direction for this brief (finished taste ≥ CARRY_MIN_TASTE)
+ * replaces the new direction with the same strategy, so a known-good idea is always in the pool while the
+ * other two stay new (exploration, not a uniform result). Returns { dirs, carried }.
+ */
+export function carryDirection(dirs, memory = {}, { brief, surface, notes = '' } = {}) {
+  const best = (memory[memKey(brief, surface, notes)] || [])[0];
+  if (!best || best.taste < CARRY_MIN_TASTE || !dirs?.length) return { dirs, carried: null };
+  const i = Math.max(0, dirs.findIndex((d) => d.key === best.direction.key));
+  const out = dirs.slice();
+  out[i] = { ...out[i], ...best.direction, key: out[i].key, strategy: out[i].strategy, carried: { taste: best.taste, frameId: best.frameId, at: best.at } };
+  return { dirs: out, carried: { index: i, ...best } };
+}
+
+/** The directions to judge again before picking: the top two when they are within CLOSE_CALL points. */
+export function closeCall(done) {
+  const s = done.filter((d) => Number.isFinite(d.score)).slice().sort((a, b) => b.score - a.score);
+  return s.length >= 2 && s[0].score - s[1].score <= CLOSE_CALL ? [s[0], s[1]] : [];
 }

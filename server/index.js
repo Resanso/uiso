@@ -19,7 +19,7 @@ import { CACHE_VERSION } from './design/engine.js';
 import { critiqueText } from './design/critique.js';
 import { brandFromBrief } from './design/brand.js';
 import { brandSafeSpec, freePrefix } from './design/brand.js';
-import { LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, ownerNotesText, clampNotes, NOTES_MAX, pageNameFor, betterRound, shouldRestore } from './design/explore.js';
+import { closeCall, LETTERS, directionFrameName, directionText, continueText, isStalled, pickWeakness, escalationText, escalateTypeScale, adoptPageScale, capAppScale, continueFrameText, ownerNotesText, clampNotes, NOTES_MAX, pageNameFor, betterRound, shouldRestore } from './design/explore.js';
 
 // Provider auto-detection: ANTHROPIC_API_KEY -> Claude Code login -> mock. MINI_PEN_PROVIDER=api|claude-code|mock forces one.
 export const provider = { id: 'mock', label: 'Mode mock', detail: '' };
@@ -429,6 +429,7 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
     emit({ type: 'directions', items: items.map(({ letter, name, strategy, status, score, criteria, thumb, frameId, verdict, spread }) => ({ letter, name, strategy, status, score, criteria, thumb, frameId, verdict, spread })), winner: state.winner });
     de.setDirections(state);
   };
+  if (de.lastCarried) emit({ type: 'status', text: `Arah ${LETTERS[de.lastCarried.index]} dibawa dari run sebelumnya untuk brief ini: "${de.lastCarried.direction.name}" (halaman jadinya mencapai selera ${de.lastCarried.taste}); dua arah lain baru.` });
   emit({ type: 'status', text: `Tiga arah ${de.s.spec?.surface && de.s.spec.surface !== 'landing' ? 'layout layar aplikasi' : 'layar pertama'}: ${items.map((d) => `${d.letter} ${d.name} (${d.strategy})`).join(' · ')}` });
   publish();
   const used = new Set();
@@ -463,6 +464,19 @@ async function exploreDirections({ text, content, before, emit, runProvider }) {
   if (!done.length) {
     emit({ type: 'status', text: 'Eksplorasi gagal menghasilkan arah yang bisa dinilai; lanjut mendesain langsung.' });
     return runProvider([{ type: 'text', text: 'Lanjutkan: bangun halaman penuh dari brief di frame baru.' }], 'lanjut');
+  }
+  // a close call is a coin flip for one judging pass: judge the top two again with more samples, then pick
+  const close = closeCall(done);
+  if (close.length) {
+    emit({ type: 'status', text: `Arah ${close[0].letter} (${close[0].score}) dan ${close[1].letter} (${close[1].score}) hampir sama: dinilai ulang dengan 5 sampel.` });
+    for (const d of close) {
+      try {
+        const again = await de.judgeDirection(store.doc, d.frameId, { samples: 5, useCache: false });
+        d.firstScore = d.score;
+        d.score = Math.round((d.score * 3 + again.score * 5) / 8);
+      } catch {}
+    }
+    publish();
   }
   const winner = done.slice().sort((a, b) => b.score - a.score)[0];
   const surface = de.s.spec?.surface || 'landing';
@@ -558,6 +572,13 @@ async function critiqueLoop({ before, startedAt = 0, rounds, emit, runProvider, 
     emit({ type: 'status', text: `Hasil terbaik dipertahankan: ${b.report.name} kembali ke putaran ${b.round} (aturan ${b.report.score}, selera ${b.report.taste?.score ?? '—'}) karena putaran ${l.round} lebih buruk (aturan ${l.score}, selera ${l.taste?.score ?? '—'}).` });
   }
   // every score of this run in order: Claude's own Critique() calls and the server passes
+  // remember the winning direction with the taste its finished page reached (direction memory for the next run)
+  const D = de.s.directions;
+  const w = D?.items?.find((x) => x.letter === D.winner);
+  if (w?.frameId && (best[w.frameId] || last[w.frameId])) {
+    const fin = run.restored?.some((x) => x.id === w.frameId) ? best[w.frameId].report : last[w.frameId];
+    if (Number.isFinite(fin?.taste?.score)) de.rememberWinner({ brief: D.brief, surface: de.s.spec?.surface || 'landing', direction: w, taste: fin.taste.score, frameId: w.frameId });
+  }
   run.history = Object.fromEntries(ids.map((id) => [id, (de.s.critiques[id]?.history || []).filter((h) => Date.parse(h.at) >= startedAt).map((h) => ({ source: h.source || 'server', round: h.round, score: h.score }))]));
   de.recordRun(run);
 }
